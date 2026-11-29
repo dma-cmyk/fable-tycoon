@@ -5,7 +5,7 @@
 // screens can call sfx()/bgm()/playVoice() freely while rendering.
 
 import type { GameEventDef } from '../core/types';
-import { deployAssetUrl } from '../ui/assetVersion';
+import { deployAssetUrl, withDeployVersion } from '../ui/assetVersion';
 import { voiceHash } from './voicekey';
 import { voiceBudgetMs, voicePlaybackRate } from './voiceBudget';
 
@@ -775,11 +775,10 @@ function loadBgmManifest(): Promise<Record<string, BgmEntry>> {
 async function loadBuffer(url: string): Promise<AudioBuffer> {
   const context = ctx;
   if (!context) throw new Error('audio context is not ready');
-  // Revalidate instead of trusting the HTTP cache: a re-recorded clip keeps its content-hashed
-  // path, and the worker answers a cache hit before this fetch ever runs. During the hand-over
-  // from the previous deploy the old worker has no cache left, so this reaches the network even
-  // if the browser still holds the old mp3 under the same URL.
-  const response = await fetch(url, { cache: 'no-cache' });
+  // Revalidate instead of trusting the HTTP cache. The URL is versioned (plus the previous
+  // worker's retry pass-through), so a re-recorded clip that keeps its content-hashed path is
+  // never answered from the previous deploy's worker or HTTP cache.
+  const response = await fetch(withDeployVersion(url), { cache: 'no-cache' });
   if (!response.ok) throw new Error(`audio fetch failed (${response.status}): ${url}`);
   return context.decodeAudioData(await response.arrayBuffer());
 }

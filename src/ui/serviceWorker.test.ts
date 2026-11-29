@@ -1,6 +1,6 @@
-// The boot gate: on the first revisit after a deploy the previous worker may still control the
-// page, so this deploy's caches must be gone before the new bundle may load art. The gate must
-// resolve without waiting for `controllerchange` (a busy old tab can delay activation).
+// The boot gate registers the worker before the first asset request and must never delete the
+// previous build's caches: while the old worker still controls the page, the versioned URLs carry
+// its `retry` pass-through, and the new worker precaches its own shell before activating.
 
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
@@ -34,7 +34,7 @@ function installBrowser(controllerUrl: string | null): FakeServiceWorker {
   return serviceWorker;
 }
 
-function installCaches(names: string[]): { keys: () => Promise<string[]>; delete: ReturnType<typeof vi.fn> } {
+function installCaches(names: string[]): { keys: () => Promise<string[]>; delete: Mock } {
   const caches = {
     keys: async () => names,
     delete: vi.fn(async () => true),
@@ -53,38 +53,28 @@ afterEach(() => {
 });
 
 describe('service worker boot gate', () => {
-  it('flushes this app\'s previous caches before resolving on an update visit', async () => {
-    const caches = installCaches([
-      'fable-art-v2-OLDBUILD',
-      'fable-media-v2',
-      'fable-shell-OLDBUILD',
-      'unrelated-app',
-    ]);
+  it('registers this build without touching the previous build\'s caches', async () => {
+    const caches = installCaches(['fable-shell-OLDBUILD', 'fable-art-v2-OLDBUILD', 'fable-media-v2']);
     const serviceWorker = installBrowser(OLD_SW);
 
     const { prepareServiceWorker } = await import('./serviceWorker');
     await prepareServiceWorker();
 
-    expect(caches.delete).toHaveBeenCalledWith('fable-art-v2-OLDBUILD');
-    expect(caches.delete).toHaveBeenCalledWith('fable-media-v2');
-    expect(caches.delete).not.toHaveBeenCalledWith('fable-shell-OLDBUILD');
-    expect(caches.delete).not.toHaveBeenCalledWith('unrelated-app');
+    // Deletion belongs to the new worker's activate, after its own shell is precached.
+    expect(caches.delete).not.toHaveBeenCalled();
     expect(serviceWorker.register).toHaveBeenCalledWith(
       `https://fable.test/app/sw.js?v=${NEW_HASH}`,
       { scope: '/app/' },
     );
-    // No controllerchange was dispatched: the gate resolved without waiting for activation.
-    expect(serviceWorker.addEventListener).toHaveBeenCalledWith('controllerchange', expect.any(Function));
   });
 
-  it('does not touch caches on a same-build revisit', async () => {
-    const caches = installCaches(['fable-art-v6-NEWBUILD']);
+  it('registers on a first visit and a same-build revisit alike', async () => {
+    installCaches([]);
     const serviceWorker = installBrowser(`https://fable.test/app/sw.js?v=${NEW_HASH}`);
 
     const { prepareServiceWorker } = await import('./serviceWorker');
     await prepareServiceWorker();
 
-    expect(caches.delete).not.toHaveBeenCalled();
     expect(serviceWorker.register).toHaveBeenCalledTimes(1);
   });
 });

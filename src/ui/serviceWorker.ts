@@ -25,10 +25,6 @@
 import { deployVersion } from './assetVersion';
 
 const NOTICE_TEXT = '新しい世界地図が届きました。次の読み込みで最新になります。';
-/** Art and media are the stale-content risk during a hand-over. Shell caches stay: they are
- *  network-first and are the offline fallback until the new worker activates. */
-const STALE_ASSET_CACHE = /^fable-(?:art|media)-/;
-
 /** Art the current visit has decoded; handed to the worker so visit #2 is already cached. */
 const warmed: string[] = [];
 const warmedSet = new Set<string>();
@@ -71,32 +67,14 @@ export function isUpdateTakeoverNeeded(
   return workerVersion(controllerUrl) !== version;
 }
 
-/**
- * Drop this app's art and voice caches. Their names carry either the old build id or an older
- * media revision; the old worker would keep answering from them until the new worker activates.
- * Shell caches are kept: documents are network-first, and the previous shell is the offline
- * fallback for the short (occasionally longer) window before activation.
- */
-async function flushPreviousCaches(): Promise<void> {
-  if (typeof caches === 'undefined') return;
-  try {
-    const names = await caches.keys();
-    await Promise.all(
-      names.filter((name) => STALE_ASSET_CACHE.test(name)).map((name) => caches.delete(name)),
-    );
-  } catch {
-    // Cache Storage can be unavailable (private mode, a torn-down profile). The versioned URLs
-    // and the incoming worker are still the primary defence; this flush is the second one.
-  }
-}
-
 let preparation: Promise<void> | null = null;
 
 /**
- * Registers the worker and resolves once the new bundle may load art: after this deploy's
- * previous caches are gone. It never rejects and never waits for the worker to activate — a
- * busy old tab can delay `skipWaiting` activation, but with its caches already flushed that
- * delay no longer matters.
+ * Registers the worker. It never rejects, never reloads and never deletes the previous build's
+ * caches: while the old worker still controls the page, `withDeployVersion` sends every
+ * first-load URL through that worker's `retry` network pass-through instead. The new worker
+ * precaches the full shell (HTML + entry JS/CSS) before it activates, so the offline window is
+ * covered by the new build, not by a half-deleted old one.
  */
 export function prepareServiceWorker(): Promise<void> {
   preparation ??= startServiceWorker();
@@ -119,13 +97,7 @@ async function startServiceWorker(): Promise<void> {
     if (workerVersion(sw.controller?.scriptURL) !== version) notice(NOTICE_TEXT);
   });
 
-  // Start the install in parallel with the cache flush. Whichever finishes first, no previous
-  // deploy's response can be served to this bundle.
-  const registration = sw.register(swUrl.href, { scope: base.pathname }).catch(() => null);
-  if (isUpdateTakeoverNeeded(sw.controller?.scriptURL, version)) {
-    await flushPreviousCaches();
-  }
-  await registration;
+  await sw.register(swUrl.href, { scope: base.pathname }).catch(() => null);
 }
 
 /** Hands this visit's decoded art URLs to the active worker (first-visit warm-up). */

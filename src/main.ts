@@ -76,10 +76,12 @@ const startTitle = (): void => {
 // connections see movement instead of a frozen globe.
 requestAnimationFrame(() => {
   // Register before the first art request. On the first visit after a deploy the old worker
-  // still controls this page and answers art/manifests cache-first by pathname.
-  // `prepareServiceWorker` deletes this app's previous caches before it resolves, so even while
-  // that old worker remains in charge the new bundle cannot be served a previous deploy's file.
-  // The new worker installs in the background and claims the page; no reload is involved.
+  // still controls this page and answers art/manifests cache-first by pathname (it matches with
+  // `ignoreSearch`), so `withDeployVersion` adds that worker's `retry` pass-through to every
+  // first-load URL while it is in charge; those requests go straight to the network. The new
+  // worker precaches the full shell (HTML + entry JS/CSS) before it activates, so an immediate
+  // offline reload still boots. No reload is involved and the previous build's caches are only
+  // dropped by the new worker's activate, after its own shell is complete.
   const swReady = prepareServiceWorker();
   const begin = (): void => {
     const started = startCriticalAssets(renderBootProgress);

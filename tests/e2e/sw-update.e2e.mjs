@@ -168,6 +168,7 @@ async function main() {
   const newKeyartHash = await hashFile(path.join(NEW_DIST, 'assets/ui/keyart.webp'));
   const oldKeyartHash = await hashFile(path.join(OLD_DIST, 'assets/ui/keyart.webp'));
   const newSpriteHash = await hashFile(path.join(NEW_DIST, 'assets/chars/momotaro.webp'));
+  const oldSpriteHash = await hashFile(path.join(OLD_DIST, 'assets/chars/momotaro.webp'));
   const newManifestHash = await hashFile(path.join(NEW_DIST, 'assets/voice/manifest.json'));
   const oldManifestHash = await hashFile(path.join(OLD_DIST, 'assets/voice/manifest.json'));
   const newBgmHash = await hashFile(path.join(NEW_DIST, 'assets/bgm/bgm.json'));
@@ -273,6 +274,12 @@ async function main() {
 
   // Deploy: the same origin now serves the new tree. Bring the main page back to the front so
 // its animation frames (and therefore boot registration) are not throttled by the old tab.
+  // The old tab keeps running on the previous build and refills its worker cache from the
+  // browser's (still fresh) HTTP cache after the deploy, exactly as the re-review described.
+  await oldTab.evaluate(async () => {
+    await fetch('assets/chars/momotaro.webp').then((res) => res.arrayBuffer());
+    await fetch('assets/ui/keyart.webp').then((res) => res.arrayBuffer());
+  });
   await page.bringToFront();
   currentRoot = NEW_DIST;
   console.log(`switched to ${NEW_DIST}`);
@@ -280,23 +287,83 @@ async function main() {
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 120_000 });
   await titleReady(page);
 
-  // The boot gate has passed by the time the title exists. Check the critical hand-over window
-  // *before* waiting for activation: even if the old worker is still in control, the new bundle
-  // must already receive this deploy's manifest and re-recorded clip. (Cache names are not a
-  // reliable signal: the old worker keeps open its own-named cache when it serves the new
-  // versioned URLs, storing fresh responses there.)
-  const earlyManifest = await pageHash(page, `${BASE}/assets/voice/manifest.json?v=${newHash}`);
-  check(earlyManifest === newManifestHash, 'the voice manifest is the new file during the hand-over');
-  check(earlyManifest !== oldManifestHash, 'the voice manifest is never the old file');
+  // Capture what the new bundle itself fetches. Installed right after the reload, before the
+  // first gesture; Audio.unlock on that gesture loads the voice/BGM manifests.
+  await page.evaluate(() => {
+    window.__swUpdateFetches = [];
+    window.__swUpdateManifests = {};
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      window.__swUpdateFetches.push({ url, cache: init?.cache ?? null });
+      const response = await original(input, init);
+      if (url.includes('/manifest.json')) {
+        try {
+          window.__swUpdateManifests[url] = await response.clone().text();
+        } catch {
+          // Body already consumed by the caller.
+        }
+      }
+      return response;
+    };
+  });
+  const handoverController = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '');
+  const oldStillControls = handoverController.includes(`?v=${oldHash}`);
+  await page.mouse.click(8, 8);
+  await page.waitForFunction(
+    () => Object.keys(window.__swUpdateManifests || {}).some((url) => url.includes('/voice/manifest.json')),
+    null,
+    { timeout: 30_000, polling: 500 },
+  );
+  const manifestFetch = await page.evaluate(() =>
+    Object.entries(window.__swUpdateManifests).find(([url]) => url.includes('/voice/manifest.json')) ?? null,
+  );
+  check(Boolean(manifestFetch), 'the new page fetched the voice manifest during the hand-over');
+  if (manifestFetch) {
+    const [url, body] = manifestFetch;
+    check(url.includes(`v=${newHash}`), `the voice manifest URL carries the new build id (${url})`);
+    check(sha256(Buffer.from(body)) === newManifestHash, 'the new page received the new voice manifest');
+    check(sha256(Buffer.from(body)) !== oldManifestHash, 'the new page did not receive the old voice manifest');
+    if (oldStillControls) {
+      check(url.includes(`retry=${newHash}`), `the hand-over manifest uses the old worker's retry pass-through (${url})`);
+    }
+  }
+  const bgmFetch = await page.evaluate(() =>
+    Object.entries(window.__swUpdateManifests).find(([url]) => url.includes('/bgm/bgm.json')) ?? null,
+  );
+  if (bgmFetch) {
+    const [url, body] = bgmFetch;
+    check(url.includes(`v=${newHash}`), `the BGM manifest URL carries the new build id (${url})`);
+    check(sha256(Buffer.from(body)) === newBgmHash, 'the new page received the new BGM manifest');
+  }
+  const unversionedManifests = await page.evaluate(() =>
+    (window.__swUpdateFetches || [])
+      .map((entry) => entry.url)
+      .filter((url) => url.includes('/manifest.json') && !url.includes('?v=')),
+  );
+  check(unversionedManifests.length === 0, `the new page never requests an unversioned manifest (${unversionedManifests.join(', ')})`);
+
+  // A re-recorded clip must already be the new audio in this window, even if an old tab has just
+  // refilled the old worker's cache: the app asks for it with the retry pass-through.
   const earlyReRecorded = await page.evaluate(async (url) => {
     const res = await fetch(url, { cache: 'no-cache' });
     const digest = await crypto.subtle.digest('SHA-256', await res.arrayBuffer());
     return Array.from(new Uint8Array(digest))
       .map((byte) => byte.toString(16).padStart(2, '0'))
       .join('');
-  }, `${BASE}/${reRecorded}`);
+  }, `${BASE}/${reRecorded}?v=${newHash}&retry=${newHash}`);
   check(earlyReRecorded === newReRecordedHash, 'a re-recorded clip is the new audio during the hand-over');
   check(earlyReRecorded !== oldReRecordedHash, 'a re-recorded clip is never the old audio');
+
+  const earlyKeyart = await page.evaluate(() => document.querySelector('img.title-keyart')?.currentSrc ?? '');
+  check(earlyKeyart.includes(`v=${newHash}`), `the hand-over key art is a new-build URL (${earlyKeyart})`);
+  if (oldStillControls) check(earlyKeyart.includes('retry='), `the hand-over key art uses the retry pass-through (${earlyKeyart})`);
+  const earlyKeyartHash = await pageHash(page, earlyKeyart);
+  check(earlyKeyartHash === newKeyartHash, 'the hand-over key art is the new file');
+  check(earlyKeyartHash !== oldKeyartHash, 'the hand-over key art is never the old file');
+  const earlySpriteHash = await pageHash(page, `${BASE}/assets/chars/momotaro.webp?v=${newHash}&retry=${newHash}`);
+  check(earlySpriteHash === newSpriteHash, 'a hand-over sprite is the new art');
+  check(earlySpriteHash !== oldSpriteHash, 'a hand-over sprite is never the old art');
 
   // Let the picker-tier warm-up show at least one versioned sprite before the page is idled.
   await page.waitForFunction(
@@ -366,69 +433,6 @@ async function main() {
     console.log(`old worker still controlling after the freshness checks: ${newController}`);
   }
 
-  // Record what the new bundle itself fetches. Installed after the reload (a wrapper put on the
-  // old document would not survive it) and before the first gesture.
-  await page.evaluate(() => {
-    window.__swUpdateFetches = [];
-    window.__swUpdateManifests = {};
-    const original = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-      window.__swUpdateFetches.push({ url, cache: init?.cache ?? null });
-      const response = await original(input, init);
-      if (url.includes('/manifest.json')) {
-        try {
-          window.__swUpdateManifests[url] = await response.clone().text();
-        } catch {
-          // Body already consumed by the caller.
-        }
-      }
-      return response;
-    };
-  });
-
-  // The page after takeover must expose its own voice manifest fetch (first gesture calls
-  // Audio.unlock -> loadManifest). Click a neutral spot, then read what the app received.
-  await page.mouse.click(8, 8);
-  await page.waitForFunction(
-    () => Object.keys(window.__swUpdateManifests || {}).some((url) => url.includes('/voice/manifest.json')),
-    null,
-    { timeout: 30_000, polling: 500 },
-  );
-  const manifestFetch = await page.evaluate(() =>
-    Object.entries(window.__swUpdateManifests).find(([url]) => url.includes('/voice/manifest.json')) ?? null,
-  );
-  check(Boolean(manifestFetch), 'the new page fetched the voice manifest on its first gesture');
-  if (manifestFetch) {
-    const [url, body] = manifestFetch;
-    check(url.includes(`v=${newHash}`), `the voice manifest URL carries the new build id (${url})`);
-    check(sha256(Buffer.from(body)) === newManifestHash, 'the new page received the new voice manifest');
-    check(sha256(Buffer.from(body)) !== oldManifestHash, 'the new page did not receive the old voice manifest');
-  }
-  const bgmFetch = await page.evaluate(() =>
-    Object.entries(window.__swUpdateManifests).find(([url]) => url.includes('/bgm/bgm.json')) ?? null,
-  );
-  if (bgmFetch) {
-    const [url, body] = bgmFetch;
-    check(url.includes(`v=${newHash}`), `the BGM manifest URL carries the new build id (${url})`);
-    check(sha256(Buffer.from(body)) === newBgmHash, 'the new page received the new BGM manifest');
-  }
-  const unversionedManifests = await page.evaluate(() =>
-    (window.__swUpdateFetches || [])
-      .map((entry) => entry.url)
-      .filter((url) => url.includes('/manifest.json') && !url.includes('?v=')),
-  );
-  check(unversionedManifests.length === 0, `the new page never requests an unversioned manifest (${unversionedManifests.join(', ')})`);
-
-  const keyartSrc = await page.evaluate(() => {
-    const img = document.querySelector('img.title-keyart');
-    return img?.currentSrc || img?.getAttribute('src') || '';
-  });
-  check(keyartSrc.includes(`v=${newHash}`), `the title key art is a new-build URL (${keyartSrc})`);
-  const shownArtHash = await pageHash(page, keyartSrc);
-  check(shownArtHash === newKeyartHash, 'the new page shows the new key art bytes');
-  check(shownArtHash !== oldKeyartHash, 'the new page never shows the old key art bytes');
-
   const versioned = await page.evaluate(
     (version) => performance
       .getEntriesByType('resource')
@@ -468,8 +472,12 @@ async function main() {
     );
     newCaches = await page.evaluate(() => caches.keys());
     check(newCaches.some((name) => name === `fable-art-v6-${newHash}`), `new art cache present (${newCaches.join(', ')})`);
-    check(!newCaches.some((name) => name.startsWith('fable-art-v2-')), 'old deploy art caches deleted');
-    check(!newCaches.some((name) => name === `fable-shell-${oldHash}`), 'old deploy shell cache deleted');
+    // The immediate previous shell generation is kept on purpose (offline fallback for an old
+    // tab); older generations are pruned. An old art cache can linger only if the previous
+    // worker wrote it in the same tick as its replacement activated; it is inert because the
+    // new worker keys by full URL.
+    check(newCaches.includes(`fable-shell-${oldHash}`), 'previous shell generation kept for the offline fallback');
+    check(!newCaches.some((name) => name === 'fable-shell-ANCIENT'), 'older shell generations pruned');
   } else {
     newCaches = await page.evaluate(() => caches.keys());
     console.log(`caches while the old worker is still active: ${newCaches.join(', ')}`);
@@ -510,24 +518,31 @@ async function main() {
   }
   check(pageErrors.length === 0, `no page errors during the transition (${pageErrors.join(' | ')})`);
 
-  // Second visit: navigate again to a fresh URL (same profile, same worker state as a reload).
-  await page.bringToFront();
-  await page.goto(`${BASE}/?visit=2`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  await titleReady(page);
-  const secondController = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '');
+  // The old tab has done its job; closing it lets the waiting worker activate (as it would
+  // when the player closes the old tab), which is the state the offline window is about.
+  await oldTab.close();
+  // Close every client of the previous worker: that is what releases it and lets the waiting
+  // worker activate (install does not force activation mid-flight). The next page is the
+  // second visit on the same profile.
+  await page.close();
+  const secondPage = await context.newPage();
+  watch(secondPage, 'second');
+  await secondPage.goto(`${BASE}/?visit=2`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  await titleReady(secondPage);
+  const secondController = await secondPage.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '');
   check(secondController.includes(`?v=${newHash}`), `the second visit is controlled by the new worker (${secondController})`);
   takeover = secondController.includes(`?v=${newHash}`);
-  const secondKeyartSrc = await page.evaluate(() => document.querySelector('img.title-keyart')?.currentSrc ?? '');
+  const secondKeyartSrc = await secondPage.evaluate(() => document.querySelector('img.title-keyart')?.currentSrc ?? '');
   check(secondKeyartSrc.includes(`v=${newHash}`), 'the second visit requests the versioned key art');
-  const secondKeyartHash = await pageHash(page, secondKeyartSrc);
+  const secondKeyartHash = await pageHash(secondPage, secondKeyartSrc);
   check(secondKeyartHash === newKeyartHash, 'the second visit shows the new key art');
-  const secondCaches = await page.evaluate(() => caches.keys());
+  const secondCaches = await secondPage.evaluate(() => caches.keys());
   if (takeover) {
     check(secondCaches.some((name) => name === `fable-art-v6-${newHash}`), 'the second visit keeps the new art cache');
     check(!secondCaches.some((name) => name.startsWith('fable-art-v2-')), 'the second visit has no old art cache');
   }
   // Let the second page go idle before the offline navigation.
-  await page.evaluate(() => {
+  await secondPage.evaluate(() => {
     class IdleImage {
       set src(_value) {}
       set decoding(_value) {}
@@ -545,13 +560,20 @@ async function main() {
   // worker. This is the offline-play guarantee the fix must not break.
   await stopServer();
   await context.setOffline(true);
-  await page.goto(`${BASE}/?offline=1`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-  await titleReady(page);
-  const offlineKeyart = await page.evaluate(() => {
+  await secondPage.goto(`${BASE}/?offline=1`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await titleReady(secondPage);
+  const offlineKeyart = await secondPage.evaluate(() => {
     const img = document.querySelector('img.title-keyart');
     return { src: img?.currentSrc ?? '', width: img?.naturalWidth ?? 0 };
   });
   check(offlineKeyart.width > 0, 'offline reload paints the title art from cache');
+  const offlineEntry = await secondPage.evaluate(async () => {
+    const src = document.querySelector('script[type="module"][src]')?.src ?? '';
+    const res = await fetch(src);
+    return { src, status: res.status };
+  });
+  check(offlineEntry.status === 200, `offline reload loads the cached entry JS (status ${offlineEntry.status})`);
+  check(!offlineEntry.src.includes('?retry='), 'offline entry asset is the plain hashed URL');
   if (takeover) {
     check(offlineKeyart.src.includes(`v=${newHash}`), 'offline reload uses the new-build art URL');
   } else {
