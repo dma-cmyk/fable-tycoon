@@ -281,6 +281,7 @@ const CLIENT_FILTER = (process.env.E2E_CLIENTS || '')
   .split(',')
   .map((entry) => entry.trim())
   .filter(Boolean);
+const FINISH_TALK_CLIENT = process.env.E2E_FINISH_TALK || 'firefox-desktop';
 const selectedSpecs = CLIENT_FILTER.length
   ? specs.filter((spec) => CLIENT_FILTER.includes(spec.id) || spec.role === 'host')
   : specs;
@@ -428,6 +429,7 @@ async function launchClient(spec, webkitPreload) {
     character: null,
     paused: false,
     stopped: false,
+    finishTalk: spec.id === FINISH_TALK_CLIENT,
     pageErrors: [],
     pageCrashes: [],
     consoleErrors: [],
@@ -851,6 +853,15 @@ async function installFxObserver(client) {
         return !!el && el.getClientRects().length > 0;
       };
       const endingTalk = { seen: false, atMs: 0, title: '', text: '', lineCount: 0 };
+      const coronation = { seen: false, atMs: 0, classes: '' };
+      const scanCoronation = () => {
+        if (coronation.seen) return;
+        const el = document.querySelector('.fx-coronation');
+        if (!el) return;
+        coronation.seen = true;
+        coronation.atMs = Math.round(performance.now());
+        coronation.classes = el.className;
+      };
       const scanEndingTalk = () => {
         if (endingTalk.seen) return;
         const el = document.querySelector('.ending-talk');
@@ -874,6 +885,7 @@ async function installFxObserver(client) {
         scanChat();
         bindEventArt();
         scanEndingTalk();
+        scanCoronation();
       };
       const imageErrors = [];
       document.addEventListener(
@@ -890,7 +902,7 @@ async function installFxObserver(client) {
         },
         true,
       );
-      win.__e2eFx = { counts, check, eventArt, cpuSubstitutions, imageErrors, endingTalk };
+      win.__e2eFx = { counts, check, eventArt, cpuSubstitutions, imageErrors, endingTalk, coronation };
       new MutationObserver((mutations) => {
         for (const mutation of mutations) {
           if (mutation.type !== 'childList') continue;
@@ -942,6 +954,12 @@ async function readEndingTalk(client) {
   const page = client.page;
   if (!page || page.isClosed()) return client.endingTalk ?? null;
   return page.evaluate(() => window.__e2eFx?.endingTalk ?? null).catch(() => client.endingTalk ?? null);
+}
+
+async function readCoronation(client) {
+  const page = client.page;
+  if (!page || page.isClosed()) return client.coronation ?? null;
+  return page.evaluate(() => window.__e2eFx?.coronation ?? null).catch(() => client.coronation ?? null);
 }
 
 // The product never registers the service worker under automation
@@ -1932,10 +1950,30 @@ async function handleEndingTalk(client) {
     client.endingTalk = state;
     log(`${client.id}: ending conversation appeared (${state.title || '決算パーティー'})`);
   }
+  const cor = await readCoronation(client);
+  if (cor?.seen && !client.coronation) {
+    client.coronation = cor;
+    log(`${client.id}: coronation after talk observed`);
+  }
   const talk = page.locator('.ending-talk').first();
-  if (!(await isVisible(talk))) return false;
+  if (!(await isVisible(talk))) {
+    if (client.finishTalk && client.endingTalk?.seen && !client.endingTalk.completed) {
+      client.endingTalk.completed = true;
+      client.endingTalk.completedAtMs = nowMs();
+      log(`${client.id}: ending conversation finished (${client.endingTalk.completedAtMs}ms)`);
+    }
+    return false;
+  }
   if (!client.endingTalk) {
     client.endingTalk = { seen: true, atMs: nowMs(), title: '決算パーティー', text: '', synthesised: true };
+  }
+  if (client.finishTalk) {
+    if (!client.endingTalk.completing) {
+      client.endingTalk.completing = true;
+      client.endingTalk.completingAtMs = nowMs();
+      log(`${client.id}: letting ending conversation run to the end`);
+    }
+    return true;
   }
   if (client.endingSkipped || client.endingHandling) return true;
   client.endingHandling = true;
@@ -2992,10 +3030,26 @@ async function main() {
       throw new Error(`${client.id}: expected 4 final ranking rows, got ${result.rows.length}`);
     }
     client.endingTalk = client.endingTalk || (await readEndingTalk(client));
+    client.coronation = client.coronation || (await readCoronation(client));
     if (!client.endingTalk?.seen) {
       throw new Error(`${client.id}: ending conversation (.ending-talk) was not observed before the result board`);
     }
   }
+  const talkFinisher = remainingResults.find(({ client }) => client.finishTalk);
+  if (talkFinisher) {
+    const { client } = talkFinisher;
+    if (!client.endingTalk?.completed) {
+      throw new Error(`${client.id}: the designated client did not let the ending conversation finish`);
+    }
+    if (!client.coronation?.seen) {
+      throw new Error(`${client.id}: coronation (.fx-coronation) did not follow the completed ending conversation`);
+    }
+  } else if (SCENARIO === 'full') {
+    throw new Error(`no surviving client (${FINISH_TALK_CLIENT}) let the ending conversation finish`);
+  }
+  report.coronation = Object.fromEntries(
+    remainingResults.map(({ client }) => [client.id, client.coronation || null]),
+  );
   report.endingTalk = Object.fromEntries(
     remainingResults.map(({ client }) => [
       client.id,
@@ -3352,6 +3406,8 @@ try {
     endingSkip: client.endingSkip || null,
     endingSkipped: Boolean(client.endingSkipped),
     endingScreenshots: client.endingScreenshots || [],
+    finishTalk: Boolean(client.finishTalk),
+    coronation: client.coronation || null,
   }));
   report.brokers = Object.fromEntries(
     report.clients.map((client) => [

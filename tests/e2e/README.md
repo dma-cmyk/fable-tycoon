@@ -239,6 +239,11 @@ the `seam` numbers.
   takes one screenshot, then presses its real スキップ button; the presence is
   asserted for every surviving client before the rankings are compared. Without
   that, `waitForResult` would sit out the whole conversation.
+- By default the Firefox client is designated (`E2E_FINISH_TALK`) to let
+  `.ending-talk` run to its last line instead of pressing スキップ; the harness
+  records `endingTalk.completed` and the following `.fx-coronation`, and fails
+  the run if either is missing. Other clients still skip straight to the
+  result board.
 
 ### WebKit on Arch Linux
 
