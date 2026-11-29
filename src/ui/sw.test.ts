@@ -27,8 +27,9 @@ const SCOPE = `${ORIGIN}/app/`;
 const ART_URL = `${SCOPE}assets/chars/momotaro.webp`;
 const MANIFEST_URL = `${SCOPE}assets/voice/manifest.json`;
 const HTML_URL = `${SCOPE}index.html`;
-const ENTRY_JS = `${SCOPE}assets/index-AAAA1111.js`;
-const ENTRY_CSS = `${SCOPE}assets/index-AAAA1111.css`;
+// The entry hash is the deploy id the worker is registered with (`sw.js?v=NEWBUILD`).
+const ENTRY_JS = `${SCOPE}assets/index-NEWBUILD.js`;
+const ENTRY_CSS = `${SCOPE}assets/index-NEWBUILD.css`;
 
 class MemoryCache {
   readonly entries = new Map<string, Response>();
@@ -74,6 +75,10 @@ class MemoryCacheStorage {
 
   async keys(): Promise<string[]> {
     return [...this.caches.keys()];
+  }
+
+  async has(name: string): Promise<boolean> {
+    return this.caches.has(name);
   }
 
   async delete(name: string): Promise<boolean> {
@@ -187,7 +192,7 @@ describe('service worker release boundary', () => {
     const sw = boot(NEW_SOURCE, 'NEWBUILD', caches, shellReply());
     await sw.install();
     const shell = await caches.open('fable-shell-NEWBUILD');
-    expect(await (await shell.match(HTML_URL))?.text()).toContain('index-AAAA1111.js');
+    expect(await (await shell.match(HTML_URL))?.text()).toContain('index-NEWBUILD.js');
     expect(await (await shell.match(ENTRY_JS))?.text()).toContain('entry');
     expect(await (await shell.match(ENTRY_CSS))?.text()).toBe('body{}');
     // No skipWaiting: activation happens naturally once the old clients release the worker.
@@ -203,6 +208,22 @@ describe('service worker release boundary', () => {
     // error would let an incomplete shell activate once the old tabs close.
     await expect(sw.install()).rejects.toThrow(/shell asset failed/);
     expect(await caches.keys()).not.toContain('fable-shell-NEWBUILD');
+  });
+
+  it('an update check of the old registration URL never touches the active old shell', async () => {
+    // The browser re-fetches `sw.js?v=OLDBUILD`; Pages serves the new file, so the new code runs
+    // with VERSION=OLDBUILD while the served document is deploy NEWBUILD.
+    const caches = new MemoryCacheStorage();
+    const oldShell = await caches.open('fable-shell-OLDBUILD');
+    await oldShell.put(HTML_URL, new Response('old html'));
+    await oldShell.put(`${SCOPE}assets/index-OLDBUILD.js`, new Response('old entry'));
+    const sw = boot(NEW_SOURCE, 'OLDBUILD', caches, (url) =>
+      url === ENTRY_JS ? new Response('nope', { status: 500 }) : shellReply()(url),
+    );
+    await expect(sw.install()).rejects.toThrow(/deploy NEWBUILD, this worker is OLDBUILD/);
+    expect(await caches.keys()).toContain('fable-shell-OLDBUILD');
+    expect(await (await oldShell.match(HTML_URL))?.text()).toBe('old html');
+    expect(await (await oldShell.match(`${SCOPE}assets/index-OLDBUILD.js`))?.text()).toBe('old entry');
   });
 
   it('answers the entry bundle from the shell cache offline instead of 504', async () => {

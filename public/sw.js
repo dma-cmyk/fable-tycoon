@@ -76,29 +76,54 @@ function shellAssetUrls(html) {
   return [...urls];
 }
 
+/** The deploy id of an HTML document: the hash of its module entry, as `deployVersion()` reads it. */
+function documentVersion(html) {
+  const match = /<script[^>]*type=["']module["'][^>]*src=["'][^"']*-([A-Za-z0-9_-]{8})\.m?js["']/.exec(html);
+  return match ? match[1] : null;
+}
+
 /**
  * Fetch the document and everything needed to boot it offline, into this build's shell cache.
- * Throws on any failure: install then remains in the waiting state instead of activating over a
- * build that would 504 the entry bundle.
+ * Throws on any failure: install then fails and the browser keeps the working worker.
+ *
+ * The served `sw.js` is always the newest file, but `VERSION` comes from the URL this worker was
+ * registered with. When the browser update-checks an *old* registration URL (`sw.js?v=<old>`),
+ * this code runs with the old `VERSION` while Pages serves the new document: `SHELL_CACHE` is
+ * then the active old worker's own cache. So the document's deploy id must equal `VERSION`
+ * before anything is written, and only a cache this install started writing is ever deleted.
  */
 async function precacheShell() {
-  const cache = await caches.open(SHELL_CACHE);
   const docUrl = new URL(`${scopeBase}index.html`, self.location.origin).href;
   const scopeUrl = new URL(scopeBase, self.location.origin).href;
   const res = await fetch(new Request(docUrl, { cache: 'reload' }));
   if (!res.ok) throw new Error(`shell document failed (${res.status})`);
   const html = await res.text();
+  const docVersion = documentVersion(html);
+  if (VERSION !== 'dev' && docVersion !== VERSION) {
+    throw new Error(`shell document is deploy ${docVersion}, this worker is ${VERSION}`);
+  }
   const assets = shellAssetUrls(html);
   if (!assets.some((url) => ENTRY_ASSET.test(new URL(url).pathname))) {
     throw new Error('shell document names no entry bundle');
   }
-  const copy = () => new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
-  await cache.put(docUrl, copy());
-  await cache.put(scopeUrl, copy());
+  // Fetch everything before the first write, so a failed asset never leaves a partial shell.
+  const fetched = [];
   for (const url of assets) {
     const asset = await fetch(new Request(url, { cache: 'reload' }));
     if (!asset.ok) throw new Error(`shell asset failed (${asset.status}): ${url}`);
-    await cache.put(url, asset);
+    fetched.push([url, asset]);
+  }
+  const existed = await caches.has(SHELL_CACHE);
+  const cache = await caches.open(SHELL_CACHE);
+  const copy = () => new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  try {
+    for (const [url, asset] of fetched) await cache.put(url, asset);
+    await cache.put(docUrl, copy());
+    await cache.put(scopeUrl, copy());
+  } catch (error) {
+    // Quota or storage failure mid-write: drop the half-written shell, but only if it is ours.
+    if (!existed) await caches.delete(SHELL_CACHE);
+    throw error;
   }
 }
 
@@ -110,12 +135,9 @@ async function precacheShell() {
 // a failed precache must reject `waitUntil`, which makes the browser discard this worker and
 // keep the working old one (a swallowed error would let an incomplete shell activate later).
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    precacheShell().catch(async (error) => {
-      await caches.delete(SHELL_CACHE);
-      throw error;
-    }),
-  );
+  // A rejected install makes the browser discard this worker and keep the working old one; a
+  // swallowed error would let an incomplete shell activate once the old tabs close.
+  event.waitUntil(precacheShell());
 });
 
 /** Records the shell generations this profile has; only the newest two are kept. */
