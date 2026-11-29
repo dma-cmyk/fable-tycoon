@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLocal } from './local-session';
+import { reachableInExactly } from '../core/graph';
+import { GAME_DATA } from '../data/index';
+import { createLocal, resumeLocal } from './local-session';
+import legacySave from './__fixtures__/legacy-54c-20y.json';
 import { BOARD_VERSION } from './board-version';
 import type { PublicState } from './protocol';
 import { PROTOCOL_VERSION } from './protocol';
@@ -454,6 +457,27 @@ describe('quota fallback', () => {
     expect(droppedOldest).toBeGreaterThan(newIndex);
   });
 
+  it('keeps five autosaves when the sixth needs exactly one quota eviction', () => {
+    const fake = installStorage();
+    fiveAutos();
+    fake.setLimit(fake.used() + 800);
+
+    const result = autoSave('sixth');
+
+    expect(result.ok).toBe(true);
+    const saves = listSaves();
+    expect(saves).toHaveLength(AUTO_SLOT_COUNT);
+    expect(saves.map((save) => save.gameId)).toEqual([
+      'sixth',
+      'game-4',
+      'game-3',
+      'game-2',
+      'game-1',
+    ]);
+    expect(fake.map.has(`${SAVE_KEY_PREFIX}auto:game-0`)).toBe(false);
+    expect(fake.map.has(`${SAVE_KEY_PREFIX}auto:game-1`)).toBe(true);
+  });
+
   it('rolls the payload back when the index write fails', () => {
     const fake = installStorage();
     writeManualSave({
@@ -602,6 +626,114 @@ describe('import validation', () => {
     const read = readSave(saves[0].id);
     expect(read.ok).toBe(true);
     if (read.ok) expect(read.payload.summary.players).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------- live-version compatibility
+
+describe('live build (54c788a) saves', () => {
+  it('migrates and resumes a genuine 20-year live-era save', () => {
+    const fake = installStorage();
+    fake.map.set(LEGACY_SAVE_KEY, JSON.stringify(legacySave));
+
+    const result = migrateLegacySave();
+
+    expect(result.migrated).toBe(true);
+    const saves = listSaves();
+    expect(saves).toHaveLength(1);
+    const read = readSave(saves[0].id);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const stored = JSON.parse(read.payload.room) as { state: { recentEvents: string[]; assetHistory: unknown[] } };
+    const original = JSON.parse(legacySave.room).state.recentEvents as string[];
+    expect(stored.state.recentEvents).toHaveLength(24);
+    expect(stored.state.recentEvents.at(-1)).toBe(original.at(-1));
+    expect(stored.state.assetHistory.length).toBeLessThanOrEqual(240);
+    const session = resumeLocal({ saveId: saves[0].id });
+    expect(session).not.toBeNull();
+    session?.close();
+  });
+
+  it('imports the same live-era room and trims its unbounded history', () => {
+    installStorage();
+    const room = JSON.parse(legacySave.room) as {
+      state: PublicState & { recentEvents: string[]; assetHistory: number[][] };
+    };
+    // A 20-year live save is at 240 points; append rows to prove thinning works above the cap.
+    while (room.state.assetHistory.length <= 300) {
+      room.state.assetHistory.push([...room.state.assetHistory[0]]);
+    }
+    const summary = buildSummary({
+      id: manualSaveId(1),
+      kind: 'manual',
+      slot: 1,
+      gameId: 'legacy-import',
+      label: '旧版',
+      createdAt: Date.now(),
+      state: room.state,
+      mode: 'solo',
+      years: 20,
+    });
+
+    const result = importSaves(saveFile(summary, JSON.stringify(room)));
+
+    expect(result.ok).toBe(true);
+    const read = readSave(manualSaveId(1));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const stored = JSON.parse(read.payload.room) as { state: { recentEvents: string[]; assetHistory: unknown[] } };
+    expect(stored.state.recentEvents).toHaveLength(24);
+    expect(stored.state.assetHistory.length).toBeLessThanOrEqual(240);
+    expect(stored.state.assetHistory.length).toBeGreaterThan(0);
+  });
+
+  it('rejects broken history content after normalization', () => {
+    installStorage();
+    const room = JSON.parse(legacySave.room) as { state: Record<string, unknown> };
+    room.state.recentEvents = [1, 2, 3];
+    const result = importSaves(saveFile(manualSummary(1), JSON.stringify(room)));
+    expect(result.ok).toBe(false);
+    expect(result.imported).toHaveLength(0);
+    expect(listSaves()).toHaveLength(0);
+  });
+});
+
+describe('engine-produced phase shapes', () => {
+  it('accepts the 54-option move phase the live board produces at 南京 / dice 5', () => {
+    installStorage();
+    const options = reachableInExactly(GAME_DATA, 'c:nanjing', 5);
+    expect(options.length).toBe(54);
+    const state = fakeState({
+      phase: { t: 'choose_dest', roll: 5, options, dice: 1 } as PublicState['phase'],
+    });
+    const result = writeManualSave({
+      slot: 1,
+      gameId: 'options',
+      room: fakeRoom(state),
+      state,
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    expect(result.ok).toBe(true);
+    expect(readSave(manualSaveId(1)).ok).toBe(true);
+  });
+
+  it('accepts a takeover target list covering every property', () => {
+    installStorage();
+    const options = GAME_DATA.cities.flatMap((city) =>
+      city.properties.map((property) => `p:${property.id}`),
+    );
+    const state = fakeState({
+      phase: { t: 'card_target', cardId: 'takeover', options } as PublicState['phase'],
+    });
+    const result = writeManualSave({
+      slot: 1,
+      gameId: 'takeover',
+      room: fakeRoom(state),
+      state,
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    expect(result.ok).toBe(true);
+    expect(readSave(manualSaveId(1)).ok).toBe(true);
   });
 });
 

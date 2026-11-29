@@ -14,7 +14,8 @@
 
 import { isCardId } from '../core/cards';
 import { netWorth } from '../core/economy';
-import type { PublicState } from '../core/engine';
+import { ASSET_HISTORY_CAP, type PublicState } from '../core/engine';
+import { RECENT_EVENT_HISTORY_CAP } from '../core/events';
 import { ALLOWED_YEARS, isUnlimitedYears } from '../core/years';
 import { GAME_DATA } from '../data/index';
 import { BOARD_VERSION } from './board-version';
@@ -41,6 +42,21 @@ const SAVE_INDEX_MAX_ENTRIES = 64;
 const SAVE_ID_MAX = 128;
 const SAVE_PLAYER_NAME_MAX = 24;
 const SAVE_PHASE_MAX = 48;
+/** A game can run for years without an announced end; these only stop absurd values. */
+const SAVE_YEAR_MAX = 100_000;
+const SAVE_ROUND_MAX = 1_000_000;
+/** `reachableInExactly` returns one entry per distinct endpoint node, so the board size bounds it. */
+const MAX_MOVE_OPTIONS = GAME_DATA.board.nodes.length;
+/** 3 dice x 6 + the sailor's +1 = 19 steps; the extra margin is for future dice bonuses. */
+const MAX_MOVE_PATH = 24;
+/** `takeover` lists one option per property in the world. */
+const MAX_CARD_TARGET_OPTIONS = GAME_DATA.cities.reduce((sum, city) => sum + city.properties.length, 0);
+/** Mods expire every year; the caps leave room for every effect definition firing at once. */
+const INDUSTRY_MODS_MAX = 200;
+const CITY_MODS_MAX = 500;
+const USED_ONCE_MAX = 500;
+const LAST_FX_MAX = 400;
+const RECENT_CHAT_MAX = 20;
 
 export const LEGACY_SAVE_KEY = 'fable.local';
 const INDEX_KEY = 'fable.save.v2.index';
@@ -239,10 +255,10 @@ function isSummary(value: unknown): value is SaveSummary {
   if (!isIntegerIn(s.protocolVersion, 0, 10_000)) return false;
   if (!isIntegerIn(s.years, 0, 999) || !ALLOWED_YEAR_SET.has(s.years)) return false;
   if (typeof s.unlimited !== 'boolean') return false;
-  if (!(s.finalYear === null || isIntegerIn(s.finalYear, 1, 999))) return false;
-  if (!isIntegerIn(s.year, 0, 999)) return false;
+  if (!(s.finalYear === null || isIntegerIn(s.finalYear, 1, SAVE_YEAR_MAX))) return false;
+  if (!isIntegerIn(s.year, 0, SAVE_YEAR_MAX)) return false;
   if (!isIntegerIn(s.month, 0, 12)) return false;
-  if (!isIntegerIn(s.round, 0, 100_000)) return false;
+  if (!isIntegerIn(s.round, 0, SAVE_ROUND_MAX)) return false;
   if (!Array.isArray(s.players) || s.players.length > MAX_SEATS) return false;
   if (!s.players.every(isPlayerSummary)) return false;
   if (s.leaderId !== null && !isIntegerIn(s.leaderId, 0, s.players.length - 1)) return false;
@@ -362,6 +378,52 @@ export function compatibilityError(summary: SaveSummary): SaveError | null {
   return null;
 }
 
+// ---------------------------------------------------------------- growth-field normalization
+
+/**
+ * Trim the history fields a legitimate long game grows without bound, the way the engine itself
+ * trims them in play. The live build (`54c788a`) kept every `recentEvents` entry and had no
+ * `assetHistory` cap, so an old save is not malformed just because it exceeds today's caps.
+ * Only these known growth fields are touched; every structural check still runs afterwards.
+ */
+function normalizeState(state: Record<string, unknown>): boolean {
+  let changed = false;
+  const recent = state.recentEvents;
+  if (Array.isArray(recent) && recent.length > RECENT_EVENT_HISTORY_CAP) {
+    // The engine keeps the newest entries (splice from the front).
+    state.recentEvents = recent.slice(-RECENT_EVENT_HISTORY_CAP);
+    changed = true;
+  }
+  const history = state.assetHistory;
+  if (Array.isArray(history) && history.length > ASSET_HISTORY_CAP) {
+    // Same thinning as pushAssetHistory: keep every other point until it fits, so the curve shape
+    // survives instead of truncating the early years.
+    let rows = history;
+    while (rows.length > ASSET_HISTORY_CAP) rows = rows.filter((_, index) => index % 2 === 0);
+    state.assetHistory = rows;
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * Normalize a serialized room before validating it (legacy `fable.local` and imported files).
+ * Returns the canonical JSON to store. Structurally broken input is returned unchanged so the
+ * validator can explain why it was rejected.
+ */
+function normalizeRoom(room: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(room);
+  } catch {
+    return room;
+  }
+  if (!isJsonObject(parsed)) return room;
+  let changed = false;
+  if (isJsonObject(parsed.state)) changed = normalizeState(parsed.state) || changed;
+  return changed ? JSON.stringify(parsed) : room;
+}
+
 // ---------------------------------------------------------------- room snapshot validation
 
 const PHASE_TYPES: Record<string, true> = {
@@ -438,7 +500,7 @@ function isPlayerSnapshot(value: unknown, index: number): boolean {
 
 function isYearReport(value: unknown, playerCount: number): boolean {
   if (!isJsonObject(value)) return false;
-  if (!isIntegerIn(value.year, 1, 999)) return false;
+  if (!isIntegerIn(value.year, 1, SAVE_YEAR_MAX)) return false;
   if (!isBoundedString(value.headline, 500)) return false;
   const entries = (list: unknown, amountKey: 'amount' | 'total'): boolean =>
     isArrayOf(list, playerCount * 2, (entry) => {
@@ -458,10 +520,10 @@ function isPhase(value: unknown, playerCount: number): boolean {
     case 'choose_dest':
       if (!isIntegerIn(value.roll, 0, 100)) return false;
       if ('dice' in value && !isIntegerIn(value.dice, 1, 3)) return false;
-      return isArrayOf(value.options, 50, (option) => {
+      return isArrayOf(value.options, MAX_MOVE_OPTIONS, (option) => {
         if (!isJsonObject(option)) return false;
         if (!isNodeId(option.nodeId)) return false;
-        return isArrayOf(option.path, 60, isNodeId);
+        return isArrayOf(option.path, MAX_MOVE_PATH, isNodeId);
       });
     case 'buy':
       return (
@@ -477,7 +539,7 @@ function isPhase(value: unknown, playerCount: number): boolean {
       return (
         isBoundedString(value.cardId, 64, 1) &&
         isCardId(value.cardId) &&
-        isStringArray(value.options, 20, 96)
+        isStringArray(value.options, MAX_CARD_TARGET_OPTIONS, 96)
       );
     case 'year_end':
       return isYearReport(value.report, playerCount);
@@ -535,10 +597,10 @@ function isStateSnapshot(value: unknown): boolean {
   if (value.version !== 1) return false;
   if ('rng' in value && !Number.isInteger(value.rng)) return false;
   if (!isGameConfig(value.config)) return false;
-  if (!isIntegerIn(value.year, 1, 999)) return false;
+  if (!isIntegerIn(value.year, 1, SAVE_YEAR_MAX)) return false;
   if (!isIntegerIn(value.month, 1, 12)) return false;
-  if (!isIntegerIn(value.round, 0, 100_000)) return false;
-  if ('finalYear' in value && value.finalYear !== null && !isIntegerIn(value.finalYear, 1, 999)) return false;
+  if (!isIntegerIn(value.round, 0, SAVE_ROUND_MAX)) return false;
+  if ('finalYear' in value && value.finalYear !== null && !isIntegerIn(value.finalYear, 1, SAVE_YEAR_MAX)) return false;
   if (!Array.isArray(value.players) || value.players.length < 1 || value.players.length > MAX_SEATS) return false;
   if (!value.players.every((player, index) => isPlayerSnapshot(player, index))) return false;
   if (!isIntegerIn(value.current, 0, value.players.length - 1)) return false;
@@ -550,7 +612,7 @@ function isStateSnapshot(value: unknown): boolean {
     }
   }
   if (!isJsonObject(value.priceMod) || !Object.values(value.priceMod).every(isFiniteNumber)) return false;
-  if (!isArrayOf(value.industryMods, 20, isIndustryModSnapshot)) return false;
+  if (!isArrayOf(value.industryMods, INDUSTRY_MODS_MAX, isIndustryModSnapshot)) return false;
   if (!isBoundedString(value.destination, 96, 1) || !CITY_IDS.has(value.destination)) return false;
   if ('destinationStartDistance' in value && !isIntegerIn(value.destinationStartDistance, 0, 9999)) return false;
   if (
@@ -561,14 +623,14 @@ function isStateSnapshot(value: unknown): boolean {
   ) {
     return false;
   }
-  if (!isStringArray(value.usedOnceEvents, 500, 96)) return false;
-  if ('recentEvents' in value && !isStringArray(value.recentEvents, 24, 96)) return false;
+  if (!isStringArray(value.usedOnceEvents, USED_ONCE_MAX, 96)) return false;
+  if ('recentEvents' in value && !isStringArray(value.recentEvents, RECENT_EVENT_HISTORY_CAP, 96)) return false;
   if (!(value.activeEventId === null || isBoundedString(value.activeEventId, 96, 1))) return false;
   const playerCount = value.players.length;
-  if (!isArrayOf(value.assetHistory, 240, (row) => isArrayOf(row, playerCount, isFiniteNumber))) {
+  if (!isArrayOf(value.assetHistory, ASSET_HISTORY_CAP, (row) => isArrayOf(row, playerCount, isFiniteNumber))) {
     return false;
   }
-  if (!isArrayOf(value.cityMods, 50, isCityModSnapshot)) return false;
+  if (!isArrayOf(value.cityMods, CITY_MODS_MAX, isCityModSnapshot)) return false;
   if ('errand' in value && value.errand !== null && !isErrandSnapshot(value.errand)) return false;
   if ('eventFlags' in value) {
     if (!isJsonObject(value.eventFlags) || Object.keys(value.eventFlags).length > 50) return false;
@@ -605,7 +667,7 @@ function isSeatSnapshot(value: unknown): boolean {
     if (!isJsonObject(value.lastEmoteAt) || !Object.values(value.lastEmoteAt).every(isFiniteNumber)) return false;
   }
   if ('recentChat' in value) {
-    if (!isArrayOf(value.recentChat, 20, (entry) => {
+    if (!isArrayOf(value.recentChat, RECENT_CHAT_MAX, (entry) => {
       return (
         isJsonObject(entry) &&
         isBoundedString(entry.text, COMM.chatMaxChars * 2) &&
@@ -712,7 +774,7 @@ function inspectRoom(room: string): RoomInspection {
     }
   }
   if ('lastFx' in parsed) {
-    if (!isArrayOf(parsed.lastFx, 100, (fx) => isJsonObject(fx) && isBoundedString(fx.t, SAVE_PHASE_MAX, 1))) {
+    if (!isArrayOf(parsed.lastFx, LAST_FX_MAX, (fx) => isJsonObject(fx) && isBoundedString(fx.t, SAVE_PHASE_MAX, 1))) {
       return { ok: false, error: corrupt };
     }
   }
@@ -790,9 +852,12 @@ export function readSave(id: string): ReadResult {
   }
   const incompatible = compatibilityError(summary);
   if (incompatible) return { ok: false, error: incompatible };
-  const roomCheck = inspectRoom(room);
+  // A payload written by an older build may predate today's growth caps; resume from the trimmed
+  // copy rather than refusing a save that is otherwise intact.
+  const normalizedRoom = normalizeRoom(room);
+  const roomCheck = inspectRoom(normalizedRoom);
   if (!roomCheck.ok) return { ok: false, error: roomCheck.error };
-  return { ok: true, payload: { formatVersion: summary.formatVersion, summary, room } };
+  return { ok: true, payload: { formatVersion: summary.formatVersion, summary, room: normalizedRoom } };
 }
 
 // ---------------------------------------------------------------- summaries
@@ -893,12 +958,6 @@ export function normalizeLabel(label: string): string {
 const SAVE_QUOTA_MESSAGE = '端末の保存領域がいっぱいです。古いセーブを削除してから、もう一度セーブしてください。';
 const SAVE_UNAVAILABLE_MESSAGE = 'この端末ではセーブできません（ブラウザの保存が無効になっています）。';
 
-/** Oldest autosave that may be thrown away, never the slot currently being written. */
-function oldestDroppableAuto(index: SaveIndex, protectId: string): SaveSummary | null {
-  const autos = index.saves.filter((save) => save.kind === 'auto' && save.id !== protectId).sort(byNewest);
-  return autos[autos.length - 1] ?? null;
-}
-
 function readStored(st: Storage, key: string): string | null {
   try {
     return st.getItem(key);
@@ -934,10 +993,11 @@ interface CommitOptions {
  * Write one payload and the index as a pair.
  *
  * The index is written only after the payload write succeeded, so a failure leaves the previous
- * index intact. When space is short, autosaves (never the slot being written) are removed one at a
- * time and the pair is retried; everything removed is restored if the pair still cannot be written,
- * so a failed save or import never destroys the saves that were already there. Autosaves rotated
- * out by the slot cap are deleted only after both writes succeeded.
+ * index intact. When space is short, autosaves (never the slot being written) are removed **one at
+ * a time**, oldest first, and the pair is retried after each removal; the first success stops the
+ * eviction, so a write never frees more slots than it needed. Autosaves rotated out by the
+ * AUTO_SLOT_COUNT cap are removed in that same one-at-a-time order and, if the write still fails,
+ * everything removed is restored — a failed save or import never destroys existing saves.
  */
 function commit(
   payloadKey: string,
@@ -950,9 +1010,10 @@ function commit(
   if (!st) return { ok: false, error: { code: 'unavailable', message: SAVE_UNAVAILABLE_MESSAGE }, dropped: 0 };
   const previousPayload = readStored(st, payloadKey);
   const previousIndex = readStored(st, INDEX_KEY);
+  const rotation = plan.rotationDrops.filter((id) => id !== protectId);
+  const rotationSet = new Set(rotation);
   let index = plan.index;
-  const evicted: { key: string; value: string }[] = [];
-  let dropped = 0;
+  const evicted: { key: string; value: string; rotation: boolean }[] = [];
 
   const fail = (message: string): { ok: false; error: SaveError; dropped: number } => {
     restoreStored(st, payloadKey, previousPayload);
@@ -965,31 +1026,43 @@ function commit(
     return { ok: false, error: { code: 'quota', message }, dropped: 0 };
   };
 
-  for (let attempt = 0; attempt <= SAVE_INDEX_MAX_ENTRIES; attempt += 1) {
+  // Oldest-first: the rotation victims are the oldest autos anyway, then the rest of the autos.
+  const candidates: string[] = [...rotation];
+  const autosOldestFirst = index.saves
+    .filter((save) => save.kind === 'auto' && save.id !== protectId)
+    .sort((a, b) => a.savedAt - b.savedAt);
+  for (const auto of autosOldestFirst) {
+    if (!rotationSet.has(auto.id)) candidates.push(auto.id);
+  }
+
+  for (let attempt = 0; ; attempt += 1) {
+    if (attempt > candidates.length) break;
     try {
       st.setItem(payloadKey, payloadJson);
       st.setItem(INDEX_KEY, JSON.stringify(index));
-      for (const id of plan.rotationDrops) {
-        if (id !== protectId) removeStored(st, saveKey(id));
+      const removed = new Set(evicted.map((entry) => entry.key));
+      for (const id of rotation) {
+        if (!removed.has(saveKey(id))) removeStored(st, saveKey(id));
       }
+      const dropped = evicted.filter((entry) => !entry.rotation).length;
       if (dropped > 0) {
         reportSaveIssue('保存容量がいっぱいのため、いちばん古い自動セーブを削除しました。');
       }
       return { ok: true, dropped };
     } catch {
-      // The payload and/or the index did not fit. Try to free an autosave and retry.
+      // The payload and/or the index did not fit; free exactly one more autosave and retry.
     }
     if (!options.evictAutos) break;
-    const victim = oldestDroppableAuto(index, protectId);
-    if (!victim) break;
-    const key = saveKey(victim.id);
+    const victimId = candidates[attempt];
+    if (victimId === undefined) break;
+    const key = saveKey(victimId);
     const value = readStored(st, key);
+    const isRotation = rotationSet.has(victimId);
     if (value !== null) {
       removeStored(st, key);
-      evicted.push({ key, value });
+      evicted.push({ key, value, rotation: isRotation });
     }
-    index = { ...index, saves: index.saves.filter((save) => save.id !== victim.id) };
-    dropped += 1;
+    if (!isRotation) index = { ...index, saves: index.saves.filter((save) => save.id !== victimId) };
   }
   return fail(options.quotaMessage ?? SAVE_QUOTA_MESSAGE);
 }
@@ -1212,7 +1285,7 @@ function legacyEnvelope(raw: string): { boardVersion: string; room: string } | {
 
 /** Display fields of a serialized room, after the same validation used for every stored save. */
 export function roomInfo(room: string): RoomInfo {
-  const inspected = inspectRoom(room);
+  const inspected = inspectRoom(normalizeRoom(room));
   return inspected.ok ? inspected.info : { state: null, mode: 'solo', years: 0, hasState: false };
 }
 
@@ -1241,7 +1314,10 @@ export function migrateLegacySave(): LegacyMigration {
       },
     };
   }
-  const roomCheck = inspectRoom(envelope.room);
+  // The live build grew recentEvents/assetHistory without bound; trim them the way the engine
+  // does today before validating, so a normal old save is migrated instead of rejected.
+  const room = normalizeRoom(envelope.room);
+  const roomCheck = inspectRoom(room);
   if (!roomCheck.ok) return { migrated: false, error: roomCheck.error };
   const info = roomCheck.info;
   if (!info.hasState) {
@@ -1284,8 +1360,8 @@ export function migrateLegacySave(): LegacyMigration {
     mode: info.mode,
     years: info.years,
   });
-  summary.size = envelope.room.length;
-  const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary, room: envelope.room };
+  summary.size = room.length;
+  const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary, room };
   const result = commit(
     saveKey(summary.id),
     JSON.stringify(payload),
@@ -1360,7 +1436,9 @@ function importCandidate(
   if (room.length > SAVE_ROOM_MAX_CHARS) {
     return { ok: false, reason: 'セーブデータが大きすぎます。' };
   }
-  const parsedRoom = inspectRoom(room);
+  // Same as the legacy path: a live-build file may carry unbounded history arrays.
+  const normalizedRoom = normalizeRoom(room);
+  const parsedRoom = inspectRoom(normalizedRoom);
   if (!parsedRoom.ok) return { ok: false, reason: parsedRoom.error.message };
   if (!parsedRoom.info.hasState || !parsedRoom.info.state) {
     return { ok: false, reason: 'ゲームの状態が入っていません。' };
@@ -1382,8 +1460,8 @@ function importCandidate(
     mode: parsedRoom.info.mode,
     years: parsedRoom.info.years,
   });
-  summary.size = room.length;
-  return { ok: true, summary, room };
+  summary.size = normalizedRoom.length;
+  return { ok: true, summary, room: normalizedRoom };
 }
 
 /**
