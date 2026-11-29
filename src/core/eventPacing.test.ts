@@ -11,6 +11,7 @@ import {
   EVENT_VOICE_TAIL_MS,
   eventReadFloor,
   eventSayBudgetMs,
+  eventSayRoomMs,
   eventVoiceTailMs,
   isEventUpdate,
   isRoutineCpuFx,
@@ -95,20 +96,33 @@ describe('event line budgets', () => {
     expect(EVENT_TAP_TIMEOUT_MS).toBeGreaterThanOrEqual(15_000);
   });
 
-  it('budgets the voice plus the reading floor and the tail for the host', () => {
+  it('keeps the additive worst case as the presentation safety cap', () => {
     const text = 'あ'.repeat(30);
     const budget = eventSayBudgetMs(text, 'standard');
     const floor = Math.max(EVENT_READ_MIN_MS, 30 * eventReadFloor('standard').perCharMs);
     expect(budget).toBe(estimateSayVoiceMs(text) + floor + EVENT_VOICE_TAIL_MS + SAY_REVEAL_ALLOWANCE_MS);
-    // The client waits for the real clip, so the host budget must exceed the reading floor alone.
-    expect(budget).toBeGreaterThan(floor);
+    // The cap is only a wedged-audio bound; it must never be shorter than the line's own wait.
+    expect(budget).toBeGreaterThan(eventSayRoomMs(text, 'standard'));
   });
 
-  it('uses the event budget for an event say and the nominal for a normal one', () => {
+  it('schedules the larger of the voice and the reading floor, not their sum', () => {
+    const text = 'あ'.repeat(30);
+    const floor = Math.max(EVENT_READ_MIN_MS, 30 * eventReadFloor('standard').perCharMs);
+    const room = eventSayRoomMs(text, 'standard');
+    expect(room).toBe(Math.max(estimateSayVoiceMs(text), floor) + EVENT_VOICE_TAIL_MS + SAY_REVEAL_ALLOWANCE_MS);
+    // Long lines are floor-bound, short ones are voice-bound; never additive.
+    expect(room).toBe(floor + EVENT_VOICE_TAIL_MS + SAY_REVEAL_ALLOWANCE_MS);
+    const short = eventSayRoomMs('あ', 'standard');
+    // A one-character line is floor-bound too: the 1.5 s page minimum beats the 1.0 s voice.
+    expect(short).toBe(EVENT_READ_MIN_MS + EVENT_VOICE_TAIL_MS + SAY_REVEAL_ALLOWANCE_MS);
+    expect(room).toBeLessThan(eventSayBudgetMs(text, 'standard'));
+  });
+
+  it('uses the room budget for an event say and the nominal for a normal one', () => {
     const text = 'あ'.repeat(24);
     const inEvent: FxPacingContext = { ...cpu, update: eventUpdate(text) };
     const normal: FxPacingContext = { ...cpu, update: [line(text)] };
-    expect(routineFxDuration(1950, line(text), inEvent)).toBe(eventSayBudgetMs(text, 'standard'));
+    expect(routineFxDuration(1950, line(text), inEvent)).toBe(eventSayRoomMs(text, 'standard'));
     expect(routineFxDuration(1950, line(text), normal)).toBe(1950);
   });
 });

@@ -148,15 +148,39 @@ export function eventVoiceTailMs(level: FxTempoLevel | undefined): number {
 }
 
 /**
- * Host budget of one event line: the spoken clip (estimated — the host cannot decode it) plus the
- * reading floor and the tail. The client waits for the real clip; this keeps the room's scheduled
- * turn honest so the host never plans a shorter beat than its clients play.
+ * Safety cap of one event line's *presentation*: the additive worst case (voice + reading floor +
+ * tail). The message window is never cut by it; it only bounds how long the fx queue may wait for
+ * a line whose voice never settles (see `playSay`'s `raceWithTimeout`).
+ *
+ * It is deliberately not the room's schedule — see {@link eventSayRoomMs}.
  */
 export function eventSayBudgetMs(text: string, level: FxTempoLevel | undefined): number {
   const floor = eventReadFloor(level);
   const chars = [...text].length;
   return (
     estimateSayVoiceMs(text) + Math.max(floor.minMs, chars * floor.perCharMs) + eventVoiceTailMs(level) + SAY_REVEAL_ALLOWANCE_MS
+  );
+}
+
+/**
+ * Room budget of one event line — how long the line really holds the screen.
+ *
+ * The client shows the line's pages for their reading floor and keeps the last page until that
+ * line's own voice ends, then pauses `eventVoiceTailMs`. The two waits run **concurrently**, so
+ * the wait is the larger of them, never their sum. Budgeting the sum (as the room did until
+ * report 144) made every CPU decision scheduled after an event line wait seconds longer than the
+ * player actually watched: the 37 s opening of `rate-hike-bear` was budgeted at 57 s, so its CPU
+ * sat on 「🤖 が考えています…」 for 20 s with nothing left to play. The client's real clip is
+ * longer than `estimateSayVoiceMs`, but the reading floor is the closest a text-only budget gets,
+ * and being a little short is harmless: the next update merely queues behind the line.
+ */
+export function eventSayRoomMs(text: string, level: FxTempoLevel | undefined): number {
+  const floor = eventReadFloor(level);
+  const chars = [...text].length;
+  return (
+    Math.max(estimateSayVoiceMs(text), Math.max(floor.minMs, chars * floor.perCharMs)) +
+    eventVoiceTailMs(level) +
+    SAY_REVEAL_ALLOWANCE_MS
   );
 }
 
@@ -595,9 +619,9 @@ export const SAY_REVEAL_ALLOWANCE_MS = 280;
  *  - じっくり: unchanged (the nominal voice budget).
  */
 export function routineFxDuration(nominalMs: number, fx: Fx, ctx: FxPacingContext): number {
-  // An event line waits for its voice plus the reading floor. The host plans the same wait the
-  // client plays, so a slow, readable story never trips the client's slow-update net.
-  if (fx.t === 'say' && isEventUpdate(ctx.update)) return eventSayBudgetMs(fx.text, ctx.level);
+  // An event line holds the screen while its voice plays *over* its reading floor, so the room
+  // schedules the larger of the two (see `eventSayRoomMs`) — not their sum.
+  if (fx.t === 'say' && isEventUpdate(ctx.update)) return eventSayRoomMs(fx.text, ctx.level);
   const kind = compactDramaKind(fx, ctx);
   if (kind !== null) return compactDramaMs(kind, ctx.level);
   const scale = routineFxScale(fx, ctx);

@@ -404,8 +404,20 @@ spoken-line window. On phones those panels sit at the same bottom band, so the w
   to { transform: scaleX(1); }
 }
 
+/* バーが満杯になった後も待っている（声が読み下限より長い）間は、満杯のまま固めず細く呼吸させる。
+   本文は声が終わるまで残す仕様なので、待ちそのものは正しい — 画面を止まって見せないだけ。 */
+.msgwin.is-hold-waiting::after {
+  animation: msgwin-hold-breathe 1.3s ease-in-out infinite;
+}
+
+@keyframes msgwin-hold-breathe {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.88); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .msgwin.is-holding::after {
+  .msgwin.is-holding::after,
+  .msgwin.is-hold-waiting::after {
     animation: none;
     transform: scaleX(1);
     opacity: 0.45;

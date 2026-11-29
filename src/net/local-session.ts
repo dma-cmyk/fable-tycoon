@@ -132,6 +132,8 @@ export class LocalSession implements Session {
   private state: ConnectionState = 'open';
   private disposed = false;
   private ready = false;
+  /** Newest seq the local screen reported as fully presented (monotonic). */
+  private playedSeq = -1;
 
   private lastWelcome: Extract<ServerMsg, { t: 'welcome' }> | null = null;
   private lastLobby: LobbyView | null = null;
@@ -407,6 +409,21 @@ export class LocalSession implements Session {
     const conn = this.routeConn(msg);
     if (!conn) return;
     this.controller.message(conn, msg);
+  }
+
+  /**
+   * The local screen has finished presenting `seq`. A local room has one viewer (every human seat
+   * is the same device), so the report goes out for each seat — it is what lets the room start a
+   * CPU's next decision as soon as the story it narrated is actually over instead of waiting out
+   * the (longer) budget estimate.
+   */
+  reportPlayed(seq: number): void {
+    if (this.disposed) return;
+    if (!Number.isInteger(seq) || seq < 0 || seq <= this.playedSeq) return;
+    this.playedSeq = seq;
+    for (const conn of this.connBySeat.values()) {
+      this.controller.message(conn, { t: 'progress', seq });
+    }
   }
 
   close(): void {

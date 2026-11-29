@@ -1527,6 +1527,44 @@ export class RoomController {
     ) {
       this.releaseTurnHold();
     }
+    if (this.status === 'playing' && seq >= this.seq) this.releaseCpuDecisionWhenAllPlayed();
+  }
+
+  /**
+   * Let a CPU act as soon as every connected client has finished PRESENTING the current decision's
+   * fx, instead of always waiting out `turnFxMs`.
+   *
+   * `turnFxMs` is an *estimate* of that same presentation (see `fxPacing`). An event opening is
+   * budgeted per line as voice + reading floor + tail, while the client actually waits for the
+   * larger of the voice and the floor — so the estimate is routinely seconds longer than what the
+   * player watched. Waiting for it left the story stage on a CPU's turn sitting with nothing but
+   * 「🤖 ○○ が考えています…」 for 20 s after the last line had finished. Every client keeps
+   * reporting `playedSeq` (the turn timer already relies on it), so the room can simply ask.
+   *
+   * The estimate stays as the upper bound: a client that never reports (or is frozen) cannot make
+   * the room run early, because the check requires *all* connected humans to be caught up.
+   */
+  private releaseCpuDecisionWhenAllPlayed(): void {
+    const seat = this.actorSeatData();
+    if (!seat || (seat.kind !== 'cpu' && !seat.autoplay)) return;
+    const task = this.tasks.get('cpu');
+    if (!task) return;
+    let humans = 0;
+    for (const human of this.seats) {
+      if (human.kind !== 'human' || !seatConnected(human)) continue;
+      humans += 1;
+      if (human.playedSeq === null || human.playedSeq < this.seq) return;
+    }
+    // No connected client at all (all-CPU room): the estimate is the only clock there is.
+    if (humans === 0) return;
+    const when = this.deps.now() + this.cpuDelayMs;
+    if (when >= task.at) return;
+    this.setTask('cpu', when);
+    netDebug(this.roomId, 'cpu decision released (clients caught up)', {
+      seq: this.seq,
+      actorSeat: seat.index,
+      savedMs: task.at - when,
+    });
   }
 
   /** Start the acting human's turn timer now that its client has caught up. */

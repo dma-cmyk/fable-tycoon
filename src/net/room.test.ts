@@ -620,6 +620,75 @@ describe('RoomController full game', () => {
     harness.clock.advance(1);
     expect(latest(harness.broadcasts, 'update')?.by).toBe(1);
   });
+
+  it('starts a CPU decision as soon as every client has presented the update', () => {
+    const harness = makeHarness();
+    join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+
+    const initial = latest(harness.broadcasts, 'update');
+    let state = initial?.state ?? snapshot.state;
+    let seq = initial?.seq ?? snapshot.seq;
+    let handover = initial;
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+      // The human's screen presents each update as it is produced.
+      harness.room.message('a', { t: 'progress', seq });
+    }
+    expect(actorOf(state)).toBe(1);
+    if (!handover) throw new Error('cpu handover missing');
+    const budget =
+      handover.fx.reduce(
+        (sum, item) =>
+          sum +
+          routineFxDuration(fxDuration(item), item, {
+            actor: handover.by,
+            isCpu: (playerId: number | null | undefined) =>
+              handover.state.players[playerId ?? -1]?.isCpu === true,
+          }),
+        0,
+      ) + 400;
+    // The human reports the handover as presented; the room must not sit out the (longer)
+    // estimate: the CPU thinks for the normal 400 ms and acts.
+    harness.room.message('a', { t: 'progress', seq: handover.seq });
+    harness.clock.advance(399);
+    expect(latest(harness.broadcasts, 'update')).toBe(handover);
+    harness.clock.advance(1);
+    expect(latest(harness.broadcasts, 'update')?.by).toBe(1);
+    expect(budget).toBeGreaterThan(400);
+  });
+
+  it('keeps the full CPU budget when no client reports what it presented', () => {
+    const harness = makeHarness();
+    join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+
+    const initial = latest(harness.broadcasts, 'update');
+    let state = initial?.state ?? snapshot.state;
+    let seq = initial?.seq ?? snapshot.seq;
+    let handover = initial;
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+    }
+    if (!handover) throw new Error('cpu handover missing');
+    // No `progress` report at all: the estimate stays the only clock (old behaviour).
+    harness.clock.advance(401);
+    expect(latest(harness.broadcasts, 'update')).toBe(handover);
+  });
 it('adopts a public snapshot, reseeds rng and marks the old host disconnected', () => {
     const harness = makeHarness();
     const started = startTwoHumans(harness);

@@ -77,6 +77,8 @@ export class MessageWindow {
   private lineToken = 0;
   /** Duration of the current hold, so the CSS progress bar can fill over it. */
   private holdMs = 0;
+  /** Fires after the bar has filled: the line is still waiting (its voice), keep the bar alive. */
+  private holdIdleTimer = 0;
 
   constructor(private readonly options: MessageWindowOptions) {
     this.portrait = h('span', { class: 'msgwin-portrait' });
@@ -207,18 +209,29 @@ export class MessageWindow {
    */
   private holdFor(ms: number): number {
     this.holdMs = Math.max(1, Math.round(ms));
+    window.clearTimeout(this.holdIdleTimer);
+    this.holdIdleTimer = 0;
     // Restart the CSS animation for this hold: re-adding the class after a layout read makes the
     // bar grow from 0 every time instead of staying full from a previous wait.
-    this.el.classList.remove('is-holding');
+    this.el.classList.remove('is-holding', 'is-hold-waiting');
     if (typeof this.el.offsetWidth === 'number') void this.el.offsetWidth;
     this.el.classList.add('is-holding');
     // The unit tests use a minimal fake element whose style has no setProperty.
     this.el.style?.setProperty?.('--hold-ms', `${this.holdMs}ms`);
+    // The bar fills once. When the line is still on screen after that — an event line whose voice
+    // outlasts its reading floor — it breathes instead of freezing full, so a wait that 標準
+    // requires (text until the voice ends) never looks like a stuck screen.
+    this.holdIdleTimer = window.setTimeout(() => {
+      this.holdIdleTimer = 0;
+      this.el.classList.add('is-hold-waiting');
+    }, this.holdMs + 16);
     return this.holdMs;
   }
 
   private stopHold(): void {
-    this.el.classList.remove('is-holding');
+    window.clearTimeout(this.holdIdleTimer);
+    this.holdIdleTimer = 0;
+    this.el.classList.remove('is-holding', 'is-hold-waiting');
     this.el.style?.removeProperty?.('--hold-ms');
   }
 
@@ -389,7 +402,8 @@ export class MessageWindow {
         void line.voiceDone.then(() => {
           if (token !== this.lineToken) return;
           const remaining = Math.max(0, floorDelay - Math.round(performance.now() - waitingSince));
-          this.holdThen(remaining > 0 ? remaining : 1, token, afterVoice);
+          if (remaining > 0) this.holdThen(remaining, token, afterVoice);
+          else afterVoice();
         });
       } else {
         this.holdThen(floorDelay, token, afterVoice);

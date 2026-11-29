@@ -307,7 +307,15 @@ const summary = {
     firstTextMs: s.firstTextAt === null ? null : s.firstTextAt - s.openedAt,
     textChanges: s.events.filter((e) => e.kind === 'change' && e.text.length > 0).length,
     voices: s.voices.length,
-    stalls: s.stalls.map((x) => ({ forMs: x.forMs, text: (x.text || '').slice(0, 24), msgHidden: x.msgHidden, art: x.art })),
+    stalls: s.stalls.map((x) => ({
+      forMs: x.forMs,
+      text: (x.text || '').slice(0, 24),
+      msgHidden: x.msgHidden,
+      art: x.art,
+      alive: x.alive,
+      load: x.load,
+      choices: x.choices,
+    })),
     textGaps: s.textGaps,
     timeline: s.events.map((e) => ({
       at: e.at - s.openedAt,
