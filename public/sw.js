@@ -106,9 +106,16 @@ async function precacheShell() {
 // the previous worker navigates away (or closes); doing it mid-flight can wedge a navigation
 // that the old worker is still answering. The page never depends on an immediate takeover —
 // its first-load URLs already bypass the old worker's cache — so the natural lifecycle is both
-// safer and sufficient. The full shell is precached above before this worker can ever activate.
+// safer and sufficient. The full shell is precached above before this worker can ever activate:
+// a failed precache must reject `waitUntil`, which makes the browser discard this worker and
+// keep the working old one (a swallowed error would let an incomplete shell activate later).
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheShell().catch(() => undefined));
+  event.waitUntil(
+    precacheShell().catch(async (error) => {
+      await caches.delete(SHELL_CACHE);
+      throw error;
+    }),
+  );
 });
 
 /** Records the shell generations this profile has; only the newest two are kept. */

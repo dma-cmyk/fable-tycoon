@@ -194,14 +194,15 @@ describe('service worker release boundary', () => {
     expect(sw.skipWaits()).toBe(0);
   });
 
-  it('does not activate over the old build when the shell precache fails', async () => {
+  it('fails install (so the browser keeps the old worker) when the shell precache fails', async () => {
     const caches = new MemoryCacheStorage();
     const sw = boot(NEW_SOURCE, 'NEWBUILD', caches, (url) =>
       url === ENTRY_JS ? new Response('nope', { status: 500 }) : shellReply()(url),
     );
-    await sw.install();
-    const shell = await caches.open('fable-shell-NEWBUILD');
-    expect(shell.entries.has(ENTRY_JS)).toBe(false);
+    // A rejected install promise is what makes the browser discard this worker; swallowing the
+    // error would let an incomplete shell activate once the old tabs close.
+    await expect(sw.install()).rejects.toThrow(/shell asset failed/);
+    expect(await caches.keys()).not.toContain('fable-shell-NEWBUILD');
   });
 
   it('answers the entry bundle from the shell cache offline instead of 504', async () => {
