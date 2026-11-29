@@ -12,6 +12,10 @@ export interface VoiceMeta {
   pitch: number;
   intonation: number;
   rev: number;
+  /** Text actually sent to VOICEVOX when it differs from the display text (src/data/voiceReadings.json). */
+  reading?: string;
+  /** User-dictionary entries that apply to `reading` (surface=pronunciation/accent, `;`-joined). */
+  dict?: string;
   stale?: boolean;
 }
 
@@ -46,7 +50,9 @@ export function voiceMetaMatches(previous: VoiceMeta | undefined, desired: Voice
       previous.speed === desired.speed &&
       previous.pitch === desired.pitch &&
       previous.intonation === desired.intonation &&
-      previous.rev === desired.rev,
+      previous.rev === desired.rev &&
+      (previous.reading ?? null) === (desired.reading ?? null) &&
+      (previous.dict ?? null) === (desired.dict ?? null),
   );
 }
 

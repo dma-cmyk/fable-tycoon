@@ -28,6 +28,10 @@ const VOICE_DIR = process.env.VOICE_OUT_DIR
   : path.join(ROOT, 'public/assets/voice');
 const VOICE_META_PATH = path.join(VOICE_DIR, 'voices.json');
 const CANARY_PATH = path.join(ROOT, 'tools/voice-canary.json');
+// Pronunciation fixes from the voice QA (tools/voice-qa). The display text and its hash stay as
+// they are; only the text sent to VOICEVOX changes. `lines` (keyed by voice hash) wins over the
+// global `rules`. A changed reading is recorded in voices.json, so it triggers regeneration.
+const READINGS_PATH = path.join(ROOT, 'src/data/voiceReadings.json');
 const DEFAULT_ENGINE = 'http://127.0.0.1:50021';
 const CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -46,6 +50,7 @@ let only = null;
 let limit = Infinity;
 let checkOnly = false;
 let failFirst = 0;
+let dumpItems = null;
 let engine = DEFAULT_ENGINE;
 for (const arg of args) {
   if (arg === '--dry-run') {
@@ -58,6 +63,8 @@ for (const arg of args) {
       console.error(`invalid --fail-first value "${arg}"`);
       process.exit(2);
     }
+  } else if (arg.startsWith('--dump-items=')) {
+    dumpItems = arg.slice('--dump-items='.length);
   } else if (arg.startsWith('--engine=')) {
     engine = arg.slice('--engine='.length).replace(/\/$/, '');
   } else if (arg === '--force') {
@@ -76,7 +83,7 @@ for (const arg of args) {
     }
   } else if (arg === '--help' || arg === '-h') {
     console.log(
-      'usage: node tools/gen-voice.mjs [--dry-run] [--force] [--check-only] [--limit=N] [--only=char|npc|event|narration|emote]',
+      'usage: node tools/gen-voice.mjs [--dry-run] [--force] [--check-only] [--limit=N] [--only=char|npc|event|narration|emote] [--dump-items=path]',
     );
     process.exit(0);
   } else {
@@ -161,6 +168,9 @@ const characters = await readJson('characters.json');
 const npcs = await readJson('npcs.json');
 const events = await readJson('events.json');
 const cities = await readJson('cities.json');
+// 異世界（天国・地獄・宇宙）の街も着地・目的地・一番乗りのナレーションを鳴らす。
+// src/data/index.ts の GAME_DATA と同じく cities + realms を通す。
+const realms = await readJson('realms.json', []);
 const emotes = await readJson('emotes.json', null);
 
 const characterById = new Map(characters.map((character) => [character.id, character]));
@@ -233,8 +243,8 @@ if (Array.isArray(emotes)) {
   console.warn('gen-voice: src/data/emotes.json not found; skipping emote lines');
 }
 
-// narration.ts: all 150 cities + generic lines
-for (const text of allNarrationTexts(cities)) {
+// narration.ts: every city (world + realms) + generic lines
+for (const text of allNarrationTexts([...cities, ...(Array.isArray(realms) ? realms : [])])) {
   addItem(['narration'], 'narrator', text, narratorVoice);
 }
 
@@ -242,6 +252,49 @@ for (const text of allNarrationTexts(cities)) {
 // piperLines.ts が唯一の出典なので、字幕と音声がずれない。
 for (const line of piperVoiceLines()) addDialogue(['npc'], line);
 for (const text of piperNarrationTexts()) addDialogue(['narration'], { speaker: 'narrator', text });
+
+// endingTalk.json（報告書 135）: エンディング会話の全 611 行。キャラ行は char:<id>、ナレーションは
+// narrator。ビルダー（src/core/endingTalk.ts）が同じキーで再生するので字幕と音声がずれない。
+const isObjLike = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const endingTalk = await readJson('endingTalk.json', null);
+if (!isObjLike(endingTalk)) {
+  console.warn('gen-voice: src/data/endingTalk.json not found; skipping ending talk lines');
+} else {
+  const narratorLines = endingTalk.narration ?? {};
+  for (const text of [].concat(
+    Array.isArray(narratorLines.open) ? narratorLines.open : [],
+    narratorLines.awardIntro ?? [],
+    Array.isArray(narratorLines.winnerIntro) ? narratorLines.winnerIntro : [],
+    Array.isArray(narratorLines.close) ? narratorLines.close : [],
+  )) {
+    addItem(['narration'], 'narrator', text, narratorVoice);
+  }
+  for (const award of Array.isArray(endingTalk.awards) ? endingTalk.awards : []) {
+    addItem(['narration'], 'narrator', award?.narration, narratorVoice);
+  }
+  const endingCharacters = isObjLike(endingTalk.characters) ? endingTalk.characters : {};
+  for (const [id, lines] of Object.entries(endingCharacters)) {
+    const character = characterById.get(id);
+    if (!character) {
+      collectionErrors.push({ voiceKey: `char:${id}`, text: '', error: `unknown character "${id}"` });
+      continue;
+    }
+    for (const text of Object.values(isObjLike(lines) ? lines : {})) {
+      addItem(['char'], `char:${id}`, text, character.voice);
+    }
+  }
+  for (const pair of Array.isArray(endingTalk.pairs) ? endingTalk.pairs : []) {
+    for (const line of Array.isArray(pair?.lines) ? pair.lines : []) {
+      const id = line?.who === 'b' ? pair.b : pair.a;
+      const character = characterById.get(id);
+      if (!character) {
+        collectionErrors.push({ voiceKey: `char:${id}`, text: line?.text ?? '', error: `unknown pair character "${id}"` });
+        continue;
+      }
+      addItem(['char'], `char:${id}`, line?.text, character.voice);
+    }
+  }
+}
 
 function inGroup(item, group) {
   return group === null || item.groups.has(group);
@@ -251,13 +304,78 @@ function inGroup(item, group) {
  * measured better CER than a global 0.95 slowdown, and extreme pitch/intonation values can hurt
  * intelligibility. Character identity still comes from the speaker style id. */
 function voiceMeta(item) {
-  return {
+  const meta = {
     speaker: item.voice.speaker,
     speed: 1.0,
     pitch: 0,
     intonation: 1.0,
     rev: VOICE_REVISION,
   };
+  const spoken = spokenText(item);
+  if (spoken !== item.text) meta.reading = spoken;
+  const dict = dictionaryFingerprint(spoken);
+  if (dict) meta.dict = dict;
+  return meta;
+}
+
+const readings = JSON.parse(await readFile(READINGS_PATH, 'utf8'));
+const readingRules = Array.isArray(readings.rules) ? readings.rules : [];
+const readingLines = readings.lines && typeof readings.lines === 'object' ? readings.lines : {};
+// VOICEVOX user-dictionary words (katakana pronunciation + accent), registered with the engine
+// before synthesis. Unlike kana or comma-split readings they keep natural accent and flow, but
+// they apply to every line, so only words with one correct reading everywhere belong here.
+const readingDictionary = Array.isArray(readings.dictionary) ? readings.dictionary : [];
+
+/** Dictionary entries that affect this spoken text; part of voices.json so edits trigger regen. */
+function dictionaryFingerprint(spoken) {
+  return readingDictionary
+    .filter((entry) => spoken.includes(entry.surface))
+    .map((entry) => `${entry.surface}=${entry.pronunciation}/${entry.accentType}`)
+    .sort()
+    .join(';');
+}
+
+/** The text VOICEVOX reads: a per-line override, else the display text with the global rules. */
+function spokenText(item) {
+  const line = readingLines[item.hash];
+  if (line) return line.reading;
+  let text = item.text;
+  for (const rule of readingRules) text = text.split(rule.from).join(rule.to);
+  return text;
+}
+
+// A per-line override whose hash no longer exists (the line was rewritten) or whose recorded
+// display text differs is stale: refuse to run so it gets reviewed instead of silently ignored.
+const readingProblems = [];
+for (const [hash, line] of Object.entries(readingLines)) {
+  const item = itemsByHash.get(hash);
+  if (!item) readingProblems.push(`${hash}: no voiced line has this hash any more`);
+  else if (line.text !== item.text) readingProblems.push(`${hash}: text differs from "${item.text}"`);
+  else if (typeof line.reading !== 'string' || line.reading.trim() === '') readingProblems.push(`${hash}: empty reading`);
+}
+for (const rule of readingRules) {
+  if (typeof rule.from !== 'string' || !rule.from || typeof rule.to !== 'string') {
+    readingProblems.push(`rule ${JSON.stringify(rule)}: needs non-empty "from" and string "to"`);
+  }
+}
+for (const entry of readingDictionary) {
+  const ok =
+    typeof entry.surface === 'string' &&
+    entry.surface !== '' &&
+    typeof entry.pronunciation === 'string' &&
+    /^[ァ-ヴー]+$/.test(entry.pronunciation) &&
+    Number.isInteger(entry.accentType) &&
+    entry.accentType >= 0;
+  if (!ok) {
+    readingProblems.push(
+      `dictionary ${JSON.stringify(entry)}: needs "surface", katakana "pronunciation" and integer "accentType" >= 0`,
+    );
+  }
+}
+if (readingProblems.length > 0) {
+  console.error(`gen-voice: ${readingProblems.length} problem(s) in ${path.relative(ROOT, READINGS_PATH)}:`);
+  for (const problem of readingProblems) console.error(`  - ${problem}`);
+  process.exit(1);
 }
 
 function metaMatches(a, b) {
@@ -281,6 +399,36 @@ try {
 }
 
 const currentMeta = { ...previousMeta };
+
+// Read-only inventory for the voice QA pipeline (tools/voice-qa). Dumps one JSONL line per item
+// and exits before any engine call, so generation behaviour is untouched.
+if (dumpItems) {
+  const target = path.resolve(dumpItems);
+  await mkdir(path.dirname(target), { recursive: true });
+  const lines = [];
+  let notInManifest = 0;
+  for (const item of items) {
+    const file = previousManifest[item.hash];
+    if (!file) notInManifest += 1;
+    lines.push(
+      JSON.stringify({
+        hash: item.hash,
+        voiceKey: item.voiceKey,
+        speaker: item.voice.speaker,
+        text: item.text,
+        spoken: spokenText(item),
+        groups: [...item.groups].sort(),
+        file: typeof file === 'string' ? file : `voice/${item.hash}.mp3`,
+      }),
+    );
+  }
+  await writeFile(target, `${lines.join('\n')}\n`);
+  console.log(
+    `gen-voice: dumped ${lines.length} items to ${path.relative(ROOT, target)} ` +
+      `(${notInManifest} not in manifest)`,
+  );
+  process.exit(0);
+}
 
 function mp3Path(item) {
   return path.join(VOICE_DIR, `${item.hash}.mp3`);
@@ -315,6 +463,11 @@ if (dryRun) {
   console.log(`groups: ${GROUPS.map((group) => `${group}=${counts[group]}`).join('  ')}`);
   console.log(`present: ${present.length}  missing: ${missing.length}`);
   console.log(`collection problems: ${collectionErrors.length}`);
+  console.log(
+    `reading overrides: ${Object.keys(readingLines).length} lines, ${readingRules.length} rules, ` +
+      `${readingDictionary.length} dictionary words, ` +
+      `${items.filter((item) => spokenText(item) !== item.text).length} items read differently`,
+  );
   for (const problem of collectionErrors.slice(0, 10)) {
     console.error(`  - ${problem.voiceKey}: ${problem.error}: ${problem.text}`);
   }
@@ -337,6 +490,26 @@ try {
   );
   process.exit(1);
 }
+
+// The engine container is recreated per run, so the user dictionary is registered every time.
+for (const entry of readingDictionary) {
+  const params = new URLSearchParams({
+    surface: entry.surface,
+    pronunciation: entry.pronunciation,
+    accent_type: String(entry.accentType),
+    word_type: 'PROPER_NOUN',
+    priority: String(entry.priority ?? 8),
+  });
+  const response = await fetch(`${engine}/user_dict_word?${params}`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    console.error(`gen-voice: user dictionary "${entry.surface}" rejected: HTTP ${response.status} ${await response.text()}`);
+    process.exit(1);
+  }
+}
+if (readingDictionary.length > 0) console.log(`user dictionary: ${readingDictionary.length} words registered`);
 
 // Validate speaker ids before spending synthesis calls.
 const badVoices = items.filter((item) => !speakerNames.has(item.voice.speaker));
@@ -611,7 +784,7 @@ async function synthesize(item) {
           forcedFailuresRemaining -= 1;
           throw new Error('forced failure (--fail-first)');
         }
-        const wav = await synthesizeToWav(item.text, meta.speaker, meta);
+        const wav = await synthesizeToWav(spokenText(item), meta.speaker, meta);
         await writeFile(wavPath, wav);
         const wavCheck = await analyzeSpeech(wavPath);
         if (!wavCheck.ok) {
