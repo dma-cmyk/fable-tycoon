@@ -200,6 +200,12 @@ the `seam` numbers.
   are counted separately from page/console errors. They coincide with the
   harness's own `canvasStats` `getImageData` sampling at the mid-game capture;
   the game's canvas probe already opts into `willReadFrequently`.
+- Round 5 puts the ending conversation (`.ending-talk`, masthead 決算パーティー)
+  between game over and the result board. The harness records its first
+  appearance per client (a DOM observer, so a very fast pass is still caught),
+  takes one screenshot, then presses its real スキップ button; the presence is
+  asserted for every surviving client before the rankings are compared. Without
+  that, `waitForResult` would sit out the whole conversation.
 
 ### WebKit on Arch Linux
 

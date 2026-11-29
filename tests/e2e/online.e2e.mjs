@@ -849,6 +849,20 @@ async function installFxObserver(client) {
         const el = document.querySelector(selector);
         return !!el && el.getClientRects().length > 0;
       };
+      const endingTalk = { seen: false, atMs: 0, title: '', text: '', lineCount: 0 };
+      const scanEndingTalk = () => {
+        if (endingTalk.seen) return;
+        const el = document.querySelector('.ending-talk');
+        if (!el) return;
+        endingTalk.seen = true;
+        endingTalk.atMs = Math.round(performance.now());
+        endingTalk.title = (el.querySelector('.ending-talk-masthead-title')?.textContent || '').trim();
+        endingTalk.text = (el.querySelector('.ending-talk-msgwin')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 200);
+        endingTalk.castCells = el.querySelectorAll('.ending-talk-cast-cell').length;
+      };
       const check = () => {
         for (const [kind, selector] of Object.entries(selectors)) {
           const visible = shown(selector);
@@ -858,6 +872,7 @@ async function installFxObserver(client) {
         scanToasts();
         scanChat();
         bindEventArt();
+        scanEndingTalk();
       };
       const imageErrors = [];
       document.addEventListener(
@@ -874,7 +889,7 @@ async function installFxObserver(client) {
         },
         true,
       );
-      win.__e2eFx = { counts, check, eventArt, cpuSubstitutions, imageErrors };
+      win.__e2eFx = { counts, check, eventArt, cpuSubstitutions, imageErrors, endingTalk };
       new MutationObserver((mutations) => {
         for (const mutation of mutations) {
           if (mutation.type !== 'childList') continue;
@@ -920,6 +935,12 @@ async function readEventImageErrors(client) {
   const page = client.page;
   if (!page || page.isClosed()) return [];
   return page.evaluate(() => window.__e2eFx?.imageErrors ?? []).catch(() => []);
+}
+
+async function readEndingTalk(client) {
+  const page = client.page;
+  if (!page || page.isClosed()) return client.endingTalk ?? null;
+  return page.evaluate(() => window.__e2eFx?.endingTalk ?? null).catch(() => client.endingTalk ?? null);
 }
 
 // The product never registers the service worker under automation
@@ -1898,10 +1919,52 @@ async function readTransport(client) {
 
 // ---------------------------------------------------------------- game bot
 
+// The result board is now preceded by the ending conversation. Record that it
+// appeared on this client, capture one frame, then use its real スキップ button
+// so the rest of the run does not wait for every line. The presence flag is set
+// by a DOM observer, so a very short auto-advanced conversation is still caught.
+async function handleEndingTalk(client) {
+  const page = client.page;
+  if (!page || page.isClosed()) return false;
+  const state = await readEndingTalk(client);
+  if (state?.seen && !client.endingTalk) {
+    client.endingTalk = state;
+    log(`${client.id}: ending conversation appeared (${state.title || '決算パーティー'})`);
+  }
+  const talk = page.locator('.ending-talk').first();
+  if (!(await isVisible(talk))) return false;
+  if (!client.endingTalk) {
+    client.endingTalk = { seen: true, atMs: nowMs(), title: '決算パーティー', text: '', synthesised: true };
+  }
+  if (client.endingSkipped || client.endingHandling) return true;
+  client.endingHandling = true;
+  try {
+    // The conversation is already evidenced by the DOM observer. Do not take a
+    // blocking screenshot here: on WebKit the heavy paper stage could delay the
+    // capture for 15 s while the conversation auto-advanced to the result board.
+    await page.waitForTimeout(80).catch(() => undefined);
+    const skip = page.locator('.ending-talk-skip').first();
+    if ((await skip.count()) > 0) {
+      await domClick(skip);
+      client.endingSkip = 'click';
+    } else {
+      await page.keyboard.press('Space').catch(() => undefined);
+      client.endingSkip = 'space';
+    }
+    client.endingSkipped = true;
+    client.endingSkippedAtMs = nowMs();
+    log(`${client.id}: ending conversation skipped (${client.endingSkip})`);
+  } finally {
+    client.endingHandling = false;
+  }
+  return true;
+}
+
 async function actOnce(client) {
   const page = client.page;
   if (!page || page.isClosed()) return false;
 
+  if (await handleEndingTalk(client)) return 'ending';
   if (await isVisible(page.locator('.result-screen'))) return 'result';
 
   // The world map is a full-screen read-only overlay. The bot never opens it,
@@ -2314,6 +2377,10 @@ async function waitForResult(client) {
     const page = client.page;
     if (page && !page.isClosed()) {
       try {
+        if (await handleEndingTalk(client)) {
+          await sleep(200);
+          continue;
+        }
         if (await isVisible(page.locator('.result-screen'))) {
           await waitFor(async () => (await page.locator('.result-row').count()) >= 2, {
             timeout: 20_000,
@@ -2921,7 +2988,23 @@ async function main() {
     if (result.rows.length !== 4) {
       throw new Error(`${client.id}: expected 4 final ranking rows, got ${result.rows.length}`);
     }
+    client.endingTalk = client.endingTalk || (await readEndingTalk(client));
+    if (!client.endingTalk?.seen) {
+      throw new Error(`${client.id}: ending conversation (.ending-talk) was not observed before the result board`);
+    }
   }
+  report.endingTalk = Object.fromEntries(
+    remainingResults.map(({ client }) => [
+      client.id,
+      {
+        ...client.endingTalk,
+        skipped: Boolean(client.endingSkipped),
+        skip: client.endingSkip ?? null,
+        skippedAtMs: client.endingSkippedAtMs ?? null,
+        screenshots: client.endingScreenshots || [],
+      },
+    ]),
+  );
   const ranks = remainingResults.map(({ client, result }) => ({
     client: client.id,
     result,
@@ -3262,6 +3345,10 @@ try {
     eventArtSamples: client.eventArtSamples || [],
     readbackWarnings: client.readbackWarnings || 0,
     readbackLog: client.readbackLog || [],
+    endingTalk: client.endingTalk || null,
+    endingSkip: client.endingSkip || null,
+    endingSkipped: Boolean(client.endingSkipped),
+    endingScreenshots: client.endingScreenshots || [],
   }));
   report.brokers = Object.fromEntries(
     report.clients.map((client) => [
