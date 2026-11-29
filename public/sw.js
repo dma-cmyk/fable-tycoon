@@ -16,10 +16,17 @@
 
 // v2: v1 could store a partial (Range) response for an mp3 under its full URL, which made
 // `decodeAudioData` fail for that track on every later visit. Bumping drops those entries.
-const MEDIA_VERSION = 'v2';
+// v3: voice batches add clips under the same `voice/manifest.json` URL, and that manifest is
+// cached here cache-first. Without a bump a returning player keeps the old manifest and the new
+// lines play silent. Bumping drops the manifest (and the lazily cached mp3s).
+const MEDIA_VERSION = 'v3';
 // v2: v1 could keep an art entry that decoded to nothing (an error page or an empty body served
 // with 200), which the stage then replayed on every visit. Bumping drops those entries.
-const ART_VERSION = 'v2';
+// v3: every sprite/event/hero image was colour-graded for the paper restyle (same paths), so the
+// cached copies are stale art, not a cache bug. Bumping drops the pre-grade copies.
+// v4: the paper theme also caches the headline webfont and the tiled paper stock (see
+// cacheNameFor); bump so the first post-restyle visit cannot serve a half-old asset set.
+const ART_VERSION = 'v6';
 const scopeBase = new URL(self.registration.scope).pathname;
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL_CACHE = `fable-shell-${VERSION}`;
@@ -89,7 +96,7 @@ function cacheNameFor(pathname) {
   if (pathname.includes('/assets/voice/') || pathname.includes('/assets/bgm/') || pathname.includes('/assets/sfx/')) {
     return MEDIA_CACHE;
   }
-  if (pathname.includes('/assets/')) return ART_CACHE;
+  if (pathname.includes('/assets/') || pathname.includes('/fonts/')) return ART_CACHE;
   return null;
 }
 
