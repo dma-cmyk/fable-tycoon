@@ -28,6 +28,26 @@ export const VOICE_CREDITS = {
     '話者の選定と利用規約の確認は docs/voicevox-licensing.md に基づく。ユーレイちゃんの音声は非商用利用の許諾範囲で使用。本作を商用利用する場合は各権利者の規約に従い事前許諾を得ること。',
 };
 
+/** Fonts shipped with the app (self-hosted). Full licences live in public/fonts/. */
+export const FONT_CREDITS = [
+  {
+    family: 'Noto Serif JP ExtraBold',
+    role: '見出し（新聞の題字）',
+    license: 'SIL Open Font License 1.1',
+    licenseUrl: 'https://scripts.sil.org/OFL',
+    sourceUrl: 'https://fonts.google.com/noto/specimen/Noto+Serif+JP',
+    note: '画面に出る文字だけにサブセットして同梱（public/fonts/noto-serif-jp-800.woff2）。',
+  },
+  {
+    family: '本文・数字',
+    role: 'ゴシック体',
+    license: '端末のシステムフォント（Noto Sans JP / Hiragino / Yu Gothic）',
+    licenseUrl: '',
+    sourceUrl: '',
+    note: '追加のダウンロードなし。数字は tabular-nums で桁揃え。',
+  },
+];
+
 export const SFX_CREDIT = {
   text: '効果音は手続き生成（第三者の音源素材を含まない）。',
 };

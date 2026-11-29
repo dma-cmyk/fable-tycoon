@@ -4,7 +4,7 @@
 // Two phases:
 //   critical  - land data, terrain, tiles, sprites the board needs on its very first frame;
 //               this is what the loading bar waits for.
-//   deferred  - emotion variants, landmarks, stamps, realms, npcs; loaded in the background
+//   deferred  - emotion variants, landmarks, sea flourishes, realms, npcs; loaded in the background
 //               after the board is playable. `MapAssets` is a live object, so a late image
 //               simply appears on the next repaint instead of blocking the screen.
 //
@@ -89,6 +89,7 @@ export async function loadMapAssets(
   const squareTilesSmall = new Map<string, HTMLImageElement>();
   const cityTiles = new Map<string, HTMLImageElement>();
   const cityTilesSmall = new Map<string, HTMLImageElement>();
+  const sea = new Map<string, HTMLImageElement>();
   let terrain: HTMLImageElement | undefined;
   let terrainLo: HTMLImageElement | undefined;
 
@@ -117,18 +118,31 @@ export async function loadMapAssets(
     });
   }
   const stampNames = [
-    'mountains', 'snow_mountain', 'volcano', 'conifer_forest', 'forest', 'palms', 'desert',
+    'mountains', 'snow_mountain', 'volcano', 'conifer_forest', 'forest', 'orchard', 'palms', 'desert',
     'fields', 'town', 'metropolis', 'port_town', 'station', 'iceberg', 'ranch', 'oil_rig', 'factory',
+    'temple', 'windmill', 'lighthouse', 'savanna',
+    'tree_accent', 'bush_accent', 'hill_accent', 'paddy_accent',
   ];
+  const seaNames = ['ship', 'steamer', 'rowboat', 'gulls', 'cloud', 'cloud_small', 'compass', 'serpent'];
   if (MAP_ART_READY) {
     add({ label: 'map/terrain', url: assetUrl('map/terrain.webp'), put: (img) => { terrain = img; } });
     add({ label: 'map/terrain_lo', url: assetUrl('map/terrain_lo.webp'), put: (img) => { terrainLo = img; } });
   }
   for (const name of stampNames) {
+    // Terrain stamps are baked into the first land tiles; loading them after the board
+    // appeared used to bake the polygon fallbacks into the tile cache. 20 small WebPs are
+    // cheap next to the 4096px terrain texture that already blocks the first frame.
     add({
       label: `stamps/${name}`,
       url: assetUrl(`stamps/${name}.webp`),
       put: (img) => stamps.set(name, img),
+    });
+  }
+  for (const name of seaNames) {
+    add({
+      label: `sea/${name}`,
+      url: assetUrl(`sea/${name}.webp`),
+      put: (img) => sea.set(name, img),
       deferred: true,
     });
   }
@@ -257,6 +271,7 @@ export async function loadMapAssets(
     squareTilesSmall,
     cityTiles,
     cityTilesSmall,
+    sea,
     terrain,
     terrainLo,
     mapArt,

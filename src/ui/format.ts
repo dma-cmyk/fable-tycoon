@@ -127,13 +127,24 @@ export function municipalityLabel(cityId: string): string {
 }
 
 /** Integer 億円 display. 12480 -> 1兆2,480億円; -30 -> ▲30億円. */
-export { formatOku, formatOkuShort, formatDelta } from '../core/formatMoney';
+export {
+  formatOku,
+  formatOkuShort,
+  formatDelta,
+  formatOkuCompact,
+  formatOkuCompactShort,
+} from '../core/formatMoney';
 
-export function formatYears(years: number): string {
-  return years === 1 ? '1年' : `${years}年`;
-}
-
-export function formatTurnLabel(round: number, years: number): string {
+/**
+ * HUD turn counter. Fixed games always show `N / total`. An unlimited game has no total until
+ * someone declares the final year, so it shows `/ 無制限` and then `/ <finalYear*12>`.
+ */
+export function formatTurnLabel(round: number, years: number, finalYear?: number | null): string {
+  if (years <= 0) {
+    if (finalYear === null || finalYear === undefined) return `${round + 1} / 無制限`;
+    const total = finalYear * 12;
+    return `${Math.min(round + 1, total)} / ${total}`;
+  }
   const total = years * 12;
   return `${Math.min(round + 1, total)} / ${total}`;
 }
@@ -143,8 +154,16 @@ export function formatTurnLabel(round: number, years: number): string {
  * At `year_end` and `game_over`, `settleYear` has already incremented `round` once past the
  * final played month (so a 1-year / 12-month match ends with `round === 12`).
  */
-export function formatCompletedTurns(round: number, years: number, phaseType?: string): number {
-  const total = Math.max(1, years * 12);
+export function formatCompletedTurns(
+  round: number,
+  years: number,
+  phaseType?: string,
+  finalYear?: number | null,
+): number {
+  if (years <= 0 && (finalYear === null || finalYear === undefined)) {
+    return Math.max(1, round);
+  }
+  const total = Math.max(1, (years > 0 ? years : (finalYear as number)) * 12);
   if (phaseType === 'game_over' || phaseType === 'year_end') {
     return Math.max(1, Math.min(round, total));
   }

@@ -133,9 +133,16 @@ async function stageAndResume(page, scenario) {
     const seize = await import('/src/core/piperSeize.ts');
     const rng = await import('/src/core/rng.ts');
 
-    const raw = localStorage.getItem('fable.local');
-    if (!raw) throw new Error('no local save');
-    const envelope = JSON.parse(raw);
+    // Report 116 moved solo saves into slots. Read the newest autosave; fall back to the legacy
+    // single-save key so this staging path works on both sides of the change.
+    const index = JSON.parse(localStorage.getItem('fable.save.v2.index') ?? '{"saves":[]}');
+    const slotSummary = index.saves.find((save) => save.kind === 'auto') ?? index.saves[0];
+    const slotRaw = slotSummary ? localStorage.getItem(`fable.save.v2.${slotSummary.id}`) : null;
+    const slot = slotRaw ? JSON.parse(slotRaw) : null;
+    const envelope = slot
+      ? { v: 1, boardVersion: slot.summary.boardVersion, room: slot.room }
+      : JSON.parse(localStorage.getItem('fable.local') ?? 'null');
+    if (!envelope) throw new Error('no local save');
     const room = JSON.parse(envelope.room);
     const state = room.state;
     if (!state) throw new Error('no game state in save');

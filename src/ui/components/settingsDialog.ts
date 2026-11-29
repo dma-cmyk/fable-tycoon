@@ -2,8 +2,11 @@ import { Audio, type VolumeKind } from '../../audio/audio';
 import { h, type ModalHost } from '../dom';
 import { saveUiSettings, uiSettings, type FxSpeed } from '../settings';
 import { applyMotionPreference } from '../motion';
+import { notifyFxIntensityChanged } from '../fx/fxIntensity';
+import type { FxIntensity } from '../fx/fxTypes';
 import type { Session } from '../../net/session-types';
 import { exportReports } from '../../net/online-session';
+import { fullscreenSupported, isFullscreen, onFullscreenChange, setFullscreen } from '../fullscreen';
 
 const VOLUME_ROWS: { kind: VolumeKind; label: string; icon: string }[] = [
   { kind: 'master', label: 'マスター', icon: '🔊' },
@@ -73,6 +76,33 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
     applyMotionPreference();
   });
 
+  // The switch mirrors the real state, so Esc or the Android back button flips it too.
+  let fullscreenSection: HTMLElement | null = null;
+  if (fullscreenSupported()) {
+    const fullscreenToggle = toggleButton(isFullscreen(), (next) => void setFullscreen(next));
+    const stop = onFullscreenChange((on) => {
+      if (!fullscreenToggle.isConnected) {
+        stop();
+        return;
+      }
+      fullscreenToggle.setAttribute('aria-pressed', String(on));
+    });
+    fullscreenSection = h(
+      'div',
+      { class: 'toggle-row' },
+      h(
+        'div',
+        { class: 'settings-row-text' },
+        h('span', { class: 'settings-row-title', text: '全画面表示' }),
+        h('span', {
+          class: 'settings-row-desc',
+          text: 'アドレスバーなどを隠して画面いっぱいに表示します。次回も最初のタップで全画面に戻ります。PC は F キーでも切り替えられます。',
+        }),
+      ),
+      fullscreenToggle,
+    );
+  }
+
   // 「演出の長さ」: only CPU-only beats are condensed, and only on this device. じっくり keeps
   // every cut-in at its old length, 標準 shortens CPU-only ones, さくさく shortens them further.
   const PACING_CHOICES = [
@@ -95,6 +125,38 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
           click: () => {
             saveUiSettings({ pacing: choice.value });
             pacingSeg.querySelectorAll('button').forEach((btn) => {
+              btn.setAttribute('aria-pressed', String(btn.textContent === choice.label));
+            });
+          },
+        },
+      }),
+    );
+  }
+
+  // 「演出の派手さ」: a client-side presentation dial. OS reduce-motion still wins, and 4x/8x
+  // forces the calm tier, so this preference is never a promise the device cannot keep.
+  const intensityChoices: readonly { value: FxIntensity; label: string; note: string }[] = [
+    { value: 'flashy', label: '派手', note: '紙吹雪・光・カットインまで' },
+    { value: 'standard', label: '標準', note: '光を抑え、動きは残す' },
+    { value: 'calm', label: '控えめ', note: '判子とフェードだけ' },
+  ];
+  const currentIntensity = uiSettings().fxIntensity ?? 'flashy';
+  const intensitySeg = h('div', { class: 'seg', attrs: { role: 'group', 'aria-label': '演出の派手さ' } });
+  for (const choice of intensityChoices) {
+    intensitySeg.append(
+      h('button', {
+        class: 'seg-btn',
+        text: choice.label,
+        attrs: {
+          type: 'button',
+          'aria-pressed': String(currentIntensity === choice.value),
+          title: choice.note,
+        },
+        on: {
+          click: () => {
+            saveUiSettings({ fxIntensity: choice.value });
+            notifyFxIntensityChanged();
+            intensitySeg.querySelectorAll('button').forEach((btn) => {
               btn.setAttribute('aria-pressed', String(btn.textContent === choice.label));
             });
           },
@@ -152,6 +214,9 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
   const body = h(
     'div',
     { class: 'settings-dialog' },
+    fullscreenSection ? h('h3', { class: 'settings-heading', text: '画面' }) : null,
+    fullscreenSection,
+    fullscreenSection ? h('div', { class: 'divider' }) : null,
     h('h3', { class: 'settings-heading', text: '音量' }),
     volumeBlock,
     h('div', { class: 'divider' }),
@@ -180,6 +245,20 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         }),
       ),
       pacingSeg,
+    ),
+    h(
+      'div',
+      { class: 'settings-row' },
+      h(
+        'div',
+        { class: 'settings-row-text' },
+        h('span', { class: 'settings-row-title', text: '演出の派手さ' }),
+        h('span', {
+          class: 'settings-row-desc',
+          text: '紙吹雪・光・判子の派手さ。重い端末では自動で軽くなります。',
+        }),
+      ),
+      intensitySeg,
     ),
     h(
       'div',
@@ -223,7 +302,7 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
     }),
   );
 
-  modal.open(body, { title: '設定', subtitle: '音・演出・コミュニケーションの表示' });
+  modal.open(body, { title: '設定', subtitle: '画面・音・演出・コミュニケーションの表示' });
 }
 
 function toggleButton(initial: boolean, onChange: (next: boolean) => void): HTMLButtonElement {

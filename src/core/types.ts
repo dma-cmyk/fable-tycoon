@@ -181,7 +181,9 @@ export type Effect =
   // probabilistic branch (chance 0..1), uses seeded rng
   | { op: 'gamble'; chance: number; win: Effect[]; lose: Effect[] }
   // 都市単位の価格・収益倍率（mult < 1 は災害、> 1 はバブル）。city は対象の決め方
-  | { op: 'city_mod'; city: CityTarget; mult: number; years: number; label: string; kind: CityModKind };
+  | { op: 'city_mod'; city: CityTarget; mult: number; years: number; label: string; kind: CityModKind }
+  // 2段構えイベント用のフラグ更新（画面には出さないか控えめに扱う）
+  | { op: 'set_flag'; flag: string; value: boolean | number | string };
 
 /**
  * 都市の選び方。'here' = 手番プレイヤーの現在地の都市（都市でなければ最寄りの都市）、
@@ -256,6 +258,8 @@ export interface GameEventDef {
   effects?: Effect[];
   /** true = 最終年だけ抽選される（首位狙い撃ち・逆転イベント用） */
   finalYear?: boolean;
+  /** 指定フラグが truthy のときだけ抽選対象になる（2段構えイベント用） */
+  requiresFlag?: string;
 }
 
 export interface NpcDef {
@@ -350,7 +354,8 @@ export interface PlayerSetup {
 }
 
 export interface GameConfig {
-  years: number; // 1 | 3 | 5 | 10 | 20 (see ALLOWED_YEARS)
+  /** 1 | 3 | 5 | 10 | 20 | 30 | 50 | 99 | 0 (= 無制限; see ALLOWED_YEARS) */
+  years: number;
   players: PlayerSetup[]; // 1..4
   seed?: number;
 }
@@ -427,6 +432,12 @@ export interface GameState {
   config: GameConfig;
   year: number; // 1-based
   month: number; // 4..12,1..3 (年度は 4 月開始、3 月末決算)
+  /**
+   * 最終年として宣言された年度（1-based）。未設定なら config.years が最終年。
+   * 無制限（config.years === 0）では `end_game` の 'final_year' だけがこれを設定し、
+   * それまでゲームは終わらない。固定年数では通常未設定。
+   */
+  finalYear?: number | null;
   round: number; // 0-based total rounds played
   current: number; // current player id
   phase: Phase;
@@ -452,6 +463,8 @@ export interface GameState {
    * 最初に止まった人が報酬を受け取り、次の依頼が出る。null = 今は依頼なし
    */
   errand?: ErrandState | null;
+  /** イベントの選択などで立てる状態フラグ（2段構えイベントの条件判定に使う） */
+  eventFlags?: Record<string, boolean | number | string>;
 }
 
 export interface ErrandState {
@@ -493,7 +506,15 @@ export type Action =
   | { t: 'use_skill' }
   | { t: 'skill_target'; target: string } // player id as string
   /** buy フェーズで、他人が持つこの都市の物件を買い取る */
-  | { t: 'buyout'; propertyId: string };
+  | { t: 'buyout'; propertyId: string }
+  /**
+   * 無制限ゲームを人が終える（2026-11-29）。
+   * - 'final_year': 今年度（3月なら来年度）を最終年にし、通常の最終年ルールで終える
+   * - 'now': 現在の総資産で即座に結果発表する
+   * 場面を問わず受理するテーブル操作で、rng を消費しない。CPU は選ばない。
+   * オンラインではホストの接続だけが RoomController を通して送れる。
+   */
+  | { t: 'end_game'; mode: 'final_year' | 'now' };
 
 /** Presentation effects emitted by the engine, played in order by the UI. */
 export type Fx =

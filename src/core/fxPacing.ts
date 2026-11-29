@@ -615,3 +615,40 @@ export function routineFxDuration(nominalMs: number, fx: Fx, ctx: FxPacingContex
   // side that knows the decoded length, and it owns the wait.
   return budget;
 }
+
+/**
+ * Whether an event result stops for a tap-to-continue.
+ *
+ * Only a result line that follows a `choose` THIS device's human sent stops. An auto-applied
+ * event (no choices) or a CPU's own choice is watched, never waited on — `state.current` has
+ * already moved on for auto events, so the opener is passed explicitly.
+ */
+export function shouldTapWait(options: {
+  /** An event page is on screen. */
+  inEvent: boolean;
+  /** The line is the event's result (an `event_close` update). */
+  isResult: boolean;
+  /** 「台詞自動送り」 is on. */
+  autoAdvance: boolean;
+  /** Presentation speed below the 4x fast-forward. */
+  belowFastForward: boolean;
+  /** Local/solo: online rooms keep their turn timer and never wait on one client. */
+  local: boolean;
+  /** This client's human actually sent the choice for this event. */
+  chosenByHuman: boolean;
+  /** The event has choices at all. */
+  hasChoices: boolean;
+  /** The event was opened by a CPU. */
+  openedByCpu: boolean;
+}): boolean {
+  return (
+    options.inEvent &&
+    options.isResult &&
+    options.autoAdvance &&
+    options.belowFastForward &&
+    options.local &&
+    options.chosenByHuman &&
+    options.hasChoices &&
+    !options.openedByCpu
+  );
+}

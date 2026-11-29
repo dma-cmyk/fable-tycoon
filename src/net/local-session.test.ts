@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlayerSetup } from '../core/types';
 import type { ServerMsg } from './protocol';
 import { createLocal, hasLocalSave, localSaveIssue, resumeLocal } from './local-session';
+import { SAVE_KEY_PREFIX, listSaves } from './saveStore';
 
 describe('LocalSession save version', () => {
   it('rejects a save from a different board and reports the reason', () => {
@@ -25,11 +26,20 @@ describe('LocalSession save version', () => {
       years: 1,
     });
     session.close();
-    const raw = data.get('fable.local');
+    const saves = listSaves();
+    expect(saves).toHaveLength(1);
+    const key = `${SAVE_KEY_PREFIX}${saves[0].id}`;
+    const raw = data.get(key);
     expect(raw).toBeTruthy();
-    const parsed = JSON.parse(raw as string) as { boardVersion: string };
-    parsed.boardVersion = 'obsolete-board';
-    data.set('fable.local', JSON.stringify(parsed));
+    // Forge a save from an older board in both the payload and the index (as an old build would have).
+    const parsed = JSON.parse(raw as string) as { summary: { boardVersion: string } };
+    parsed.summary.boardVersion = 'obsolete-board';
+    data.set(key, JSON.stringify(parsed));
+    const index = JSON.parse(data.get('fable.save.v2.index') as string) as {
+      saves: { boardVersion: string }[];
+    };
+    for (const entry of index.saves) entry.boardVersion = 'obsolete-board';
+    data.set('fable.save.v2.index', JSON.stringify(index));
     expect(resumeLocal()).toBeNull();
     expect(localSaveIssue()).toContain('盤面');
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);

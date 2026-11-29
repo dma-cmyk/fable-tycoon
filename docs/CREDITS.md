@@ -1,5 +1,18 @@
 # クレジット
 
+## 書体
+
+- 見出し: **Noto Serif JP ExtraBold** — SIL Open Font License 1.1。
+  作者: Google Inc.（https://fonts.google.com/noto/specimen/Noto+Serif+JP）。
+  ライセンス全文: `public/fonts/OFL-NotoSerifJP.txt`。
+  同梱ファイル `public/fonts/noto-serif-jp-800.woff2` は、画面に実際に出る文字だけに
+  サブセットした派生ファイル（`tools/subset-fonts.mjs` で再生成）。CSS では
+  `font-family: 'Fable Mincho'` のローカル名で参照する（Noto は Reserved Font Name を
+  持たないため改名可）。
+- 本文・数字: 端末のシステムフォント（Noto Sans JP / Hiragino Kaku Gothic ProN / Yu Gothic）。
+  追加ダウンロードなし。
+
+
 ## 音声
 
 音声合成: [VOICEVOX](https://voicevox.hiroshiba.jp/)

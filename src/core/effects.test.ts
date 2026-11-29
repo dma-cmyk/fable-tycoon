@@ -245,3 +245,123 @@ describe('event selection and dialogue', () => {
     expect(chosen.state.activeEventId).toBeNull();
   });
 });
+
+describe('two-stage event flags (set_flag / requiresFlag)', () => {
+  it('gates part2 on part1 choice, resets the flag on part2, and works with legacy saves lacking eventFlags', () => {
+    const base = data.events[0];
+    const part1: GameData['events'][number] = {
+      ...base,
+      id: 'ev-two-part1',
+      monthly: false,
+      finalYear: undefined,
+      months: undefined,
+      once: true,
+      weight: 1,
+      choices: [
+        {
+          label: '契約する',
+          detail: '現金+50億',
+          effects: [
+            { op: 'cash', who: 'self', amount: 50, scale: false },
+            { op: 'set_flag', flag: 'test_signed', value: true },
+          ],
+          cpuWeight: 1,
+        },
+        {
+          label: '断る',
+          detail: '現金+10億',
+          effects: [{ op: 'cash', who: 'self', amount: 10, scale: false }],
+          cpuWeight: 1,
+        },
+      ],
+    };
+    const part2: GameData['events'][number] = {
+      ...base,
+      id: 'ev-two-part2',
+      monthly: false,
+      finalYear: undefined,
+      months: undefined,
+      once: true,
+      requiresFlag: 'test_signed',
+      weight: 100,
+      choices: [
+        {
+          label: '精算する',
+          detail: '現金-20億',
+          effects: [
+            { op: 'cash', who: 'self', amount: -20, scale: false },
+            { op: 'set_flag', flag: 'test_signed', value: false },
+          ],
+          cpuWeight: 1,
+        },
+      ],
+    };
+    const twoStageData: GameData = structuredClone(data);
+    twoStageData.events = [part1, part2];
+
+    // 古いセーブ互換: eventFlags プロパティが存在しない状態でも抽選・判定が壊れない
+    const legacyState = fresh(2, 4);
+    Reflect.deleteProperty(legacyState, 'eventFlags');
+    expect(legacyState.eventFlags).toBeUndefined();
+    for (let seed = 1; seed <= 20; seed += 1) {
+      legacyState.rng = seed;
+      expect(pickEvent(twoStageData, legacyState)?.id).toBe('ev-two-part1');
+    }
+
+    // 前編で「断る」（選択肢1）を選ぶとフラグは立たず、後編は出ない
+    const declinedState = structuredClone(legacyState);
+    declinedState.phase = { t: 'event', eventId: 'ev-two-part1' };
+    const afterDecline = step(twoStageData, declinedState, 0, { t: 'choose', index: 1 }).state;
+    expect(afterDecline.eventFlags?.test_signed).toBeUndefined();
+    // part1 を usedOnce にしておくと、後編が除外されるため null になる
+    afterDecline.usedOnceEvents.push('ev-two-part1');
+    expect(pickEvent(twoStageData, afterDecline)).toBeNull();
+
+    // 前編で「契約する」（選択肢0）を選ぶとフラグが立ち、後編が抽選対象になる
+    const signedState = structuredClone(legacyState);
+    signedState.phase = { t: 'event', eventId: 'ev-two-part1' };
+    const afterSign = step(twoStageData, signedState, 0, { t: 'choose', index: 0 }).state;
+    expect(afterSign.eventFlags?.test_signed).toBe(true);
+    afterSign.usedOnceEvents.push('ev-two-part1');
+    expect(pickEvent(twoStageData, afterSign)?.id).toBe('ev-two-part2');
+
+    // 後編で精算するとフラグが false に戻り、以降は出ない
+    afterSign.phase = { t: 'event', eventId: 'ev-two-part2' };
+    const afterSettle = step(twoStageData, afterSign, afterSign.current, { t: 'choose', index: 0 }).state;
+    expect(afterSettle.eventFlags?.test_signed).toBe(false);
+    expect(pickEvent(twoStageData, afterSettle)).toBeNull();
+  });
+
+  it('CPU evaluates set_flag as zero value', () => {
+    const twoStageData: GameData = structuredClone(data);
+    const base = data.events[0];
+    twoStageData.events = [
+      {
+        ...base,
+        id: 'ev-cpu-flag',
+        choices: [
+          {
+            label: 'フラグだけ',
+            detail: 'フラグ',
+            effects: [
+              { op: 'cash', who: 'self', amount: 10, scale: false },
+              { op: 'set_flag', flag: 'f', value: true },
+            ],
+            cpuWeight: 1,
+          },
+          {
+            label: '現金のみ高い',
+            detail: '現金',
+            effects: [{ op: 'cash', who: 'self', amount: 11, scale: false }],
+            cpuWeight: 1,
+          },
+        ],
+      },
+    ];
+    const state = fresh(2, 1);
+    state.players[0].cpuLevel = 3;
+    state.phase = { t: 'event', eventId: 'ev-cpu-flag' };
+    // cpuWeight が同じ 1 なので Lv3 は期待値で比較し、set_flag の価値は 0 のため +11 の選択肢1を選ぶ
+    expect(cpuDecide(twoStageData, state)).toEqual({ t: 'choose', index: 1 });
+  });
+});

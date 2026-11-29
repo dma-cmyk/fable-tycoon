@@ -1,0 +1,271 @@
+/* F07 event entrance (page wipe + headline slam) and F03 result stamp.
+   Newspaper stationery: cream stock, ink rules, vermilion stamps. Only transform/opacity
+   animate; no filters, no blur, no animated box-shadow. */
+
+/* ---------------------------------------------------------------- F07 page wipe */
+
+.fx-evt-wipe {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  pointer-events: none;
+  background-color: var(--fx-evt-ink, var(--mustard, #d9a62e));
+  background-image:
+    linear-gradient(90deg, rgba(247, 239, 221, 0) 0%, rgba(247, 239, 221, 0.16) 72%, rgba(247, 239, 221, 0.9) 95%, rgba(247, 239, 221, 0.97) 100%),
+    linear-gradient(180deg, rgba(36, 26, 18, 0.12), rgba(36, 26, 18, 0) 30%);
+  box-shadow: 0 0 0 1.5px rgba(36, 26, 18, 0.45), 0 0 0 4px rgba(247, 239, 221, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fx-evt-wipe 320ms linear both;
+}
+
+.fx-evt-wipe-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14%;
+  height: 5px;
+  border-top: 1.5px solid rgba(36, 26, 18, 0.5);
+  border-bottom: 1.5px solid rgba(36, 26, 18, 0.26);
+}
+
+.fx-evt-wipe-halftone {
+  position: absolute;
+  inset: 26% 0 14% 0;
+  background-image: radial-gradient(circle, rgba(36, 26, 18, 0.24) 0 1.3px, transparent 1.7px);
+  background-size: 7px 7px;
+  opacity: 0.45;
+}
+
+@keyframes fx-evt-wipe {
+  0% {
+    opacity: 0;
+    transform: rotate(-7deg) translateX(-116%);
+  }
+  8% {
+    opacity: 0.94;
+  }
+  92% {
+    opacity: 0.94;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-7deg) translateX(120%);
+  }
+}
+
+/* ---------------------------------------------------------------- F07 headline plate */
+
+.fx-evt-headline {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 7px 14px 8px;
+  background-color: var(--paper-0, #f7efdd);
+  background-image: var(--paper-tex);
+  color: var(--ink-0, #241a12);
+  border: 1.5px solid var(--ink-0, #241a12);
+  box-shadow:
+    0 0 0 3px var(--paper-1, #f3e9d2),
+    0 0 0 4.5px var(--ink-0, #241a12),
+    0 12px 26px rgba(20, 14, 8, 0.38);
+  text-align: center;
+  pointer-events: none;
+  transform-origin: 50% 18%;
+  will-change: transform, opacity;
+  animation:
+    fx-evt-slam 280ms cubic-bezier(0.2, 1.5, 0.4, 1) both,
+    fx-evt-lift 200ms ease-in 360ms both;
+}
+
+.fx-evt-headline-kicker {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px 1px;
+  background: var(--verm, #d2412f);
+  color: #fff8ef;
+  font-family: var(--font-heading, serif);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  transform: rotate(-2deg);
+}
+
+.fx-evt-headline-title {
+  display: inline;
+  font-family: var(--font-heading, serif);
+  font-size: clamp(19px, 4.8vw, 30px);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: 0.02em;
+  vertical-align: baseline;
+}
+
+.fx-evt-headline-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-4, #75624a);
+  font-family: var(--font-heading, serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+}
+
+.fx-evt-headline.is-instant {
+  animation: none;
+  opacity: 1;
+  transform: translate(-50%, 0) rotate(-1.2deg);
+}
+
+@keyframes fx-evt-slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px) rotate(-3deg) scale(1.45);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, 1px) rotate(-1deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-1.2deg) scale(1);
+  }
+}
+
+@keyframes fx-evt-lift {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) rotate(-1.2deg) scale(0.99);
+  }
+}
+
+/* ---------------------------------------------------------------- F03 result stamp */
+
+.fx-evt-stamp {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 9px 16px 11px;
+  background-color: rgba(247, 239, 221, 0.92);
+  background-image: var(--paper-tex);
+  border: 3px double var(--verm, #d2412f);
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 3px rgba(247, 239, 221, 0.72),
+    0 0 0 4.5px var(--verm, #d2412f),
+    0 14px 30px rgba(20, 14, 8, 0.34);
+  color: var(--verm, #d2412f);
+  text-align: center;
+  pointer-events: none;
+  overflow: hidden;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  animation:
+    fx-evt-stamp-land 260ms cubic-bezier(0.2, 1.5, 0.4, 1) both,
+    fx-evt-stamp-out 520ms ease-in 980ms both;
+}
+
+.fx-evt-stamp.is-loss {
+  color: var(--ink-0, #241a12);
+}
+
+.fx-evt-stamp.is-neutral {
+  color: var(--sea-2, #2c7474);
+}
+
+.fx-evt-stamp-kicker {
+  color: var(--ink-4, #75624a);
+  font-family: var(--font-heading, serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+}
+
+.fx-evt-stamp-label {
+  font-family: var(--font-heading, serif);
+  font-size: clamp(26px, 7.2vw, 44px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.fx-evt-stamp.is-big .fx-evt-stamp-label {
+  font-size: clamp(30px, 8.4vw, 50px);
+}
+
+.fx-evt-stamp-amount {
+  font-family: var(--font-number, sans-serif);
+  font-size: clamp(18px, 5vw, 28px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.fx-evt-ink {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--verm, #d2412f);
+  opacity: 0.5;
+}
+
+@keyframes fx-evt-stamp-land {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-17deg) scale(1.9);
+  }
+  58% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-6deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+  }
+}
+
+@keyframes fx-evt-stamp-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(0.98);
+  }
+}
+
+.fx-evt-stamp.is-big {
+  box-shadow:
+    0 0 0 3px rgba(247, 239, 221, 0.72),
+    0 0 0 5px var(--verm, #d2412f),
+    0 0 0 7px rgba(247, 239, 221, 0.5),
+    0 16px 34px rgba(20, 14, 8, 0.38);
+}
+
+/* 控えめ: keep the printed result, drop the motion. */
+html[data-fx-intensity='calm'] .fx-evt-wipe,
+body.reduced-motion .fx-evt-wipe {
+  display: none;
+}
+
+html[data-fx-intensity='calm'] .fx-evt-headline,
+html[data-fx-intensity='calm'] .fx-evt-stamp,
+body.reduced-motion .fx-evt-headline,
+body.reduced-motion .fx-evt-stamp {
+  animation: none;
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-7deg);
+}
+
+html[data-fx-intensity='calm'] .fx-evt-headline,
+body.reduced-motion .fx-evt-headline {
+  transform: translate(-50%, 0) rotate(-1.2deg);
+}

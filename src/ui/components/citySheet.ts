@@ -40,7 +40,22 @@ export interface CitySheetOptions {
 
 export interface CitySheetHandle {
   update(state: PublicState, canAct: boolean): void;
+  /** Locks the sheet while a single or bulk purchase round-trip (action + fx + voice) runs. */
+  setPurchase(progress: PurchaseProgress | null): void;
   close(): void;
+}
+
+/**
+ * One shared "purchase in progress" state for single-row and bulk buys. While set, every
+ * buy control is disabled, so ending the turn mid-sequence is impossible; `done/total` drives
+ * the 「購入中…（2/4）」 label.
+ */
+export interface PurchaseProgress {
+  kind: 'single' | 'bulk';
+  /** Row that shows 「購入中…」 for a single buy. */
+  propertyId?: string;
+  done: number;
+  total: number;
 }
 
 export interface BulkPurchasePlan {
@@ -152,6 +167,7 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
     });
     return {
       update(_nextState, nextCanAct) { canAct = nextCanAct; },
+      setPurchase() { /* 物件がない駅では購入ロックは起きない */ },
       close() { modalHandle?.close(); },
     };
   }
@@ -159,6 +175,8 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
   let state = options.state;
   let canAct = options.canAct;
   let modalHandle: ModalHandle | null = null;
+  /** Shared lock for single and bulk purchases (see {@link PurchaseProgress}). */
+  let purchase: PurchaseProgress | null = null;
   let previousOwners = new Map<string, number | undefined>();
   for (const property of city.properties) previousOwners.set(property.id, options.state.owner[property.id]);
   const body = h('div', { class: 'city-sheet' });
@@ -295,8 +313,14 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
       const canAfford = actorCash >= price;
       const previousOwner = previousOwners.get(property.id);
       const justBought = options.buyMode && owner !== undefined && previousOwner === undefined;
+      const buyingRow = purchase?.kind === 'single' && purchase.propertyId === property.id;
       const buyable =
-        options.buyMode && canAct && owner === undefined && canAfford && !(state.phase.t === 'sell' || state.phase.t === 'game_over');
+        options.buyMode &&
+        canAct &&
+        purchase === null &&
+        owner === undefined &&
+        canAfford &&
+        !(state.phase.t === 'sell' || state.phase.t === 'game_over');
       let action: HTMLElement;
       if (owner !== undefined) {
         action = h(
@@ -311,11 +335,12 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
       } else if (options.buyMode) {
         const buyButton = h('button', {
           class: 'btn btn-gold property-buy',
-          text: canAfford ? '買う' : '資金不足',
+          text: buyingRow ? '購入中…' : canAfford ? '買う' : '資金不足',
+          dataset: { propertyId: property.id },
           attrs: { type: 'button', disabled: !buyable },
           on: {
             click: () => {
-              if (!buyable) return;
+              if (!buyable || purchase !== null) return;
               buyButton.disabled = true;
               buyButton.textContent = '購入中…';
               options.onBuy(property.id);
@@ -391,14 +416,21 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
               : null,
           ),
         );
-        if (canAct) {
+        if (canAct || purchase !== null) {
+          const busy = purchase !== null;
+          const busyLabel = purchase
+            ? purchase.kind === 'bulk'
+              ? `購入中…（${Math.min(purchase.done + 1, purchase.total)}/${purchase.total}）`
+              : '購入中…'
+            : '';
           if (plan.items.length > 1 && options.onBuyAll) {
             const buyAll = h('button', {
               class: 'btn btn-gold city-buy-all',
-              text: `まとめて買う（${plan.items.length}件・${formatOku(plan.total)}）`,
-              attrs: { type: 'button' },
+              text: busy ? busyLabel : `まとめて買う（${plan.items.length}件・${formatOku(plan.total)}）`,
+              attrs: { type: 'button', disabled: busy },
               on: {
                 click: (event) => {
+                  if (purchase !== null) return;
                   (event.currentTarget as HTMLButtonElement).disabled = true;
                   options.onBuyAll?.(plan.items.map((entry) => entry.property.id));
                 },
@@ -409,10 +441,11 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
           footer.append(
             h('button', {
               class: 'btn btn-ghost city-end-buy',
-              text: '購入を終える',
-              attrs: { type: 'button' },
+              text: busy ? busyLabel : '購入を終える',
+              attrs: { type: 'button', disabled: busy },
               on: {
                 click: (event) => {
+                  if (purchase !== null) return;
                   const btn = event.currentTarget as HTMLButtonElement;
                   btn.disabled = true;
                   btn.textContent = '手番を終えています…';
@@ -460,6 +493,10 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
     update(nextState: PublicState, nextCanAct: boolean) {
       state = nextState;
       canAct = nextCanAct;
+      render();
+    },
+    setPurchase(progress: PurchaseProgress | null) {
+      purchase = progress;
       render();
     },
     close() {

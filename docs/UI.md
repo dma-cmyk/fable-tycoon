@@ -7,7 +7,7 @@
 | 画面 | 内容 |
 |---|---|
 | タイトル | キーアート `assets/ui/keyart.webp` 全面、CSS 文字ロゴ「グローバル寓話大富豪」+ サブ「世界童話経済すごろく」、ボタン: ひとりで（CPU 対戦）/ みんなで（同じ端末）/ オンライン（ルーム作成・参加）/ 遊び方 / 設定 / クレジット。最初のタップで音声アンロック。URL に `?room=XXXXXX` があればオンライン参加画面へ直行 |
-| セットアップ（ローカル） | 4 席: 人間 / CPU(Lv1-3) / なし、名前、キャラ選択（48 人グリッド、出典・性格・特性を表示、選択時に `select` ボイス）、年数 1/3/5/10 |
+| セットアップ（ローカル） | 4 席: 人間 / CPU(Lv1-3) / なし、名前、キャラ選択（48 人グリッド、出典・性格・特性を表示、選択時に `select` ボイス）、年数 1/3/5/10/20/30/50/99/無制限 |
 | オンラインロビー | ルーム ID 大表示、招待 URL コピー / Web Share API、QR は不要。席一覧（接続状態●、ホスト王冠、CPU 設定はホストのみ）、キャラ選択（他人が選択済みは不可）、設定（年数・制限時間）、開始ボタン（ホストのみ、条件を満たすまで無効）。ルーム参加フォーム（ID 入力） |
 | ゲーム | §2 |
 | 決算 | 年度ごとの収益・総資産ランキング、風刺見出し、資産推移グラフ（Canvas 折れ線） |
@@ -62,6 +62,18 @@ PC（横長 ≥ 900px）:
 - `say`: 立ち絵 + 吹き出し + 字幕、`Audio.playVoice` の終了または `FX_MS` の時間の長い方を待つ（スキップ可）。
 - `dice`: 3D 風の CSS サイコロ回転 → 出目。`move`: `MapView.animateMove`。`cash`: 対象プレイヤーの頭上に「+12億」浮遊文字 + コイン SE。`event_open`: イベントパネル。`year_end`: 決算画面。`game_over`: 結果画面。
 - `snapshot`: アニメなしで即座に反映。
+
+### 4.1 演出ディレクタ（`src/ui/fx/`）
+- `FxDirector.play(cue, clock?)` は**同期**。fx キューを await しないので、演出は待ち時間を増やさない（`FX_MS` も変えない）。
+- ルートは `document.body > .fx-cue-root`（`position: fixed; z-index: 94; pointer-events: none`）。モーダル（90）の上、字幕（96）とトースト（120）の下に置く。字幕は常に最前面。
+- 1 クイーン = 1 つの `.fx-cue`。スキップ / リセット / ウォッチドッグ / 画面破棄 / タブ非表示で `clearAll()` が全 DOM とタイマーを閉じる。
+- `FxPlayer.skip()` / `skipUpdate()` は `document` に `fable:fx-skip`、`reset()` は `fable:fx-reset` を dispatch する。演出側はこれを購読して閉じる。
+- 強度設定「演出：派手 / 標準 / 控えめ」は `src/ui/fx/fxIntensity.ts`。OS の `prefers-reduced-motion`、4x/8x、CPU のコンパクト演出は強制的に強度を下げる（設定値は保持）。
+  - 粒子上限: 派手 24/クイーン・48/同時、標準 12/24、控えめ 0/0。低メモリ端末（`deviceMemory <= 4` または狭い画面）は自動で半減。
+  - 控えめは動きを出さず最終フレームだけを出し、文字（判子・金額）は読める時間だけ残す。
+- 粒子は `.fx-particle` 1 個 = 1 ノード。`src/ui/fx/fxParticles.ts` がシーン全体の生存数を見て、上限を超える分はキューに積まず捨てる。
+- 新しい演出は `registerFxCue(kind, renderer)`（`src/ui/fx/fxDirector.ts`）で追加する。レンダラは `ctx.el` に DOM を足し、`ctx.after()` / `ctx.onClose()` / `ctx.close()` で寿命を管理する。アンカーは `ctx.anchors`（トークン・ノード・safeRect・字幕矩形）。
+- QA: `?debug` のとき `globalThis.__fableFx.play(cue)` / `.freeze(ms)` / `.clear()` / `.nodes()` / `.particles()` / `.lastCostMs()` が使える。
 
 ## 5. モジュール API
 
@@ -168,3 +180,15 @@ export function voiceKeyOf(speaker: SpeakerRef, playerCharacterId?: string): str
 ```
 - `src/audio/narration.ts`: ナレーター定型文（都市到着、目的地発表、決算、ゲーム開始・終了、取り立て屋レベルアップ等）を関数で生成。音声生成ツールも同じ関数で全都市分を列挙する。
 - `src/audio/voicekey.ts`: `voiceHash(voiceKey, text)` = FNV-1a 32bit の 8 桁 hex。manifest は `{ [hash]: "voice/<hash>.mp3" }`。
+
+
+## テーマ層（風刺新聞 × 手彩色）— `src/styles/theme-paper.css`
+
+2026-11-29 の全面リスタイル以降、見た目は `src/styles/theme-paper.css` が所有する。**必ず最後に読み込む**（`src/main.ts` の末尾、コンポーネントが import する `mapScreen.css` / `skill.css` / `showdown.css` / `errand.css` より後）。
+
+- `html.paper` スコープで上書きするため、旧ルールより 1 クラス深く、`!important` なしで勝つ。旧 CSS が `!important` を使う箇所（PC の順位帯・コマンドバー等）だけ同深度 + `!important` で対抗する。
+- 色はトークン経由: 紙 `--paper-0..4`、墨 `--ink-0..5`、罫 `--rule*`、暖色 `--mustard/--green/--terra/--sea/--verm/--rose`。旧トークンは remap 済み。
+- 書体: 見出し `--font-heading`（`public/fonts/noto-serif-jp-800.woff2`、`tools/subset-fonts.mjs` で再生成）、本文 `--font`、数字 `--font-number`。
+- アイコン: `src/ui/inkIcons.ts` のインライン SVG。`uiIcon(name, emoji)` が名前・絵文字の両方から解決する。文字で焼かれた装飾絵文字はテーマ側の mask（`--mask-crown` 等）で置換。
+- 質感: `public/assets/ui/paper-*.webp`（`tools/gen-paper-assets.py`）。タイル繰り返しのみで、大きな `filter` / `backdrop-filter` は使わない。
+- スクリーンショット/コントラスト監査: `tests/e2e/theme-shots.mjs`、コンタクトシートは `tools/contact-sheet.py`。

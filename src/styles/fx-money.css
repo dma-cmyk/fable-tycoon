@@ -1,0 +1,595 @@
+/* F01 purchase stamp, F04 big gain, F05 big loss — 19th-century newspaper stationery. */
+
+/* ---------------------------------------------------------------- F01 purchase card */
+
+.fx-purchase-card {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'kicker price'
+    'name name';
+  gap: 1px 8px;
+  padding: 6px 10px 7px;
+  background-color: var(--paper-0, #f7efdd);
+  background-image: var(--paper-tex);
+  color: var(--ink-0, #241a12);
+  border: 1.5px solid var(--rule, #3a2a1c);
+  box-shadow:
+    0 0 0 3px var(--paper-0, #f7efdd),
+    0 0 0 4.5px var(--rule, #3a2a1c),
+    0 8px 18px rgba(43, 33, 24, 0.22);
+  transform-origin: 100% 50%;
+  animation: fx-purchase-in 180ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes fx-purchase-in {
+  from {
+    opacity: 0;
+    transform: translateX(22px) rotate(1.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-purchase-kicker {
+  grid-area: kicker;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-3, #57442f);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fx-purchase-name {
+  grid-area: name;
+  font-family: var(--font-heading, serif);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.28;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fx-purchase-price {
+  grid-area: price;
+  align-self: center;
+  font-family: var(--font-number, sans-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--mustard-3, #8a6210);
+  white-space: nowrap;
+}
+
+.fx-purchase-stamp {
+  position: absolute;
+  padding: 0 9px 2px;
+  border: 2.5px double var(--verm, #d2412f);
+  border-radius: 2px;
+  background: rgba(243, 233, 210, 0.55);
+  color: var(--verm, #d2412f);
+  font-family: var(--font-heading, serif);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em; /* balances the trailing letter-spacing */
+  transform-origin: 50% 50%;
+  animation: fx-stamp-land 240ms cubic-bezier(0.2, 1.5, 0.4, 1) 280ms both;
+}
+
+@keyframes fx-stamp-land {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.7);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(1);
+  }
+}
+
+.fx-purchase-card.is-instant {
+  animation: none;
+}
+
+.fx-purchase-stamp.is-instant {
+  animation: none;
+  transform: rotate(-7deg);
+}
+
+/* The bought row is washed in mustard for 0.6 s (overlay, so the sheet can re-render freely). */
+.fx-row-glow {
+  position: absolute;
+  pointer-events: none;
+  /* A hard 0.42 s gold wash instead of an opacity fade: a gradient + inset shadow animated
+     over 25 frames is the most expensive part of the purchase beat on a software rasterizer. */
+  background: rgba(217, 166, 46, 0.32);
+  border-left: 3px solid var(--mustard-2, #b07f17);
+  box-shadow: inset 0 0 0 2px rgba(176, 127, 23, 0.4);
+}
+
+/* ---------------------------------------------------------------- F04 / F05 number */
+
+.fx-money-amount {
+  position: absolute;
+  white-space: nowrap;
+  font-family: var(--font-number, sans-serif);
+  font-size: clamp(26px, 7.4vw, 40px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-align: center;
+  pointer-events: none;
+  animation:
+    fx-money-pop 360ms cubic-bezier(0.18, 0.9, 0.3, 1) both,
+    fx-money-fade 520ms ease-out both;
+}
+
+.fx-money-amount.is-gain {
+  color: var(--mustard-3, #8a6210);
+  text-shadow:
+    2px 0 0 var(--paper-0, #f7efdd),
+    -2px 0 0 var(--paper-0, #f7efdd),
+    0 2px 0 var(--paper-0, #f7efdd),
+    0 -2px 0 var(--paper-0, #f7efdd),
+    0 3px 0 rgba(43, 33, 24, 0.18);
+}
+
+.fx-money-amount.is-loss {
+  color: var(--verm, #d2412f);
+  animation:
+    fx-loss-pop 360ms cubic-bezier(0.18, 0.9, 0.3, 1) both,
+    fx-money-fade 440ms ease-out both;
+  text-shadow:
+    2px 0 0 var(--paper-0, #f7efdd),
+    -2px 0 0 var(--paper-0, #f7efdd),
+    0 2px 0 var(--paper-0, #f7efdd),
+    0 -2px 0 var(--paper-0, #f7efdd),
+    0 3px 0 rgba(43, 33, 24, 0.18);
+}
+
+@keyframes fx-money-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+  100% {
+    transform: translate(-50%, -58%) scale(1);
+  }
+}
+
+@keyframes fx-loss-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(1.4);
+  }
+  100% {
+    transform: translate(-50%, -56%) scale(1);
+  }
+}
+
+@keyframes fx-money-fade {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The wallet chip takes one small thump; transform only, so no layout pass. */
+.money-panel.fx-money-pulse {
+  animation: fx-money-pulse 360ms ease-out;
+}
+
+@keyframes fx-money-pulse {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ---------------------------------------------------------------- F05 edge flash */
+
+.fx-loss-edge-bar {
+  position: absolute;
+  pointer-events: none;
+  animation: fx-loss-edge 240ms ease-out both;
+}
+
+.fx-loss-edge-bar.is-top,
+.fx-loss-edge-bar.is-bottom {
+  left: 0;
+  right: 0;
+  height: 12px;
+}
+
+.fx-loss-edge-bar.is-top {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(210, 65, 47, 0.5), rgba(210, 65, 47, 0));
+}
+
+.fx-loss-edge-bar.is-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(210, 65, 47, 0.5), rgba(210, 65, 47, 0));
+}
+
+.fx-loss-edge-bar.is-left,
+.fx-loss-edge-bar.is-right {
+  top: 0;
+  bottom: 0;
+  width: 12px;
+}
+
+.fx-loss-edge-bar.is-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(210, 65, 47, 0.45), rgba(210, 65, 47, 0));
+}
+
+.fx-loss-edge-bar.is-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(210, 65, 47, 0.45), rgba(210, 65, 47, 0));
+}
+
+@keyframes fx-loss-edge {
+  0% {
+    opacity: 0;
+  }
+  32% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+body.reduced-motion .fx-loss-edge-bar,
+html[data-fx-intensity='calm'] .fx-loss-edge-bar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-purchase-card,
+  .fx-purchase-stamp,
+  .fx-money-amount,
+  .fx-row-glow,
+  .money-panel.fx-money-pulse {
+    animation: none !important;
+  }
+  .fx-purchase-stamp {
+    opacity: 1;
+    transform: rotate(-7deg);
+  }
+  .fx-money-amount {
+    opacity: 1;
+  }
+}
+/* ============================================================================
+   派手 (flashy) — the same choreography, read from across the room.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- F04 headline slam */
+
+.fx-flashy .fx-money-amount {
+  font-size: clamp(52px, 15vw, 92px);
+  letter-spacing: 0.02em;
+}
+
+.fx-flashy .fx-money-amount.tier-2 {
+  font-size: clamp(60px, 17vw, 104px);
+}
+
+.fx-flashy .fx-money-amount.tier-3 {
+  font-size: clamp(68px, 19vw, 116px);
+}
+
+.fx-flashy .fx-money-amount.is-gain::before,
+.fx-flashy .fx-money-amount.is-loss::before {
+  content: '';
+  position: absolute;
+  inset: -10px -18px -12px;
+  z-index: -1;
+  /* Cream placard with a mustard rule: gold coins stay readable on top of it. Flat fill on
+     purpose — a tiled texture at this size costs more paint than it adds at 4x CPU. */
+  background-color: var(--paper-0, #f7efdd);
+  border: 2px solid var(--ink-2, #3a2a1c);
+  outline: 3px solid var(--mustard, #d9a62e);
+  outline-offset: -8px;
+  transform: rotate(-1.6deg);
+}
+
+.fx-flashy .fx-money-amount.is-loss::before {
+  background-color: var(--verm-pale, #f0c3b6);
+  border-color: var(--verm-2, #9c2a1d);
+  transform: rotate(1.4deg);
+}
+
+.fx-flashy .fx-money-amount.is-gain {
+  animation:
+    fx-money-slam 380ms cubic-bezier(0.18, 0.9, 0.3, 1) both,
+    fx-money-fade 520ms ease-out both;
+}
+
+.fx-flashy .fx-money-amount.tier-3.is-gain {
+  animation:
+    fx-money-slam 430ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fx-money-fade 560ms ease-out both;
+}
+
+@keyframes fx-money-slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6) rotate(-2deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -58%) scale(1) rotate(-1deg);
+  }
+}
+
+.fx-flashy .fx-money-amount.is-gain,
+.fx-flashy .fx-money-amount.is-loss {
+  /* The placard provides the contrast; the 5-layer halo is the expensive part of the paint. */
+  text-shadow: none;
+}
+
+.fx-flashy .fx-money-amount.is-loss {
+  font-size: clamp(52px, 16vw, 96px);
+  animation:
+    fx-loss-slam 380ms cubic-bezier(0.18, 0.9, 0.3, 1) both,
+    fx-money-fade 460ms ease-out both;
+}
+
+@keyframes fx-loss-slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5) rotate(2deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -56%) scale(1) rotate(1deg);
+  }
+}
+
+/* Mustard paper-edge beat for gains: four thin bars, no wash, no glow. */
+.fx-money-edge-bar {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(217, 166, 46, 0.72);
+}
+
+.fx-money-edge-bar.is-top,
+.fx-money-edge-bar.is-bottom {
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+
+.fx-money-edge-bar.is-top {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(217, 166, 46, 0.66), rgba(217, 166, 46, 0));
+}
+
+.fx-money-edge-bar.is-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(217, 166, 46, 0.66), rgba(217, 166, 46, 0));
+}
+
+.fx-money-edge-bar.is-left,
+.fx-money-edge-bar.is-right {
+  top: 0;
+  bottom: 0;
+  width: 10px;
+}
+
+.fx-money-edge-bar.is-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(217, 166, 46, 0.56), rgba(217, 166, 46, 0));
+}
+
+.fx-money-edge-bar.is-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(217, 166, 46, 0.56), rgba(217, 166, 46, 0));
+}
+
+/* ---------------------------------------------------------------- wallet pulse */
+
+.money-panel.fx-money-pulse.is-strong {
+  animation: fx-money-pulse-strong 430ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes fx-money-pulse-strong {
+  0% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.09);
+  }
+  55% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.money-panel.fx-money-pulse.is-strong::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid var(--mustard, #d9a62e);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: fx-money-panel-ring 430ms ease-out both;
+}
+
+@keyframes fx-money-panel-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+/* ---------------------------------------------------------------- F05 ink stamp */
+
+.fx-loss-stamp {
+  position: absolute;
+  padding: 3px 14px 7px;
+  border: 3px double var(--verm, #d2412f);
+  border-radius: 3px;
+  background-color: var(--paper-0, #f7efdd);
+  color: var(--verm, #d2412f);
+  font-family: var(--font-heading, serif);
+  font-size: clamp(28px, 8.5vw, 38px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  white-space: nowrap;
+  transform: rotate(-8deg);
+  transform-origin: 50% 50%;
+  animation: fx-loss-stamp-in 230ms cubic-bezier(0.2, 1.5, 0.4, 1) 60ms both;
+}
+
+.fx-loss-stamp::before {
+  content: '';
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  border-radius: 46%;
+  background:
+    radial-gradient(circle at 12% 26%, rgba(210, 65, 47, 0.5) 0 3px, transparent 4px),
+    radial-gradient(circle at 88% 18%, rgba(210, 65, 47, 0.45) 0 2px, transparent 3px),
+    radial-gradient(circle at 24% 84%, rgba(210, 65, 47, 0.45) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 86%, rgba(210, 65, 47, 0.5) 0 3px, transparent 4px),
+    radial-gradient(circle at 6% 62%, rgba(210, 65, 47, 0.35) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 96% 58%, rgba(210, 65, 47, 0.4) 0 2px, transparent 3px);
+  pointer-events: none;
+}
+
+@keyframes fx-loss-stamp-in {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(1.8);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+
+/* ---------------------------------------------------------------- F01 bigger stamp */
+
+.fx-flashy .fx-purchase-card {
+  padding: 8px 12px 9px;
+}
+
+.fx-flashy .fx-purchase-name {
+  font-size: 17px;
+}
+
+.fx-flashy .fx-purchase-stamp {
+  padding: 2px 14px 5px;
+  border-width: 4px;
+  font-size: 30px;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  animation: fx-stamp-slam 300ms cubic-bezier(0.2, 1.4, 0.4, 1) 280ms both;
+}
+
+.fx-flashy .fx-purchase-stamp::before {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  z-index: -1;
+  border-radius: 44%;
+  background:
+    radial-gradient(circle at 10% 24%, rgba(210, 65, 47, 0.45) 0 3px, transparent 4px),
+    radial-gradient(circle at 90% 20%, rgba(210, 65, 47, 0.4) 0 2px, transparent 3px),
+    radial-gradient(circle at 22% 88%, rgba(210, 65, 47, 0.4) 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 82%, rgba(210, 65, 47, 0.45) 0 3px, transparent 4px),
+    radial-gradient(circle at 4% 58%, rgba(210, 65, 47, 0.3) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 98% 54%, rgba(210, 65, 47, 0.35) 0 2px, transparent 3px);
+  pointer-events: none;
+}
+
+@keyframes fx-stamp-slam {
+  0% {
+    opacity: 0;
+    transform: rotate(-18deg) scale(2.4);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(-5deg) scale(0.88);
+  }
+  78% {
+    transform: rotate(-8deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(-7deg) scale(1);
+  }
+}
+
+/* Keep the calm/instant overrides stronger than the flashy rules above. */
+.fx-flashy .fx-purchase-stamp.is-instant,
+.fx-purchase-stamp.is-instant {
+  animation: none;
+  transform: rotate(-7deg);
+}
+
+/* ---------------------------------------------------------------- F16 zoro tag (flashy) */
+
+html[data-fx-intensity='flashy'] .dice-overlay.is-zoro .dice-overlay-inner::after {
+  top: -24px;
+  right: -14px;
+  padding: 3px 14px 5px;
+  border-width: 3px;
+  font-size: 26px;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  transform: rotate(-7deg);
+  box-shadow: 0 3px 0 rgba(43, 33, 24, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-money-edge,
+  .fx-loss-stamp,
+  .fx-loss-stamp::before,
+  .money-panel.fx-money-pulse.is-strong::after {
+    display: none;
+  }
+}

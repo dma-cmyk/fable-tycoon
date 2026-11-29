@@ -75,6 +75,8 @@ export class MessageWindow {
   private timer = 0;
   private revealing = false;
   private lineToken = 0;
+  /** Duration of the current hold, so the CSS progress bar can fill over it. */
+  private holdMs = 0;
 
   constructor(private readonly options: MessageWindowOptions) {
     this.portrait = h('span', { class: 'msgwin-portrait' });
@@ -142,6 +144,7 @@ export class MessageWindow {
   /** Clears the queue and hides the window (resync / generation change / result screen). */
   clear(): void {
     this.lineToken += 1;
+    this.stopHold();
     window.clearTimeout(this.timer);
     this.timer = 0;
     this.cursor.clear();
@@ -158,6 +161,7 @@ export class MessageWindow {
   skipLine(): void {
     if (!this.cursor.current) return;
     this.lineToken += 1;
+    this.stopHold();
     window.clearTimeout(this.timer);
     this.timer = 0;
     this.revealing = false;
@@ -168,6 +172,7 @@ export class MessageWindow {
   /** Finish the reveal, then page, then move to the next line. Bound to tap / Enter / Space. */
   advance(): void {
     if (!this.cursor.current) return;
+    this.stopHold();
     if (this.revealing) {
       this.finishReveal();
       return;
@@ -196,8 +201,46 @@ export class MessageWindow {
     this.el.remove();
   }
 
+  /**
+   * Starts the visible hold bar for `ms`. Every wait (voice, reading floor, tail) goes through
+   * this, so a long event line always shows that the game is still working.
+   */
+  private holdFor(ms: number): number {
+    this.holdMs = Math.max(1, Math.round(ms));
+    // Restart the CSS animation for this hold: re-adding the class after a layout read makes the
+    // bar grow from 0 every time instead of staying full from a previous wait.
+    this.el.classList.remove('is-holding');
+    if (typeof this.el.offsetWidth === 'number') void this.el.offsetWidth;
+    this.el.classList.add('is-holding');
+    // The unit tests use a minimal fake element whose style has no setProperty.
+    this.el.style?.setProperty?.('--hold-ms', `${this.holdMs}ms`);
+    return this.holdMs;
+  }
+
+  private stopHold(): void {
+    this.el.classList.remove('is-holding');
+    this.el.style?.removeProperty?.('--hold-ms');
+  }
+
+  /**
+   * The one timer every narration hold goes through.
+   *
+   * It always shows the live hold bar for exactly as long as the wait lasts, so a held line can
+   * never look frozen (the bar fills every frame; ▼ also pulses). `fn` runs once when the wait
+   * ends, unless the line's token moved on (page/line advanced or cleared).
+   */
+  private holdThen(ms: number, token: number, fn: () => void): void {
+    const hold = this.holdFor(ms);
+    this.timer = window.setTimeout(() => {
+      if (token !== this.lineToken) return;
+      this.timer = 0;
+      fn();
+    }, hold);
+  }
+
   private render(): void {
     const line = this.cursor.current;
+    this.stopHold();
     window.clearTimeout(this.timer);
     if (!line) {
       this.pages = [];
@@ -216,6 +259,9 @@ export class MessageWindow {
     const manual = line.autoAdvance === false;
     this.el.classList.toggle('is-manual-wait', manual);
     this.nextEl.textContent = manual ? 'タップで次へ ▼' : '▼';
+    // The ▼ pulses for as long as the line is on screen, so a held line always shows motion
+    // even in the moment between two scheduled waits.
+    this.nextEl.classList.add('is-ready');
     this.options.onStateChange?.();
     this.pages = paginateText(line.text, charsPerPage(this.metrics()));
     this.pageIndex = 0;
@@ -310,11 +356,7 @@ export class MessageWindow {
       // Manual advance mode: stay visible until the player taps or skips. A result page that
       // waits for a tap still gets its safety timeout, so a lost tap can never wedge the turn.
       if (line.manualTimeoutMs !== undefined) {
-        this.timer = window.setTimeout(() => {
-          if (token !== this.lineToken) return;
-          this.timer = 0;
-          this.advance();
-        }, Math.max(1000, line.manualTimeoutMs));
+        this.holdThen(Math.max(1000, line.manualTimeoutMs), token, () => this.advance());
       }
       return;
     }
@@ -325,17 +367,13 @@ export class MessageWindow {
       : 0;
     if (floorMs > 0 && !isLastPage) {
       // Event page: it stays for its reading floor; the clip keeps playing into the next page.
-      this.timer = window.setTimeout(() => {
-        if (token !== this.lineToken) return;
-        this.timer = 0;
-        this.advance();
-      }, Math.max(60, Math.round(floorMs / speed)));
+      this.holdThen(Math.max(60, Math.round(floorMs / speed)), token, () => this.advance());
       return;
     }
     if (floorMs > 0) {
       // Last event page: both the reading floor and this line's own voice have to finish first,
       // then the caller's tail (0.6 s in 標準) before advancing.
-      const floorDelay = Math.max(60, Math.round(floorMs / speed));
+      const floorDelay = this.holdFor(Math.max(60, Math.round(floorMs / speed)));
       const afterVoice = (): void => {
         if (token !== this.lineToken) return;
         const spoke = line.voiceStarted ? line.voiceStarted() : line.voiceDone !== undefined;
@@ -344,21 +382,17 @@ export class MessageWindow {
             ? Math.max(30, Math.round(line.tailMs / speed))
             : postVoicePauseMs(speed)
           : 0;
-        this.timer = window.setTimeout(() => {
-          if (token !== this.lineToken) return;
-          this.timer = 0;
-          this.advance();
-        }, tail);
+        this.holdThen(tail > 0 ? tail : 1, token, () => this.advance());
       };
       if (line.voiceDone) {
         const waitingSince = performance.now();
         void line.voiceDone.then(() => {
           if (token !== this.lineToken) return;
           const remaining = Math.max(0, floorDelay - Math.round(performance.now() - waitingSince));
-          this.timer = window.setTimeout(afterVoice, remaining);
+          this.holdThen(remaining > 0 ? remaining : 1, token, afterVoice);
         });
       } else {
-        this.timer = window.setTimeout(afterVoice, floorDelay);
+        this.holdThen(floorDelay, token, afterVoice);
       }
       return;
     }
@@ -371,13 +405,13 @@ export class MessageWindow {
         this.timer = 0;
         this.advance();
       };
-      this.timer = window.setTimeout(advance, Math.max(60, Math.round(line.holdMs / speed)));
+      this.holdThen(Math.max(60, Math.round(line.holdMs / speed)), token, advance);
       if (line.voiceDone) {
         void line.voiceDone.then(() => {
           // A missing/silent line (`voiceStarted` false) keeps the reading hold.
           if (token !== this.lineToken || !line.voiceStarted?.()) return;
           window.clearTimeout(this.timer);
-          this.timer = window.setTimeout(advance, postVoicePauseMs(speed));
+          this.holdThen(postVoicePauseMs(speed), token, advance);
         });
       }
       return;
@@ -393,19 +427,10 @@ export class MessageWindow {
             ? Math.max(30, Math.round(line.tailMs / speed))
             : postVoicePauseMs(speed)
           : Math.max(40, readMs - Math.round(performance.now() - revealedAt));
-        this.timer = window.setTimeout(() => {
-          if (token !== this.lineToken) return;
-          this.timer = 0;
-          this.advance();
-        }, remaining);
+        this.holdThen(remaining, token, () => this.advance());
       });
       return;
     }
-    const readMs = scaledPageReadMs(page, speed);
-    this.timer = window.setTimeout(() => {
-      if (token !== this.lineToken) return;
-      this.timer = 0;
-      this.advance();
-    }, readMs);
+    this.holdThen(scaledPageReadMs(page, speed), token, () => this.advance());
   }
 }

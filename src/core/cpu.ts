@@ -21,6 +21,7 @@ import {
 } from './economy';
 import { handLimitFor } from './cards';
 import { peekCityTarget } from './cityMods';
+import { settlementsRemaining } from './years';
 import { cpuSkillAction } from './skills';
 import { PIPER_CONFISCATE_EVENT_ID, PIPER_DEAL_EVENT_ID } from './piperLines';
 import { piperConfiscateCpuChoice } from './piper';
@@ -245,7 +246,7 @@ function chooseBuy(data: GameData, state: GameState, player: PlayerState): Actio
     player.cpuLevel >= 3
       ? player.cash * (completingMonopoly ? 0.1 : 0.3)
       : player.cash * 0.3;
-  const remainingSettlements = Math.max(1, state.config.years - state.year + 1);
+  const remainingSettlements = settlementsRemaining(state);
   const sorted = available.slice().sort((a, b) => {
     const score = (p: typeof a): number => {
       const cost = purchasePrice(data, state, player.id, p.id);
@@ -310,7 +311,7 @@ function effectValue(data: GameData, state: GameState, actor: number, effect: Ef
   const actorOwned = ownedProperties(data, state, actor);
   switch (effect.op) {
     case 'cash': {
-      const amount = effect.amount * (effect.scale === false ? 1 : 1 + 0.35 * (state.year - 1));
+      const amount = effect.amount * (effect.scale === false ? 1 : yearScale(state));
       if (effect.who === 'self') return amount;
       if (effect.who === 'all') return amount;
       if (effect.who === 'others') return amount < 0 ? -amount * 0.5 : amount * 0.1;
@@ -328,7 +329,7 @@ function effectValue(data: GameData, state: GameState, actor: number, effect: Ef
         const count = actorOwned.filter(
           (ref) => effect.industry === 'any' || ref.property.industry === effect.industry,
         ).length;
-        return effect.perProperty * (effect.scale === false ? 1 : 1 + 0.35 * (state.year - 1)) * count;
+        return effect.perProperty * (effect.scale === false ? 1 : yearScale(state)) * count;
       }
       return 0;
     }
@@ -372,6 +373,8 @@ function effectValue(data: GameData, state: GameState, actor: number, effect: Ef
         effect.chance * effectListValue(data, state, actor, effect.win) +
         (1 - effect.chance) * effectListValue(data, state, actor, effect.lose)
       );
+    case 'set_flag':
+      return 0;
     default:
       return 0;
   }

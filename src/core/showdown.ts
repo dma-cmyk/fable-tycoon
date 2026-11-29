@@ -16,6 +16,13 @@ import {
 import { sayCharacterLine } from './speech';
 import { formatOku } from './formatMoney';
 import { NARRATION } from '../audio/narration';
+import {
+  isFinalYearActive,
+  isFinalStretch,
+  isFinalYearOpening,
+  plannedFinalYear,
+  type YearPlanView,
+} from './years';
 
 /** 下剋上カードの id（cards.json / cards.ts と一致させる）。 */
 export const UNDERDOG_CARD_ID = 'underdog';
@@ -33,35 +40,10 @@ export const BUYOUT_MULT = 1.5;
 export const BUYOUT_MONOPOLY_MULT = 2;
 
 /** 最終年の判定に必要な最小限のビュー（GameState と PublicState の両方を受ける）。 */
-export interface FinalYearView {
-  year: number;
-  month: number;
-  config: { years: number };
-}
+export type FinalYearView = YearPlanView;
 
-/**
- * 最終年（1年制のゲームは最終3か月「最終盤」）かどうか。
- * 目的地ボーナス倍率・最終年イベントの抽選・HUD バッジのすべてがこの述語を使う。
- * - 3年以上: 第 N 年（年の初めから決算まで）
- * - 1年制: 1月〜3月（年度末の3か月）
- */
-export function isFinalYearActive(state: FinalYearView): boolean {
-  if (state.config.years <= 1) {
-    return state.year === 1 && state.month >= 1 && state.month <= 3;
-  }
-  return state.year >= state.config.years;
-}
-
-/** 1年制ゲームの「最終盤」（最終3か月）か。 */
-export function isFinalStretch(state: FinalYearView): boolean {
-  return state.config.years <= 1;
-}
-
-/** 最終年の開幕演出を出す、ちょうど1回だけの状態か。 */
-export function isFinalYearOpening(state: FinalYearView): boolean {
-  if (state.config.years <= 1) return state.year === 1 && state.month === 1;
-  return state.year === state.config.years && state.month === 4;
-}
+// 述語そのものは `years.ts` が持つ（engine / cpu / speech も同じ実装を読む）。
+export { isFinalYearActive, isFinalStretch, isFinalYearOpening };
 
 /** バナー見出し。 */
 export function finalYearTitle(state: FinalYearView): string {
@@ -211,7 +193,8 @@ export function grantUnderdogCard(
   fx: Fx[],
   ranking: number[],
 ): void {
-  if (state.year >= state.config.years) return;
+  const finalYear = plannedFinalYear(state);
+  if (finalYear !== null && state.year >= finalYear) return;
   if (state.players.length < 2) return;
   const lastId = ranking[ranking.length - 1];
   const last = state.players[lastId];

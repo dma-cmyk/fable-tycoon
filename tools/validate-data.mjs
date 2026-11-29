@@ -105,7 +105,7 @@ const CITY_MOD_KINDS = ['bubble', 'damage', 'blockade', 'boom'];
 const CITY_TARGET_KEYWORDS = ['here', 'destination', 'random', 'richest_best', 'self_best'];
 const EFFECT_OPS = [
   'cash', 'cash_pct', 'per_property', 'industry_mod', 'price_mod', 'sell',
-  'card', 'move', 'skip', 'piper', 'gamble', 'realm', 'city_mod',
+  'card', 'move', 'skip', 'piper', 'gamble', 'realm', 'city_mod', 'set_flag',
 ];
 
 const LANDMARK_CITY = {
@@ -178,12 +178,12 @@ function designNpcIds() {
 }
 const DESIGN_NPC_IDS = designNpcIds();
 
-if (DESIGN_CHAR_IDS.size !== 48) err('docs/DESIGN.md', `parsed ${DESIGN_CHAR_IDS.size} character ids (expected 48)`);
+if (DESIGN_CHAR_IDS.size !== 60) err('docs/DESIGN.md', `parsed ${DESIGN_CHAR_IDS.size} character ids (expected 60)`);
 if (DESIGN_CARD_IDS.size !== 15) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS.size} card ids (expected 15)`);
 if (DESIGN_NPC_IDS.size !== 8) err('docs/DESIGN.md', `parsed ${DESIGN_NPC_IDS.size} NPC ids (expected 8)`);
 
 // ---------------------------------------------------------------- load JSON
-const KNOWN = ['cities.json', 'realms.json', 'warp.json', 'board.json', 'characters.json', 'events.json', 'cards.json', 'npcs.json', 'emotes.json', 'turnLines.json'];
+const KNOWN = ['cities.json', 'realms.json', 'warp.json', 'board.json', 'characters.json', 'events.json', 'cards.json', 'npcs.json', 'emotes.json', 'turnLines.json', 'endingTalk.json'];
 const data = {};
 let jsonFiles = [];
 try {
@@ -678,7 +678,7 @@ if (data['characters.json'] !== undefined) {
         }
       }
     });
-    if (chars.length !== 48) err('characters.json', `expected 48 characters, got ${chars.length}`);
+    if (chars.length !== 60) err('characters.json', `expected 60 characters, got ${chars.length}`);
     for (const id of DESIGN_CHAR_IDS) if (!ids.has(id)) err('characters.json', `missing character id "${id}" from DESIGN.md §7`);
     for (const id of ids) if (!DESIGN_CHAR_IDS.has(id)) err('characters.json', `unknown character id "${id}" (not in DESIGN.md §7)`);
     charIds = ids;
@@ -750,6 +750,124 @@ if (data['turnLines.json'] !== undefined) {
       const character = charsById.get(id);
       if (character && isObj(character.lines) && isStr(character.lines.turn) && Array.isArray(set.normal) && !set.normal.includes(character.lines.turn)) {
         err(`${p}.normal`, 'must include characters.json lines.turn');
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- endingTalk
+// エンディング会話（報告書 135）: 全 60 キャラ × 8 種 + 特別賞 6 件 + ペア 36 組 + ナレーション。
+// 全行が音声化される固定文なので、英数字禁止・45 文字以内をここで保証する。
+const ENDING_TALK_KEYS = ['rank1', 'rank2', 'rank3', 'rankLast', 'award', 'toWinner', 'toLast', 'farewell'];
+const ENDING_AWARD_IDS = ['landlord', 'monopolist', 'comeback', 'rocket', 'crash', 'steady'];
+const ENDING_MAX_CHARS = 45;
+const ENDING_FORBIDDEN = /[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/;
+
+function validateEndingLine(text, path) {
+  if (!isStr(text)) {
+    err(path, 'must be a non-empty string');
+    return;
+  }
+  if (ENDING_FORBIDDEN.test(text)) err(path, 'must not contain latin letters or digits (voiced)');
+  const length = [...text].length;
+  if (length > ENDING_MAX_CHARS) err(path, `must be at most ${ENDING_MAX_CHARS} characters, got ${length}`);
+}
+
+if (data['endingTalk.json'] !== undefined) {
+  const talk = data['endingTalk.json'];
+  if (!isObj(talk)) {
+    err('endingTalk.json', 'must be an object');
+  } else {
+    if (!isInt(talk.version) || talk.version < 1) err('endingTalk.version', 'must be a positive integer');
+    const narration = talk.narration;
+    if (!isObj(narration)) {
+      err('endingTalk.narration', 'must be an object');
+    } else {
+      for (const key of ['open', 'winnerIntro', 'close']) {
+        if (!Array.isArray(narration[key]) || narration[key].length === 0) {
+          err(`endingTalk.narration.${key}`, 'must be a non-empty array');
+          continue;
+        }
+        narration[key].forEach((text, i) => validateEndingLine(text, `endingTalk.narration.${key}[${i}]`));
+      }
+      validateEndingLine(narration.awardIntro, 'endingTalk.narration.awardIntro');
+    }
+
+    if (!Array.isArray(talk.awards)) {
+      err('endingTalk.awards', 'must be an array');
+    } else {
+      const seen = new Set();
+      talk.awards.forEach((award, i) => {
+        const p = `endingTalk.awards[${i}]`;
+        if (!isObj(award)) {
+          err(p, 'must be an object');
+          return;
+        }
+        if (!oneOf(award.id, ENDING_AWARD_IDS)) err(`${p}.id`, `unknown award id "${award.id}"`);
+        else if (seen.has(award.id)) err(`${p}.id`, `duplicate award id "${award.id}"`);
+        else seen.add(award.id);
+        if (!isStr(award.title)) err(`${p}.title`, 'must be a non-empty string');
+        validateEndingLine(award.narration, `${p}.narration`);
+      });
+      for (const id of ENDING_AWARD_IDS) {
+        if (!seen.has(id)) err('endingTalk.awards', `missing award id "${id}"`);
+      }
+    }
+
+    if (!Array.isArray(talk.pairs)) {
+      err('endingTalk.pairs', 'must be an array');
+    } else {
+      const seenPairs = new Set();
+      talk.pairs.forEach((pair, i) => {
+        const p = `endingTalk.pairs[${i}]`;
+        if (!isObj(pair)) {
+          err(p, 'must be an object');
+          return;
+        }
+        for (const side of ['a', 'b']) {
+          if (!isStr(pair[side])) err(`${p}.${side}`, 'must be a character id');
+          else if (charIds.size > 0 && !charIds.has(pair[side])) err(`${p}.${side}`, `unknown character id "${pair[side]}"`);
+        }
+        if (pair.a === pair.b) err(`${p}.b`, 'must differ from .a');
+        const key = [pair.a, pair.b].sort().join('+');
+        if (seenPairs.has(key)) err(p, `duplicate pair "${pair.a} + ${pair.b}"`);
+        else seenPairs.add(key);
+        if (!Array.isArray(pair.lines) || pair.lines.length === 0) {
+          err(`${p}.lines`, 'must be a non-empty array');
+          return;
+        }
+        pair.lines.forEach((line, j) => {
+          const lp = `${p}.lines[${j}]`;
+          if (!isObj(line)) {
+            err(lp, 'must be an object');
+            return;
+          }
+          if (line.who !== 'a' && line.who !== 'b') err(`${lp}.who`, 'must be "a" or "b"');
+          validateEndingLine(line.text, `${lp}.text`);
+        });
+      });
+    }
+
+    if (!isObj(talk.characters)) {
+      err('endingTalk.characters', 'must be an object of characterId → 8 lines');
+    } else {
+      for (const id of Object.keys(talk.characters)) {
+        if (charIds.size > 0 && !charIds.has(id)) err(`endingTalk.characters.${id}`, `unknown character id "${id}"`);
+      }
+      for (const id of charIds) {
+        const p = `endingTalk.characters.${id}`;
+        const set = talk.characters[id];
+        if (!isObj(set)) {
+          err(p, 'missing (every character needs all 8 ending lines)');
+          continue;
+        }
+        for (const key of Object.keys(set)) {
+          if (!ENDING_TALK_KEYS.includes(key)) err(`${p}.${key}`, 'unknown ending line key');
+        }
+        for (const key of ENDING_TALK_KEYS) {
+          if (!(key in set)) err(`${p}.${key}`, 'missing');
+          else validateEndingLine(set[key], `${p}.${key}`);
+        }
       }
     }
   }
@@ -893,6 +1011,7 @@ if (data['events.json'] !== undefined) {
       }
       if (ev.once !== undefined && typeof ev.once !== 'boolean') err(`${p}.once`, 'must be boolean');
       if (ev.finalYear !== undefined && typeof ev.finalYear !== 'boolean') err(`${p}.finalYear`, 'must be boolean');
+      if (ev.requiresFlag !== undefined && !isStr(ev.requiresFlag)) err(`${p}.requiresFlag`, 'must be a non-empty string');
       if (ev.monthly !== undefined && typeof ev.monthly !== 'boolean') err(`${p}.monthly`, 'must be boolean');
       if (ev.realms !== undefined) {
         if (!Array.isArray(ev.realms) || ev.realms.length === 0) err(`${p}.realms`, 'must be a non-empty array when present');
@@ -1229,6 +1348,14 @@ function validateEffect(ef, p, depth = 0, allowTarget = false) {
       if (!isInt(ef.years) || ef.years <= 0) err(`${p}.years`, 'must be a positive integer');
       if (!isStr(ef.label)) err(`${p}.label`, 'must be a non-empty string');
       if (!oneOf(ef.kind, CITY_MOD_KINDS)) err(`${p}.kind`, `invalid city mod kind "${ef.kind}"`);
+      break;
+    }
+    case 'set_flag': {
+      if (!isStr(ef.flag)) err(`${p}.flag`, 'must be a non-empty string');
+      const t = typeof ef.value;
+      if (!['boolean', 'number', 'string'].includes(t) || (t === 'number' && !isNum(ef.value))) {
+        err(`${p}.value`, 'must be a boolean, finite number, or string');
+      }
       break;
     }
   }

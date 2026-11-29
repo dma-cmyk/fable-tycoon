@@ -83,6 +83,12 @@ export interface RoomDeps {
   /** Multiplies standard fx playback durations (tests set a small value; LocalSession binds live fxSpeed). */
   fxScale?: number | (() => number);
   /**
+   * Who may end an unlimited game through the `end_game` table action.
+   * - 'host' (default): only the host connection. Online guests can never end the room.
+   * - 'any-human': any human seat. Local play sets this; all human seats share one device.
+   */
+  endGamePolicy?: 'host' | 'any-human';
+  /**
    * 「演出の長さ」 the room budgets CPU-only drama for. Online hosts keep `calm`: the nominal
    * DESIGN length is the upper bound every client's setting can only shorten (see
    * `src/core/fxPacing.ts`). A local room binds the local player's live setting so the solo
@@ -834,7 +840,11 @@ export class RoomController {
 
   private onHello(conn: Conn, msg: Extract<ClientMsg, { t: 'hello' }>): void {
     if (msg.v !== PROTOCOL_VERSION) {
-      this.sendError(conn.id, 'bad_version', 'クライアントのバージョンが古いです');
+      this.sendError(
+        conn.id,
+        'bad_version',
+        `ゲームのバージョンが一致しません（あなた v${String(msg.v)} / ルーム v${PROTOCOL_VERSION}）。ページを再読み込みして最新のゲームにしてください。`,
+      );
       return;
     }
     if (typeof msg.roomId !== 'string' || msg.roomId.toUpperCase() !== this.roomId.toUpperCase()) {
@@ -1313,6 +1323,39 @@ export class RoomController {
       this.sendError(conn.id, 'not_your_turn', 'ゲーム中ではありません');
       return;
     }
+    if (!msg.action || typeof msg.action !== 'object') {
+      this.sendError(conn.id, 'bad_request', '行動が不正です');
+      return;
+    }
+    const action: Action = msg.action;
+    // `end_game` は無制限ゲームを終えるテーブル操作。手番を持たないホスト（ローカルではどの人間）
+    // でも実行できるので、acting-seat の検査より前に、権限と seq だけを検査して適用する。
+    if (action.t === 'end_game') {
+      const policy = this.deps.endGamePolicy ?? 'host';
+      const allowed = policy === 'any-human' ? seat.kind === 'human' : this.isHostConn(conn);
+      if (!allowed) {
+        this.sendError(conn.id, 'not_host', 'ゲームを終えられるのはホストだけです');
+        return;
+      }
+      if (typeof msg.seq !== 'number' || msg.seq !== this.seq) {
+        this.sendError(conn.id, 'stale', '状態が更新されました。最新の状態から操作してください');
+        return;
+      }
+      const prevSeq = this.seq;
+      const by = this.playerIdBySeat[seat.index] ?? actorOf(this.state) ?? 0;
+      try {
+        const result = step(this.deps.data, this.state, by, action);
+        this.commit(result, by, { prevSeq, seat: seat.index, action });
+      } catch (error) {
+        if (error instanceof EngineError) {
+          this.sendError(conn.id, 'illegal', error.message);
+        } else {
+          this.log('end_game failed', error);
+          this.sendError(conn.id, 'illegal', 'その行動は実行できません');
+        }
+      }
+      return;
+    }
     const actor = actorOf(this.state);
     const actorSeat = actor === null ? null : (this.seatByPlayerId[actor] ?? null);
     if (actorSeat === null || actorSeat !== seat.index) {
@@ -1323,10 +1366,6 @@ export class RoomController {
       this.sendError(conn.id, 'stale', '状態が更新されました。最新の状態から操作してください');
       return;
     }
-    if (!msg.action || typeof msg.action !== 'object') {
-      this.sendError(conn.id, 'bad_request', '行動が不正です');
-      return;
-    }
 
     const resumed = seat.autoplay;
     seat.autoplay = false;
@@ -1334,7 +1373,6 @@ export class RoomController {
     try {
       if (actor === null) throw new Error('active actor disappeared');
       const prevSeq = this.seq;
-      const action: Action = msg.action;
       const result = step(this.deps.data, this.state, actor, action);
       this.commit(result, actor, { prevSeq, seat: seat.index, action });
       if (resumed) this.broadcastLobby();

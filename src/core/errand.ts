@@ -22,7 +22,7 @@ export const ERRAND_SHARE_MAX = 0.45;
 
 /**
  * 依頼主ごとの固定の童話のお使い。1 人 1 件。
- * 48 文字キャラ全員分を `characters.json` の id で引く（未知の id は汎用の文言に落とす）。
+ * 全キャラクター分を `characters.json` の id で引く（未知の id は汎用の文言に落とす）。
  */
 export const ERRAND_TITLES: Readonly<Record<string, string>> = {
   momotaro: '桃太郎の頼み：鬼ヶ島の下見',
@@ -73,6 +73,18 @@ export const ERRAND_TITLES: Readonly<Record<string, string>> = {
   thumbelina: 'おやゆび姫の頼み：花の露を集めて',
   robin_hood: 'ロビンの頼み：貧しい家へ配達',
   kappa: '河童の頼み：きゅうりを届けて',
+  panchatantra_croc: 'ワニのお使い：完熟マンゴーの差し入れ',
+  troll: '橋の下のトロルのお使い：橋桁の請求書',
+  north_wind: '北風のお使い：厚手のコート回収',
+  domovoi: 'ドモヴォイのお使い：暖炉のミルク配達',
+  firebird: '火の鳥のお使い：黄金の羽根の鑑定',
+  tiger_fox: '虎の威を借る狐のお使い：大御所の推薦状',
+  scheherazade: 'シャハラザードのお使い：続編の原稿届け',
+  saci: 'サシ・ペレレのお使い：赤い帽子の捜索',
+  condor: 'アンデスのコンドルのお使い：銀山の双眼鏡',
+  kalulu: 'カルルのお使い：太鼓の伝令',
+  leprechaun: 'レプラコーンのお使い：片方の革靴届け',
+  kancil: 'カンチルのお使い：森の地図渡し',
 };
 
 /** 依頼名。未知のキャラクターでも壊れないよう汎用の文言に落とす。 */

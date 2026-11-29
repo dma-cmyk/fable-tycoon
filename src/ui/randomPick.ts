@@ -52,3 +52,28 @@ export function assignDistinctIds(
   }
   return picked;
 }
+
+/**
+ * Re-rolls every seat: distinct ids, and each slot avoids its own previous id when possible.
+ * Used by 「全員ランダム」 so a re-roll visibly changes every human and CPU.
+ */
+export function assignDistinctChangedIds(
+  pool: readonly string[],
+  previous: readonly string[],
+  rng: Rng = Math.random,
+): string[] {
+  const available = [...new Set(pool)];
+  const picked: string[] = [];
+  const used = new Set<string>();
+  for (let slot = 0; slot < previous.length; slot += 1) {
+    const avoid = new Set(used);
+    avoid.add(previous[slot]);
+    let candidates = available.filter((id) => !avoid.has(id));
+    if (candidates.length === 0) candidates = available.filter((id) => !used.has(id));
+    const next = pickRandom(candidates, rng);
+    if (!next) break;
+    picked.push(next);
+    used.add(next);
+  }
+  return picked;
+}

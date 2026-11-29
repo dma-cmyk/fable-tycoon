@@ -1,0 +1,584 @@
+/* ============================================================================
+   Slice D — HUD and ceremonies (F06 / F11 / F12 / F15 / F23).
+
+   Paper-and-ink only. Every animation is transform / opacity; no filter, no
+   backdrop-filter, no width/height/top/left animation. The overlay surfaces live
+   in the fx root (z 94), so the subtitle window (z 96) and the toasts (z 120)
+   stay above them.
+
+   F06 / F23 touch the top bar through stable hooks only: `.rank-row[data-seat]`
+   gets `is-moved-up` / `is-moved-down` (::before is free — the paper theme owns
+   ::after), and the banner is a separate overlay; no top-bar DOM or
+   theme-paper.css rule is touched.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- F06 首位交代バナー */
+
+.fx-leader-band {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink, #2b2118);
+  border-radius: 3px;
+  background-image:
+    linear-gradient(180deg, var(--mustard-pale, #f2dc9e), var(--mustard, #d9a62e) 58%, var(--mustard-2, #b07f17));
+  box-shadow:
+    0 0 0 3px var(--paper-0, #f7efdd),
+    0 0 0 4.5px var(--rule, #3a2a1c),
+    0 3px 0 rgba(43, 33, 24, 0.3);
+  color: var(--ink-0, #241a12);
+  overflow: hidden;
+  transform-origin: 50% 0;
+  animation:
+    fx-leader-band-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1) both,
+    fx-leader-band-out 320ms ease-in 1500ms both;
+}
+
+@keyframes fx-leader-band-in {
+  0% {
+    transform: translateY(-14px) scaleY(0.82);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fx-leader-band-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.fx-leader-band.is-instant {
+  animation: none;
+}
+
+.fx-leader-rays {
+  position: absolute;
+  inset: -40% -6%;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(255, 253, 246, 0.55) 0deg 4deg,
+    rgba(255, 253, 246, 0) 4deg 14deg
+  );
+  opacity: 0.55;
+  pointer-events: none;
+  animation: fx-leader-rays-spin 3.6s linear infinite;
+}
+
+@keyframes fx-leader-rays-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.fx-leader-title {
+  position: relative;
+  flex: 0 0 auto;
+  font-family: var(--font-heading, serif);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--verm-2, #9c2a1d);
+  text-shadow: 0 1px 0 rgba(255, 253, 246, 0.7);
+  white-space: nowrap;
+}
+
+.fx-leader-cast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fx-leader-face {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--paper-0, #f7efdd);
+  background: var(--paper-2, #efe2c4);
+  object-fit: cover;
+  color: var(--ink-3, #57442f);
+}
+
+.fx-leader-face.is-empty {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+
+.fx-leader-face.is-new {
+  border-color: var(--verm, #d2412f);
+  box-shadow: 0 0 0 2px var(--paper-0, #f7efdd);
+}
+
+.fx-leader-name {
+  min-width: 0;
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2, #3a2a1c);
+}
+
+.fx-leader-name.is-new {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-0, #241a12);
+}
+
+.fx-leader-arrow {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--verm-2, #9c2a1d);
+}
+
+/* The new leader's rank row, ringed for 0.4 s in its own overlay (no row styles touched). */
+.fx-leader-row-ring {
+  position: absolute;
+  border: 2.5px solid var(--mustard, #d9a62e);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(217, 166, 46, 0.28);
+  pointer-events: none;
+  animation: fx-leader-row-ring 420ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes fx-leader-row-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  55% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- F11 戴冠式 */
+
+.fx-coronation {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-color: rgba(18, 12, 7, 0.96);
+  background-image:
+    repeating-conic-gradient(
+      from 0deg at 50% 42%,
+      rgba(217, 166, 46, 0.14) 0deg 3deg,
+      rgba(217, 166, 46, 0) 3deg 12deg
+    ),
+    radial-gradient(circle at 50% 40%, rgba(217, 166, 46, 0.24), rgba(18, 12, 7, 0) 62%);
+  animation: fx-coronation-veil 360ms ease-out both;
+}
+
+@keyframes fx-coronation-veil {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.fx-coronation.is-instant {
+  animation: none;
+}
+
+.fx-coronation-rays {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(255, 210, 63, 0.24) 0deg 9deg,
+    rgba(255, 210, 63, 0) 9deg 20deg
+  );
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9), transparent 64%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: fx-coronation-spin 16s linear infinite;
+}
+
+@keyframes fx-coronation-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.fx-coronation-plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0 16px;
+  text-align: center;
+  animation: fx-coronation-plate-in 420ms cubic-bezier(0.16, 0.9, 0.3, 1) both;
+}
+
+@keyframes fx-coronation-plate-in {
+  0% {
+    transform: scale(0.88) translateY(12px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.fx-coronation.is-instant .fx-coronation-plate {
+  animation: none;
+}
+
+.fx-coronation-portrait {
+  display: block;
+  width: clamp(104px, 30vw, 168px);
+  height: clamp(104px, 30vw, 168px);
+  border-radius: 50%;
+  border: 3px solid var(--mustard, #d9a62e);
+  background: var(--paper-1, #f3e9d2);
+  box-shadow:
+    0 0 0 4px rgba(18, 12, 7, 0.9),
+    0 0 0 6px rgba(217, 166, 46, 0.45);
+  object-fit: cover;
+}
+
+.fx-coronation-crown {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  margin-left: -18px;
+  font-size: 32px;
+  line-height: 1;
+  animation: fx-coronation-crown-drop 520ms cubic-bezier(0.2, 1.2, 0.4, 1) 120ms both;
+}
+
+@keyframes fx-coronation-crown-drop {
+  0% {
+    transform: translateY(-26px) rotate(-14deg) scale(0.7);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(3px) rotate(4deg) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.fx-coronation.is-instant .fx-coronation-crown {
+  animation: none;
+}
+
+.fx-coronation-kicker {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--mustard-pale, #f2dc9e);
+}
+
+.fx-coronation-name {
+  font-family: var(--font-heading, serif);
+  font-size: clamp(26px, 7vw, 46px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--paper-0, #f7efdd);
+  text-shadow: 0 3px 0 rgba(120, 70, 10, 0.55);
+}
+
+.fx-coronation-win {
+  margin-top: 6px;
+  padding: 2px 12px;
+  border: 2px solid var(--verm, #d2412f);
+  border-radius: 2px;
+  background: var(--paper-0, #f7efdd);
+  color: var(--verm-2, #9c2a1d);
+  font-family: var(--font-heading, serif);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  transform: rotate(-3deg);
+}
+
+/* ---------------------------------------------------------------- F12 ドラムロール */
+
+.yearend-bar-row {
+  position: relative;
+}
+
+.fx-yearend-crown {
+  position: absolute;
+  left: 2px;
+  top: -10px;
+  font-size: 19px;
+  line-height: 1;
+  pointer-events: none;
+  animation: fx-yearend-crown 380ms cubic-bezier(0.2, 1.1, 0.4, 1) both;
+}
+
+@keyframes fx-yearend-crown {
+  0% {
+    transform: translateY(-18px) rotate(-10deg) scale(0.72);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.fx-yearend-leader-change {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-right: 2px;
+  padding: 0 4px;
+  border: 1.5px solid var(--verm, #d2412f);
+  border-radius: 2px;
+  background: var(--paper-0, #f7efdd);
+  color: var(--verm-2, #9c2a1d);
+  font-family: var(--font-heading, serif);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: rotate(-3deg);
+  animation: fx-yearend-tag 260ms ease-out both;
+}
+
+/* The stamp takes its width from the name column, never from the money / income column. */
+.yearend-bar-row.is-leader-changed .yearend-bar-name {
+  flex-basis: 76px;
+}
+
+@keyframes fx-yearend-tag {
+  0% {
+    transform: rotate(-4deg) scale(0.6);
+    opacity: 0;
+  }
+  100% {
+    transform: rotate(-4deg) scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- F15 最終年バナー */
+
+.fx-final-wave {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: 46%;
+  aspect-ratio: 1;
+  border: 3px solid rgba(255, 210, 63, 0.92);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.25);
+  animation: fx-final-wave 900ms cubic-bezier(0.15, 0.6, 0.3, 1) both;
+}
+
+@keyframes fx-final-wave {
+  0% {
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+}
+
+.final-year-overlay.is-slam .final-year-year {
+  animation: fx-final-year-slam 250ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes fx-final-year-slam {
+  0% {
+    transform: scale(1.15);
+    opacity: 0.35;
+  }
+  62% {
+    transform: scale(0.985);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.final-year-overlay.is-stamp .final-year-rule {
+  animation: fx-final-rule-stamp 340ms cubic-bezier(0.2, 0.95, 0.3, 1) both;
+  animation-delay: calc(0.16s + var(--rule-index, 0) * 0.1s);
+}
+
+@keyframes fx-final-rule-stamp {
+  0% {
+    transform: scale(1.06) translateX(-7px);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(0.995) translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateX(0);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- F23 順位トレイル */
+
+.rank-row.is-moved-up::before,
+.rank-row.is-moved-down::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.rank-row.is-moved-up::before {
+  background: linear-gradient(180deg, rgba(217, 166, 46, 0.5), rgba(217, 166, 46, 0));
+  animation: fx-rank-trail-up 420ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.rank-row.is-moved-down::before {
+  background: linear-gradient(0deg, rgba(63, 154, 154, 0.46), rgba(63, 154, 154, 0));
+  animation: fx-rank-trail-down 420ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes fx-rank-trail-up {
+  0% {
+    transform: translateY(9px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-1px);
+    opacity: 0;
+  }
+}
+
+@keyframes fx-rank-trail-down {
+  0% {
+    transform: translateY(-9px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(1px);
+    opacity: 0;
+  }
+}
+
+.rank-row.is-moved-up .rank-move,
+.rank-row.is-moved-down .rank-move {
+  animation: fx-rank-arrow 420ms ease-out both;
+}
+
+@keyframes fx-rank-arrow {
+  0% {
+    transform: scale(1.5);
+    opacity: 0.4;
+  }
+  45% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- gates */
+
+html[data-fx-intensity='calm'] .fx-leader-rays,
+html[data-fx-intensity='calm'] .fx-coronation-rays,
+html[data-fx-intensity='calm'] .fx-final-wave,
+body.reduced-motion .fx-leader-rays,
+body.reduced-motion .fx-coronation-rays,
+body.reduced-motion .fx-final-wave {
+  display: none;
+}
+
+html[data-fx-intensity='calm'] .rank-row.is-moved-up::before,
+html[data-fx-intensity='calm'] .rank-row.is-moved-down::before,
+body.reduced-motion .rank-row.is-moved-up::before,
+body.reduced-motion .rank-row.is-moved-down::before {
+  display: none;
+}
+
+html[data-fx-intensity='calm'] .fx-leader-band,
+html[data-fx-intensity='calm'] .fx-coronation,
+html[data-fx-intensity='calm'] .fx-coronation-plate,
+html[data-fx-intensity='calm'] .fx-coronation-crown,
+html[data-fx-intensity='calm'] .fx-leader-row-ring,
+html[data-fx-intensity='calm'] .fx-yearend-crown,
+html[data-fx-intensity='calm'] .fx-yearend-leader-change,
+body.reduced-motion .fx-leader-band,
+body.reduced-motion .fx-coronation,
+body.reduced-motion .fx-coronation-plate,
+body.reduced-motion .fx-coronation-crown,
+body.reduced-motion .fx-leader-row-ring,
+body.reduced-motion .fx-yearend-crown,
+body.reduced-motion .fx-yearend-leader-change {
+  animation: none;
+  opacity: 1;
+}
+
+@media (max-width: 380px) {
+  .fx-leader-title {
+    font-size: 16px;
+  }
+
+  .fx-leader-name {
+    max-width: 66px;
+    font-size: 11px;
+  }
+
+  .fx-leader-face {
+    width: 28px;
+    height: 28px;
+  }
+}

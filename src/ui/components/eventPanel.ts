@@ -60,6 +60,15 @@ export class EventPanel {
   private readonly choicesBanner: HTMLElement;
   private readonly prompt: HTMLElement;
   private readonly heroKind: HTMLElement;
+  /**
+   * 「🤖 ○○ が考えています…」: a CPU's event is not the local player's turn, so the stage must
+   * say who is deciding instead of looking frozen on the art alone.
+   */
+  private readonly cpuCue: HTMLElement;
+  /** Name of the CPU whose event this is, or null for a human's event (drives the thinking cue). */
+  private cpuActorName: string | null = null;
+  /** No message-window line on screen while the stage is open. */
+  private waiting = false;
   private readonly card: HTMLElement;
   /** 選択肢リストを作り直すかどうかの判定用（詳細の開閉状態を保つ）。 */
   private choiceKey = '';
@@ -103,7 +112,15 @@ export class EventPanel {
     // ステージでは絵の下にタイトルを置く（絵に重ねない）。絵が無いイベントは
     // 代わりに種別アイコンを大きく出す。
     this.heroKind = h('div', { class: 'event-hero-kind', attrs: { 'aria-hidden': 'true' } });
-    this.hero = h('div', { class: 'event-hero no-image' }, this.image, this.heroKind, h('div', { class: 'event-hero-shade' }));
+    this.cpuCue = h('div', { class: 'event-cpu-cue', attrs: { hidden: 'hidden', role: 'status', 'aria-live': 'polite' } });
+    this.hero = h(
+      'div',
+      { class: 'event-hero no-image' },
+      this.image,
+      this.heroKind,
+      h('div', { class: 'event-hero-shade' }),
+      this.cpuCue,
+    );
     this.choicesHost = h('div', { class: 'event-choices' });
     this.choicesNote = h('p', { class: 'event-choices-note' });
     this.choicesSkipBtn = h('button', {
@@ -243,6 +260,12 @@ export class EventPanel {
     const wasOpen = this.open;
     this.open = false;
     this.chosen = false;
+    this.cpuActorName = null;
+    this.waiting = false;
+    this.cpuCue.hidden = true;
+    for (const button of this.choicesHost.querySelectorAll<HTMLElement>('.event-choice')) {
+      button.classList.remove('is-picked');
+    }
     this.el.classList.remove('is-open');
     this.el.hidden = true;
     this.el.closest('.game-screen')?.classList.remove('event-open');
@@ -261,6 +284,37 @@ export class EventPanel {
     this.refreshChoices();
   }
 
+  /**
+   * True while the stage is open but the message window has nothing to show (between beats).
+   * The cue then keeps a breathing indicator on the art so the stage never looks frozen.
+   */
+  setWaiting(waiting: boolean): void {
+    if (this.waiting === waiting) return;
+    this.waiting = waiting;
+    this.refreshCue();
+  }
+
+  private refreshCue(): void {
+    const cpu = this.cpuActorName;
+    const show = this.open && (cpu !== null || this.waiting);
+    this.cpuCue.hidden = !show;
+    if (!show) return;
+    this.cpuCue.textContent = cpu !== null ? `🤖 ${cpu} が考えています…` : '進行中…';
+  }
+
+  /** Sets the CPU whose event is on screen (`null` for a human's). Drives the thinking cue. */
+  setCpuActor(name: string | null): void {
+    this.cpuActorName = name;
+    this.refreshChoices();
+  }
+
+  /** Marks the choice a CPU picked (called when its reply line arrives, ~1 s before the result). */
+  highlightChoice(index: number): void {
+    for (const button of this.choicesHost.querySelectorAll<HTMLElement>('.event-choice')) {
+      button.classList.toggle('is-picked', Number(button.dataset.choiceIndex) === index);
+    }
+  }
+
   /** Toggle disabled state without rebuilding while a choice is being sent. */
   markChosen(): void {
     this.chosen = true;
@@ -276,6 +330,10 @@ export class EventPanel {
     const event = this.event;
     const state = this.state;
     if (!event || !state) return;
+    // CPU の手番: 誰が考えているかをステージ上に出す（絵だけの静止画にしない）。
+    // `state.current` は自動適用イベントでは既に次の手番へ進んでいるので、開いた本人
+    // （`setCpuActor`）で判定する。
+    this.refreshCue();
     const choices = event.choices ?? [];
     if (choices.length === 0) {
       // The effect summary card + footnote already explain auto-application; a third

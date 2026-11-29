@@ -160,7 +160,7 @@ describe('engine full simulation', () => {
 
 describe('step rejection and immutability', () => {
   it('exports and enforces the allowed year options', () => {
-    expect(ALLOWED_YEARS).toEqual([1, 3, 5, 10, 20]);
+    expect(ALLOWED_YEARS).toEqual([1, 3, 5, 10, 20, 30, 50, 99, 0]);
     expect(() => createGame(data, config([1, 2], 2, 1))).toThrowError(EngineError);
   });
 

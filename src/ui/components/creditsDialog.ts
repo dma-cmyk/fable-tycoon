@@ -1,6 +1,7 @@
 import { h, type ModalHost } from '../dom';
 import {
   CREDITS_NOTE,
+  FONT_CREDITS,
   MUSIC_CREDITS,
   SFX_CREDIT,
   VOICE_CREDITS,
@@ -36,9 +37,41 @@ export function openCreditsDialog(modal: ModalHost): void {
     );
   }
 
+  const fonts = h('ul', { class: 'credits-music' });
+  for (const font of FONT_CREDITS) {
+    fonts.append(
+      h(
+        'li',
+        {},
+        h('span', { class: 'credits-track', text: font.family }),
+        h('span', { class: 'credits-artist', text: ` / ${font.role}` }),
+        h(
+          'span',
+          { class: 'credits-license' },
+          ' / ',
+          font.licenseUrl
+            ? h('a', {
+                text: font.license,
+                attrs: { href: font.licenseUrl, target: '_blank', rel: 'noopener noreferrer' },
+              })
+            : h('span', { text: font.license }),
+          font.sourceUrl
+            ? h('a', {
+                text: ' / 出典',
+                attrs: { href: font.sourceUrl, target: '_blank', rel: 'noopener noreferrer' },
+              })
+            : null,
+        ),
+        h('span', { class: 'credits-note', text: font.note }),
+      ),
+    );
+  }
+
   const body = h(
     'div',
     { class: 'modal-copy credits-copy' },
+    h('h3', { text: '書体' }),
+    fonts,
     h('h3', { text: '音声' }),
     h(
       'p',

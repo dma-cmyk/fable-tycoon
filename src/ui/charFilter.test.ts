@@ -23,13 +23,28 @@ describe('character filter', () => {
     expect(filterCharacters(chars, { ...ALL, region: 'japan', role: 'animal' })).toHaveLength(4);
   });
 
-  it('maps every character to exactly one region group', () => {
+  it('maps every character to exactly one of the 4 region groups', () => {
+    expect(chars).toHaveLength(60);
     for (const character of chars) {
-      const matches = (['japan', 'europe', 'asia_me_africa'] as const).filter(
+      const matches = (['japan', 'europe', 'asia_middle_east', 'africa_latam'] as const).filter(
         (group) => regionGroupOf(character.originRegion) === group,
       );
       expect(matches).toHaveLength(1);
     }
+    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(11);
+    expect(filterCharacters(chars, { ...ALL, region: 'europe' })).toHaveLength(36);
+    expect(filterCharacters(chars, { ...ALL, region: 'asia_middle_east' })).toHaveLength(9);
+    expect(filterCharacters(chars, { ...ALL, region: 'africa_latam' })).toHaveLength(4);
+  });
+
+  it('classifies new regions into the expected 4 groups', () => {
+    expect(regionGroupOf('北欧')).toBe('europe');
+    expect(regionGroupOf('アイルランド')).toBe('europe');
+    expect(regionGroupOf('インド')).toBe('asia_middle_east');
+    expect(regionGroupOf('東南アジア')).toBe('asia_middle_east');
+    expect(regionGroupOf('ブラジル')).toBe('africa_latam');
+    expect(regionGroupOf('ペルー')).toBe('africa_latam');
+    expect(regionGroupOf('東アフリカ')).toBe('africa_latam');
   });
 
   it('maps every non-none perk to a group', () => {

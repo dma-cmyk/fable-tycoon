@@ -86,7 +86,23 @@ const THUMB_DEV = 1024;
  * canvas on a phone). It is the bottom stop of the ocean gradient, so a degradation looks
  * like slightly flatter water instead of a black hole.
  */
-const OCEAN_FALLBACK = '#2a9ddf';
+const OCEAN_FALLBACK = '#4f9e9c';
+
+/**
+ * Calm turquoise, hand-coloured: the sea is a flat wash with engraved wave hatching on top,
+ * not a bright blue gradient (report 121 / STYLE.md).
+ */
+const SEA_TOP = '#74bfb6';
+const SEA_MID = '#4f9e9c';
+const SEA_BOTTOM = '#3c8787';
+/**
+ * Colour used for the `saturation` blend over the terrain texture. Its hue warms the photo
+ * (mustard/olive) and its saturation (~0.27) is the ceiling the land is allowed to keep.
+ */
+// Warm paper wash: the `saturation` pass clamps the terrain texture's saturation to this
+// colour's. The warm ochre-green is the approved land look (user choice, report 129 §9);
+// it is the only tint, so there is no runtime switch to drift from.
+const TINT_SATURATION = '#d6c482';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -101,18 +117,41 @@ export function oppositeSeason(s: Season): Season {
   return s === 'spring' ? 'autumn' : s === 'autumn' ? 'spring' : s === 'summer' ? 'winter' : 'summer';
 }
 
-const SEASON_LAND: Record<Season, { top: string; mid: string; bottom: string; outline: string }> = {
-  spring: { top: '#c9ef91', mid: '#a8e06d', bottom: '#81cd57', outline: '#407c2c' },
-  summer: { top: '#aae66d', mid: '#7bd14a', bottom: '#51ae37', outline: '#2f6d22' },
-  autumn: { top: '#d9df7b', mid: '#bfcc60', bottom: '#95ac49', outline: '#697b2c' },
-  winter: { top: '#d6e8c2', mid: '#b7d3a6', bottom: '#93b88b', outline: '#5d7b5b' },
+/**
+ * Hand-tinted land, one wash per season (report 121 / STYLE.md): warm and muted, no pure
+ * greens or blues. `mid` doubles as the soft-light tint that unifies the engraved textures
+ * and stamps into the paper palette; `outline` is sepia ink, not a saturated contour.
+ */
+type LandPalette = { top: string; mid: string; bottom: string; outline: string };
+
+const SEASON_LAND: Record<Season, LandPalette> = {
+  spring: { top: '#dbe3ae', mid: '#c2ce8c', bottom: '#a7b874', outline: '#3a3423' },
+  summer: { top: '#d9d9a0', mid: '#bfc683', bottom: '#a3ad6a', outline: '#37311f' },
+  autumn: { top: '#e3d1a2', mid: '#cfb37c', bottom: '#b8945f', outline: '#463726' },
+  winter: { top: '#e8e3d4', mid: '#d5d2c2', bottom: '#bcbcae', outline: '#4a463a' },
 };
 
+/**
+ * Warm-land comparison variant, enabled only by `?warmland=1` for the approval shot. The
+ * visible land colour is the terrain texture clamped by the `saturation` pass, so the variant
+ * swaps that clamp for a livelier yellow-green ceiling (closer to the mockup); the gradient
+ * palette under the opaque texture is not visible and stays as is. The default is untouched.
+ */
+
+function landPalette(season: Season | undefined): LandPalette {
+  return SEASON_LAND[season ?? 'spring'] ?? SEASON_LAND.spring;
+}
+
+/**
+ * Engraving-friendly foliage: muted olive, dusty rose blossom and rust, all warm. The tree
+ * shape stays the cheap three-arc stamp (report 92 measured it at ~2 ms per tile); only the
+ * colours change, plus a slightly darker ink crown outline drawn for the top rank.
+ */
 const SEASON_TREES: Record<Season, [string, string, string]> = {
-  spring: ['#f2a6c6', '#f8bed8', '#e98cae'],
-  summer: ['#3e9d35', '#4fb83f', '#62c94b'],
-  autumn: ['#d9772c', '#e8a33a', '#c85a2e'],
-  winter: ['#2f6b3f', '#3d7a4a', '#6f9b72'],
+  spring: ['#c98a8a', '#b98f6a', '#7d9a55'],
+  summer: ['#6f8a4a', '#7d9a55', '#8fac63'],
+  autumn: ['#b5622f', '#c98a4a', '#a04f2c'],
+  winter: ['#4c6b4a', '#5d7b52', '#7d9a6b'],
 };
 
 export interface LayerTransform {
@@ -951,10 +990,10 @@ export class LandLayer {
       ctx.save();
       ctx.clip(holes);
       const sea = ctx.createLinearGradient(0, off, 0, off + frame.devH);
-      sea.addColorStop(0, '#7fe0ff');
-      sea.addColorStop(0.35, '#59c8f4');
-      sea.addColorStop(0.72, '#2fa5e6');
-      sea.addColorStop(1, '#2289ce');
+      sea.addColorStop(0, SEA_TOP);
+      sea.addColorStop(0.4, SEA_MID);
+      sea.addColorStop(0.75, SEA_MID);
+      sea.addColorStop(1, SEA_BOTTOM);
       ctx.fillStyle = sea;
       ctx.fillRect(off, off, frame.devW, frame.devH);
       const thumb = this.ensureThumb();
@@ -1180,7 +1219,7 @@ export class LandLayer {
     if (!ctx) return canvas;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const palette = SEASON_LAND[season] ?? SEASON_LAND.spring;
+    const palette = landPalette(season);
     const path = new Path2D();
     for (const box of this.boxes) path.addPath(box.path);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -1194,10 +1233,11 @@ export class LandLayer {
     if (tex && tex.naturalWidth > 0) {
       ctx.save();
       ctx.clip(path, 'evenodd');
+      ctx.globalAlpha = 0.5;
       ctx.drawImage(tex, 0, 0, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'soft-light';
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = palette.mid;
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = '#efdfba';
       ctx.fillRect(0, 0, MAP_W, MAP_H);
       ctx.restore();
     }
@@ -1359,7 +1399,7 @@ export class LandLayer {
     const ox = devX / scale;
     const oy = devY / scale;
     const x1 = ox + wWorld;
-    const palette = SEASON_LAND[content.season];
+    const palette = landPalette(content.season);
     const haloDev = Math.max(4, Math.min(12, 4 * zoom)) * dpr;
     const outlineDev = Math.max(2, Math.min(8, 2.1 * scale));
     const shadowDev = Math.max(1, 3.2 * scale);
@@ -1378,9 +1418,10 @@ export class LandLayer {
       grad.addColorStop(0.45, palette.mid);
       grad.addColorStop(1, palette.bottom);
       if (strokePath) {
-        // shallow-water halo just outside the coastline
+        // Parchment rim just outside the coastline: a hand-coloured map leaves the paper
+        // showing between the wash and the ink rather than a neon glow.
         ctx.save();
-        ctx.strokeStyle = 'rgba(146, 236, 255, 0.5)';
+        ctx.strokeStyle = 'rgba(240, 230, 205, 0.55)';
         ctx.lineWidth = haloDev / scale;
         ctx.lineJoin = 'round';
         ctx.stroke(strokePath);
@@ -1390,7 +1431,7 @@ export class LandLayer {
       // and reads as a soft coastal drop shadow at every zoom.
       ctx.save();
       ctx.translate(shadowDev / scale, shadowDev / scale);
-      ctx.fillStyle = 'rgba(3, 48, 72, 0.28)';
+      ctx.fillStyle = 'rgba(58, 44, 30, 0.20)';
       ctx.fill(path, 'evenodd');
       ctx.restore();
       ctx.fillStyle = grad;
@@ -1399,20 +1440,34 @@ export class LandLayer {
       if (tex && tex.naturalWidth > 0) {
         ctx.save();
         ctx.clip(path, 'evenodd');
+        // Opaque on purpose: a translucent draw of the whole-world texture makes the
+        // rasteriser round differently for a tile than for the viewport, which pushed the
+        // tile-vs-single-pass comparison to 12-46% of pixels differing by one level. The
+        // hand-tinting comes from the warm soft-light below instead.
         ctx.drawImage(tex, 0, 0, MAP_W, MAP_H);
-        // Keep the concept-art saturation on top of the pale topographic texture.
-        ctx.globalCompositeOperation = 'soft-light';
-        ctx.globalAlpha = 0.5;
-        ctx.fillStyle = palette.mid;
-        ctx.fillRect(ox - 2, oy - 2, wWorld + 4, hWorld + 4);
+        // Hand-tinting: a `saturation` pass clamps the terrain photo's own saturation to the
+        // wash colour's, which is what turns the neon green (sat 0.65 at the measured pixel)
+        // into a muted watercolour while keeping each region's hue — deserts stay warm,
+        // forests stay green, ice stays pale. One opaque blend, replacing the old soft-light
+        // tint, so the tile costs the same as before.
+        ctx.globalCompositeOperation = 'saturation';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = TINT_SATURATION;
+        // The tint rect is anchored in world space, not to the painted region: with a
+        // translucent soft-light blend, a region-sized rect rounds differently on a small
+        // tile than on the whole viewport, and the tile-vs-single-pass comparison drifted to
+        // 46% of pixels differing by one level on phone DPR 1.5. The clip bounds the work.
+        ctx.fillRect(-MAP_W, -MAP_H, MAP_W * 3, MAP_H * 3);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
         ctx.restore();
       }
       if (strokePath) {
+        // Ink coastline: slightly heavier than the old contour so it reads as an engraving
+        // rule rather than an anti-aliased edge.
         ctx.save();
         ctx.strokeStyle = palette.outline;
-        ctx.lineWidth = outlineDev / scale;
+        ctx.lineWidth = (outlineDev * 1.25) / scale;
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         ctx.stroke(strokePath);
@@ -1507,7 +1562,7 @@ export class LandLayer {
         const cy = t.y * scale - devY;
         const s = t.size * scale;
         // trunk
-        ctx.fillStyle = '#7a4c2b';
+        ctx.fillStyle = '#6b4a2f';
         ctx.beginPath();
         ctx.roundRect(cx - s * 0.16, cy - s * 0.1, s * 0.32, s * 0.75, s * 0.12);
         ctx.fill();
@@ -1523,9 +1578,19 @@ export class LandLayer {
         ctx.arc(cx - crown * 0.65, cy - s * 0.45, crown * 0.7, 0, Math.PI * 2);
         ctx.arc(cx + crown * 0.63, cy - s * 0.43, crown * 0.68, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = content.season === 'autumn' ? 'rgba(255, 230, 150, 0.6)' : 'rgba(235, 255, 210, 0.55)';
+        // An ink keyline turns the old flat lollipop into a printed tree; the single
+        // interior arc reads as hatching at play size without a per-tree clip path.
+        ctx.strokeStyle = 'rgba(43, 33, 24, 0.62)';
+        ctx.lineWidth = Math.max(0.7, s * 0.035);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(43, 33, 24, 0.24)';
+        ctx.lineWidth = Math.max(0.5, s * 0.022);
         ctx.beginPath();
-        ctx.arc(cx - crown * 0.3, cy - s * 0.98, crown * 0.34, 0, Math.PI * 2);
+        ctx.arc(cx - crown * 0.15, cy - s * 0.82, crown * 0.56, 0.35, 2.35);
+        ctx.stroke();
+        ctx.fillStyle = content.season === 'autumn' ? 'rgba(246, 214, 150, 0.45)' : 'rgba(245, 236, 210, 0.38)';
+        ctx.beginPath();
+        ctx.arc(cx - crown * 0.3, cy - s * 0.98, crown * 0.3, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1716,10 +1781,10 @@ export class OceanBackdrop {
       const g = c.getContext('2d');
       if (g) {
         const grad = g.createLinearGradient(0, 0, 0, ch);
-        grad.addColorStop(0, '#7fe0ff');
-        grad.addColorStop(0.35, '#59c8f4');
-        grad.addColorStop(0.72, '#2fa5e6');
-        grad.addColorStop(1, '#2289ce');
+        grad.addColorStop(0, SEA_TOP);
+        grad.addColorStop(0.4, SEA_MID);
+        grad.addColorStop(0.75, SEA_MID);
+        grad.addColorStop(1, SEA_BOTTOM);
         g.fillStyle = grad;
         g.fillRect(0, 0, cw, ch);
         const tilePx = Math.max(2, Math.round(tile * bgDpr));
@@ -1747,31 +1812,48 @@ function makeWaveTile(): HTMLCanvasElement {
   c.height = 192;
   const ctx = c.getContext('2d');
   if (!ctx) return c;
-  const waves: Array<[number, number, number]> = [
-    [22, 30, 15],
-    [108, 52, 11],
-    [58, 96, 17],
-    [150, 120, 13],
-    [30, 165, 9],
-    [118, 176, 15],
-    [178, 24, 8],
-    [82, 10, 10],
+  // Engraved wave hatching: short horizontal ticks in a darker teal, in staggered rows,
+  // plus the odd pale foam curl. Drawn once into the ocean cache, never per frame.
+  //
+  // Every stroke is also drawn one tile to the left and right so the pattern tiles without a
+  // visible seam: the wave rows run edge to edge, and a stroke cut at x = 0 would otherwise
+  // leave a ladder of half ticks down the map.
+  const hatch = (x: number, y: number, w: number, light: boolean): void => {
+    for (const dx of [-192, 0, 192]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx, y);
+      ctx.quadraticCurveTo(x + dx + w * 0.5, y - 2.2, x + dx + w, y);
+      ctx.strokeStyle = light ? 'rgba(238, 246, 236, 0.30)' : 'rgba(28, 74, 74, 0.44)';
+      ctx.lineWidth = light ? 1.1 : 1.5;
+      ctx.stroke();
+    }
+  };
+  let row = 0;
+  for (let y = 8; y < 192; y += 15) {
+    const offset = (row % 2) * 24;
+    for (let x = offset - 24; x < 192; x += 48) {
+      hatch(x, y, 20 + ((row * 7 + x) % 5), false);
+    }
+    row += 1;
+  }
+  // A few pale curls so the water reads as engraved rather than as a dotted grid.
+  const foam: Array<[number, number, number]> = [
+    [40, 40, 11],
+    [136, 74, 9],
+    [82, 126, 12],
+    [168, 158, 8],
   ];
-  for (const [x, y, r] of waves) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - r, y);
-    ctx.quadraticCurveTo(x - r * 0.45, y - 5, x, y);
-    ctx.quadraticCurveTo(x + r * 0.45, y + 5, x + r, y);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(9, 91, 148, 0.13)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.75, y + 4);
-    ctx.quadraticCurveTo(x, y + 1, x + r * 0.7, y + 4);
-    ctx.stroke();
+  for (const [x, y, r] of foam) {
+    for (const dx of [-192, 0, 192]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx - r, y);
+      ctx.quadraticCurveTo(x + dx - r * 0.4, y - 4.5, x + dx, y);
+      ctx.quadraticCurveTo(x + dx + r * 0.45, y + 4, x + dx + r, y);
+      ctx.strokeStyle = 'rgba(226, 242, 236, 0.38)';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
   }
   return c;
 }

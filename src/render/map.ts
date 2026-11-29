@@ -42,6 +42,7 @@ import { LandLayer, OceanBackdrop, oppositeSeason, seasonForMonth } from './land
 import type { LayerTransform, Season } from './land';
 import type { PublicState } from '../core/engine';
 import { AmbientWorld } from './ambient';
+import { SeaDecor } from './seaDecor';
 import { RectGrid } from './grid';
 import {
   airLaneControl,
@@ -89,6 +90,7 @@ import {
   type CanvasBudget,
 } from './canvasBudget';
 import { watchCanvasLifecycle } from './canvasLifecycle';
+import { squareStampCanvas } from './squareStamp';
 
 export interface LandJson {
   w: number;
@@ -140,6 +142,8 @@ export interface MapAssets {
   cityTiles?: Map<string, HTMLImageElement>;
   /** 64px common city tiles (`tiles/city/small/<kind>.webp`). */
   cityTilesSmall?: Map<string, HTMLImageElement>;
+  /** Engraved sea/sky flourishes (`sea/<kind>.webp`). */
+  sea?: Map<string, HTMLImageElement>;
   /** MapArt terrain texture (full/lo). */
   terrain?: HTMLImageElement;
   terrainLo?: HTMLImageElement;
@@ -451,7 +455,9 @@ export class MapView {
     return this.realmCamera(this.view);
   }
   private readonly ocean = new OceanBackdrop();
+  private readonly seaDecor = new SeaDecor();
   private readonly landLayer: LandLayer;
+  private readonly isLandAt = (x: number, y: number): boolean => this.landLayer.isLand(x, y);
 
   private readonly nodeById = new Map<string, BoardNode>();
   private readonly cityEntries: CityEntry[] = [];
@@ -460,8 +466,16 @@ export class MapView {
   private readonly worldNodes: BoardNode[] = [];
   private readonly realmNodes = new Map<RealmId, BoardNode[]>();
   private readonly realmEdges = new Map<RealmId, DrawEdge[]>();
-  private readonly terrain: Array<{ x: number; y: number; kind: string; size: number }> = [];
+  private readonly terrain: Array<{ x: number; y: number; kind: string; size: number; flip: boolean; scale: number; lat: number; lon: number; accent: boolean }> = [];
   private readonly avoidGrid = new RectGrid<true>(64);
+  /** Station discs only (no route lines). */
+  private readonly stationGrid = new RectGrid<true>(64);
+  /** Route corridors (±6 world units = 6 px at tile scale 1) that stamps must not cover. */
+  private readonly routeAvoid = new RectGrid<true>(16);
+  /** Pedestals, city tiles and event-square markers. */
+  private readonly nodeAvoid = new RectGrid<true>(16);
+  /** Paper label tags beside a station. */
+  private readonly labelAvoid = new RectGrid<true>(16);
   private readonly geoGrid = new RectGrid<{ lat: number; lon: number }>(128);
   private readonly cityNodeId = new Map<string, string>();
   private readonly characterById = new Map<string, Character>();
@@ -485,6 +499,8 @@ export class MapView {
   private staticRevision = 0;
   /** Hash of everything baked into the static land layer; rebuilds only when it moves. */
   private staticBakedHash = 0;
+  /** Stamps decoded when the last tile cache was valid; a growth means terrain must repaint. */
+  private stampAssetCount = 0;
   private month = 4;
   private season: Season = seasonForMonth(4);
   private seasonTransitionStart = 0;
@@ -612,6 +628,7 @@ export class MapView {
   constructor(canvas: HTMLCanvasElement, data: GameData, assets: MapAssets) {
     this.canvas = canvas;
     this.assets = assets;
+    this.stampAssetCount = assets.stamps?.size ?? 0;
     this.budget = detectCanvasBudget();
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('2D canvas unavailable');
@@ -737,9 +754,35 @@ export class MapView {
     return best ?? { lat: 0, lon: 0 };
   }
 
-  private buildTerrain(): void {
+  /**
+   * Places the illustrated terrain.
+   *
+   * `strict` is the shipping rule: a stamp's opaque core must clear every route corridor,
+   * node marker and label box by at least 6 world units (6 px at tile scale 1). Passing
+   * `false` reproduces the pre-send-back placement, which only kept 8 units off the station
+   * centre and let routes and labels run under the art; the QA audit uses it as the "before"
+   * count.
+   */
+  private buildTerrain(strict = true): void {
+    this.terrain.length = 0;
+    this.avoidGrid.clear();
+    this.stationGrid.clear();
+    this.routeAvoid.clear();
+    this.nodeAvoid.clear();
+    this.labelAvoid.clear();
     for (const node of this.worldNodes) {
       this.avoidGrid.add({ x: node.x - 15, y: node.y - 15, w: 30, h: 30 }, true);
+      if (node.kind === 'city') {
+        this.stationGrid.add({ x: node.x - 15, y: node.y - 15, w: 30, h: 30 }, true);
+        // Pedestal + city tile: drawSize is about 3.4x the pedestal radius, in screen px.
+        this.nodeAvoid.add({ x: node.x - 26, y: node.y - 26, w: 52, h: 50 }, true);
+        // The layout picks a side for the paper tag by available space, so reserve both.
+        this.labelAvoid.add({ x: node.x + 14, y: node.y - 10, w: 54, h: 20 }, true);
+        this.labelAvoid.add({ x: node.x - 68, y: node.y - 10, w: 54, h: 20 }, true);
+      } else {
+        // Move-square marker (!, ?, + …) drawn as a paper tile on the node.
+        this.nodeAvoid.add({ x: node.x - 16, y: node.y - 16, w: 32, h: 32 }, true);
+      }
     }
     for (const e of this.edges) {
       const len = Math.hypot(e.dx, e.dy);
@@ -748,23 +791,166 @@ export class MapView {
         const t = i / steps;
         this.avoidGrid.add({ x: e.ax + e.dx * t - 13, y: e.ay + e.dy * t - 13, w: 26, h: 26 }, true);
       }
+      // A 12-unit-wide corridor, stamped every 12 units so a diagonal segment has no gap.
+      const rsteps = Math.max(1, Math.ceil(len / 12));
+      for (let i = 0; i <= rsteps; i++) {
+        const t = i / rsteps;
+        this.routeAvoid.add({ x: e.ax + e.dx * t - 6, y: e.ay + e.dy * t - 6, w: 12, h: 12 }, true);
+      }
     }
-    const step = MAP_W / 70;
+    // ~63 world units between candidates. The 129 pilot used 82 and still read thinner than
+    // M_pc.png; with the exclusion grid below in place the extra density costs nothing at
+    // frame time (stamps are baked into the land tiles) and the board stays readable.
+    const step = MAP_W / 130;
     let n = 0;
     for (let gy = step; gy < MAP_H - step; gy += step) {
       for (let gx = step; gx < MAP_W - step; gx += step) {
         n += 1;
-        const x = gx + (hashString(`t${n}`) % 1000) / 1000 * step * 0.9 - step * 0.45;
-        const y = gy + (hashString(`u${n}`) % 1000) / 1000 * step * 0.9 - step * 0.45;
-        const geo = this.geoAt(x, y);
-        const kind = classifyTerrain(geo.lat, geo.lon, n);
+        // Up to six jittered positions per cell: when the exclusion grid rejects the
+        // first, the stamp tries a wider nearby area instead of leaving a hole, so density in
+        // dense Europe survives the route/label clearances.
+        let x = 0;
+        let y = 0;
+        let kind: string | null = null;
+        let placedLat = 0;
+        let placedLon = 0;
+        for (let attempt = 0; attempt < 6 && !kind; attempt += 1) {
+          const cx = gx + (hashString(`t${n}:${attempt}`) % 1000) / 1000 * step * 1.5 - step * 0.75;
+          const cy = gy + (hashString(`u${n}:${attempt}`) % 1000) / 1000 * step * 1.5 - step * 0.75;
+          if (!this.landLayer.isLand(((cx % MAP_W) + MAP_W) % MAP_W, cy)) continue;
+          const geo = this.geoAt(cx, cy);
+          let candidate = classifyTerrain(geo.lat, geo.lon, n);
+          if (!candidate) continue;
+          // Sea marks: some coastal land gets a lighthouse instead of its inland stamp. The
+          // point is already known to be on land, so a nearby sea sample means a headland.
+          // The swap happens before the footprint test so the lighthouse has to clear the
+          // board too.
+          if (
+            candidate !== 'desert' && candidate !== 'oil_rig' && candidate !== 'factory' &&
+            candidate !== 'iceberg' && candidate !== 'snow_mountain' && candidate !== 'volcano' &&
+            hashString(`lh${n}`) % 1000 < 55 && this.nearCoastAt(cx, cy)
+          ) {
+            candidate = 'lighthouse';
+          }
+          if (!strict) {
+            // The pre-send-back rule: only an 8-unit clearance from a station centre, so
+            // routes, labels and event squares could all sit under a stamp.
+            if (this.stationGrid.queryRect({ x: cx - 8, y: cy - 8, w: 16, h: 16 }).length) continue;
+          }
+          if (strict) {
+            const size = terrainSize(candidate) * (MAP_W / 8192) * TERRAIN_STAMP_SCALE;
+            const rect = stampFootprint(cx, cy, size);
+            if (
+              this.routeAvoid.queryRect(rect).length ||
+              this.nodeAvoid.queryRect(rect).length ||
+              this.labelAvoid.queryRect(rect).length
+            ) {
+              continue;
+            }
+          }
+          x = cx;
+          y = cy;
+          kind = candidate;
+          placedLat = geo.lat;
+          placedLon = geo.lon;
+        }
         if (!kind) continue;
-        if (!this.landLayer.isLand(((x % MAP_W) + MAP_W) % MAP_W, y)) continue;
-        if (this.avoidGrid.queryRect({ x: x - 38, y: y - 38, w: 76, h: 76 }).length) continue;
-        const size = terrainSize(kind) * (MAP_W / 8192);
-        this.terrain.push({ x, y, kind, size });
+        // No identical stamp within two grid steps: if the same kind already sits nearby,
+        // swap to this biome's accent so a range does not repeat cell after cell.
+        const sameNearby = this.terrain.some(
+          (q) => !q.accent && q.kind === kind &&
+            Math.abs(q.x - x) < step * 2.1 && Math.abs(q.y - y) < step * 2.1,
+        );
+        const finalKind = sameNearby ? accentKindFor(placedLat, placedLon, n) : kind;
+        const finalSize = terrainSize(finalKind) * (MAP_W / 8192) * TERRAIN_STAMP_SCALE;
+        this.terrain.push({
+          x, y, kind: finalKind, size: finalSize,
+          // Per-instance mirroring and a 0.8-1.1 scale jitter: deterministic, so the same
+          // patch of land always looks the same, but neighbours never look stamped twice.
+          flip: (hashString(`f${n}`) & 1) === 1,
+          scale: 0.8 + ((hashString(`s${n}`) % 301) / 1000),
+          lat: placedLat, lon: placedLon, accent: false,
+        });
       }
     }
+    if (strict) this.buildAccents();
+  }
+
+  /**
+   * Fills the gaps the big stamps must leave: single trees, bushes, small hills and paddy
+   * patches at 0.45-0.6x. Same exclusion rule and the same opaque-core test, so a dense
+   * route area stays illustrated without a single overlap.
+   */
+  private buildAccents(): void {
+    const step = MAP_W / 190;
+    let n = 0;
+    for (let gy = step; gy < MAP_H - step; gy += step) {
+      for (let gx = step; gx < MAP_W - step; gx += step) {
+        n += 1;
+        const x = gx + (hashString(`ta${n}`) % 1000) / 1000 * step - step * 0.5;
+        const y = gy + (hashString(`ua${n}`) % 1000) / 1000 * step - step * 0.5;
+        if (!this.landLayer.isLand(((x % MAP_W) + MAP_W) % MAP_W, y)) continue;
+        const geo = this.geoAt(x, y);
+        const kind = accentKindFor(geo.lat, geo.lon, n);
+        const size = terrainSize(kind) * (MAP_W / 8192) * TERRAIN_STAMP_SCALE * 0.55;
+        // A 9-unit accent only inks ~4 units in the middle of its box, so it may tuck
+        // between routes where a full stamp cannot: 0.42 core and a 2-unit margin.
+        const rect = stampFootprint(x, y, size, 0.42, 2);
+        if (
+          this.routeAvoid.queryRect(rect).length ||
+          this.nodeAvoid.queryRect(rect).length ||
+          this.labelAvoid.queryRect(rect).length
+        ) {
+          continue;
+        }
+        this.terrain.push({
+          x, y, kind, size,
+          flip: (hashString(`fa${n}`) & 1) === 1,
+          scale: 0.85 + ((hashString(`sa${n}`) % 201) / 1000),
+          lat: geo.lat, lon: geo.lon, accent: true,
+        });
+      }
+    }
+  }
+
+  /**
+   * QA hook: counts stamps whose opaque core covers a route corridor, a node marker or a
+   * label tag, for the legacy placement and for the shipping rule. Used by the send-back
+   * evidence and safe to call at any time (it restores the live placement before returning).
+   */
+  auditTerrain(): { legacy: TerrainAudit; strict: TerrainAudit } {
+    const saved = this.terrain.splice(0);
+    const count = (): TerrainAudit => {
+      const out: TerrainAudit = {
+        total: this.terrain.length, route: 0, node: 0, label: 0, eastAsia: 0, europe: 0, accents: 0,
+      };
+      for (const t of this.terrain) {
+        if (t.accent) out.accents += 1;
+        if (t.lon > 95 && t.lon < 150 && t.lat > 15 && t.lat < 50) out.eastAsia += 1;
+        if (t.lon > -12 && t.lon < 40 && t.lat > 34 && t.lat < 62) out.europe += 1;
+        const rect = t.accent ? stampFootprint(t.x, t.y, t.size, 0.42, 2) : stampFootprint(t.x, t.y, t.size);
+        if (this.routeAvoid.queryRect(rect).length) out.route += 1;
+        if (this.nodeAvoid.queryRect(rect).length) out.node += 1;
+        if (this.labelAvoid.queryRect(rect).length) out.label += 1;
+      }
+      return out;
+    };
+    this.buildTerrain(false);
+    const legacy = count();
+    this.buildTerrain(true);
+    const strict = count();
+    this.terrain.splice(0, this.terrain.length, ...saved);
+    return { legacy, strict };
+  }
+
+  /** True when a sea point lies within ~52 world units of a land stamp position. */
+  private nearCoastAt(x: number, y: number): boolean {
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * TAU;
+      const px = ((x + Math.cos(a) * 52) % MAP_W + MAP_W) % MAP_W;
+      if (!this.landLayer.isLand(px, y + Math.sin(a) * 52)) return true;
+    }
+    return false;
   }
 
   private drawMapArt(ctx: CanvasRenderingContext2D, layer: LayerTransform, detail: number): void {
@@ -823,10 +1009,10 @@ export class MapView {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#2a6e96';
+        ctx.strokeStyle = '#3a5c62';
         ctx.lineWidth = width + 1.6 * dpr;
         ctx.stroke(path);
-        ctx.strokeStyle = '#4eaed6';
+        ctx.strokeStyle = '#6f9fa6';
         ctx.lineWidth = width;
         ctx.stroke(path);
         ctx.restore();
@@ -858,9 +1044,9 @@ export class MapView {
           path.closePath();
         }
         ctx.save();
-        ctx.fillStyle = '#4eaed6';
+        ctx.fillStyle = '#7fb2b4';
         ctx.fill(path, 'evenodd');
-        ctx.strokeStyle = '#2a6e96';
+        ctx.strokeStyle = '#3a5c62';
         ctx.lineWidth = Math.max(1, 1 * dpr);
         ctx.stroke(path);
         ctx.restore();
@@ -878,15 +1064,24 @@ export class MapView {
     for (const t of this.terrain) {
       const wx = centerX + wrapDx(centerX, t.x);
       const [px, py] = toCanvas(wx, t.y);
-      const sz = t.size * scale;
+      const sz = t.size * scale * (t.scale ?? 1);
       if (px < -sz || px > wPx + sz || py < -sz || py > hPx + sz) continue;
       const img = this.assets.stamps?.get(t.kind);
       const aspect = img && img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1.25;
       const w = sz * aspect;
       const h = sz;
       ctx.globalAlpha = 0.93;
-      if (img) ctx.drawImage(img, px - w / 2, py - h * 0.7, w, h);
-      else drawStampFallback(ctx, t.kind, px, py, sz);
+      if (img && t.flip) {
+        ctx.save();
+        ctx.translate(px, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, -w / 2, py - h * 0.7, w, h);
+        ctx.restore();
+      } else if (img) {
+        ctx.drawImage(img, px - w / 2, py - h * 0.7, w, h);
+      } else {
+        drawStampFallback(ctx, t.kind, px, py, sz);
+      }
       ctx.globalAlpha = 1;
     }
     void cam;
@@ -1446,15 +1641,6 @@ export class MapView {
     this.squareInspectCb = cb;
   }
 
-  private getSquareTileImage(kind: string, drawSizePx: number): HTMLImageElement | null {
-    const preferSmall = drawSizePx <= 56;
-    const primary = preferSmall ? this.assets.squareTilesSmall?.get(kind) : this.assets.squareTiles?.get(kind);
-    if (primary && primary.complete && primary.naturalWidth > 0) return primary;
-    const fallback = preferSmall ? this.assets.squareTiles?.get(kind) : this.assets.squareTilesSmall?.get(kind);
-    if (fallback && fallback.complete && fallback.naturalWidth > 0) return fallback;
-    return null;
-  }
-
   private touchLru(cache: Map<string, HTMLImageElement>, key: string): HTMLImageElement | null {
     const hit = cache.get(key);
     if (!hit) return null;
@@ -1701,7 +1887,17 @@ export class MapView {
    * Repaint so it appears without waiting for the next state change.
    */
   refreshAssets(): void {
-    this.landLayer.invalidate();
+    // Terrain stamps are baked into the land tiles. `invalidate()` only drops the composed
+    // frame, so tiles painted before the deferred stamps decoded kept the polygon fallback
+    // until the next zoom bucket. Only a stamp arrival needs the full tile cache dropped;
+    // emotion variants and landmarks just need the repaint.
+    const stamps = this.assets.stamps?.size ?? 0;
+    if (stamps !== this.stampAssetCount) {
+      this.stampAssetCount = stamps;
+      this.landLayer.dropTiles();
+    } else {
+      this.landLayer.invalidate();
+    }
     this.requestRender();
   }
 
@@ -1762,9 +1958,10 @@ export class MapView {
       const g = c.getContext('2d');
       if (g) {
         g.setTransform(sx, 0, 0, sy, 0, 0);
+        // The minimap wears the same paper map palette as the board.
         const grad = g.createLinearGradient(0, 0, 0, cssH);
-        grad.addColorStop(0, '#7fdfff');
-        grad.addColorStop(1, '#2a9bdb');
+        grad.addColorStop(0, '#74bfb6');
+        grad.addColorStop(1, '#3c8787');
         g.fillStyle = grad;
         g.fillRect(0, 0, cssW, cssH);
         const path = new Path2D();
@@ -1779,10 +1976,10 @@ export class MapView {
             path.closePath();
           }
         }
-        g.fillStyle = '#82cd55';
+        g.fillStyle = '#c2ce8c';
         g.fill(path, 'evenodd');
-        g.strokeStyle = '#3f7d2e';
-        g.lineWidth = 0.8;
+        g.strokeStyle = '#3a3423';
+        g.lineWidth = 0.7;
         g.stroke(path);
       }
       this.miniLand = c;
@@ -1830,7 +2027,7 @@ export class MapView {
       if (!node || node.realm) continue;
       const cur = this.state?.current === token.playerId;
       ctx.fillStyle = this.playerColor(token.playerId);
-      ctx.strokeStyle = cur ? '#ffe066' : '#ffffff';
+      ctx.strokeStyle = cur ? '#d2412f' : '#2b2118';
       ctx.lineWidth = cur ? 1.6 : 1;
       ctx.beginPath();
       ctx.arc(toX(node.x), toY(node.y), cur ? 3.4 : 2.4, 0, TAU);
@@ -2781,6 +2978,9 @@ export class MapView {
     ctx.save();
     ctx.translate(shake.x, shake.y);
     if (this.view === 'world') {
+      // Sea flourishes sit directly above the water and below every board layer, so a ship
+      // can never cover a route, pedestal, label or token.
+      this.seaDecor.draw(ctx, cam, this.assets.sea, this.isLandAt);
       this.ensureBakedLayer();
       const overview = this.isOverview();
       this.landLayer.draw(
@@ -2873,8 +3073,8 @@ export class MapView {
     const lift = Math.min(180, 40 + Math.hypot(ex - sx, ey - sy) * 0.22);
     const cx = (sx + ex) / 2;
     const cy = (sy + ey) / 2 - lift;
-    ctx.strokeStyle = 'rgba(255, 236, 150, 0.95)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(43, 33, 24, 0.85)';
+    ctx.lineWidth = 2.2;
     ctx.setLineDash([10, 9]);
     ctx.lineDashOffset = -((now / 45) % 19);
     ctx.beginPath();
@@ -2884,7 +3084,7 @@ export class MapView {
     ctx.setLineDash([]);
     const angle = Math.atan2(ey - cy, ex - cx);
     const head = 11;
-    ctx.fillStyle = 'rgba(255, 236, 150, 0.95)';
+    ctx.fillStyle = '#d9a62e';
     ctx.beginPath();
     ctx.moveTo(ex, ey);
     ctx.lineTo(ex - Math.cos(angle - 0.42) * head, ey - Math.sin(angle - 0.42) * head);
@@ -3581,19 +3781,24 @@ export class MapView {
     const realm = node.realm ?? 'world';
     const gold = realm === 'heaven';
     const drawSize = r * 3.15;
-    const tileImg = this.getSquareTileImage('portal', drawSize * this.dpr);
     ctx.save();
     ctx.translate(x, y);
-    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.6);
-    glow.addColorStop(0, gold ? 'rgba(255,240,150,0.85)' : realm === 'hell' ? 'rgba(255,120,80,0.8)' : 'rgba(160,230,255,0.8)');
-    glow.addColorStop(1, 'rgba(255,240,150,0)');
+    // A soft paper halo instead of a coloured glow: the portal is a stamped seal on the map.
+    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.4);
+    glow.addColorStop(0, 'rgba(243, 233, 210, 0.55)');
+    glow.addColorStop(1, 'rgba(243, 233, 210, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 2.6, 0, TAU);
+    ctx.arc(0, 0, r * 2.4, 0, TAU);
     ctx.fill();
-    if (tileImg) {
-      ctx.drawImage(tileImg, -drawSize * 0.5, -drawSize * 0.62, drawSize, drawSize);
-    } else {
+    {
+      const style = gemColors('portal');
+      const px = Math.max(8, Math.round(drawSize * this.dpr));
+      const stamp = squareStampCanvas('portal', px, style);
+      const box = stamp.width;
+      ctx.drawImage(stamp, -box / 2, -box / 2, box, box);
+    }
+    if (false) {
       ctx.fillStyle = gold ? '#ffd75a' : realm === 'hell' ? '#ff6b4a' : '#5ad8ff';
       ctx.strokeStyle = '#24365c';
       ctx.lineWidth = 2;
@@ -3627,15 +3832,15 @@ export class MapView {
 
   private drawWarpTile(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number, seed: string): void {
     const drawSize = r * 3.05;
-    const tileImg = this.getSquareTileImage('warp', drawSize * this.dpr);
+    const tileImg = true;
     ctx.save();
     ctx.translate(x, y);
     if (tileImg) {
       if (!this.reducedMotion) {
         const pulse = 0.55 + 0.25 * Math.sin(now / 320 + (hashString(seed) % 31));
         ctx.save();
-        ctx.globalAlpha = pulse * 0.42;
-        ctx.strokeStyle = '#6fe2ff';
+        ctx.globalAlpha = pulse * 0.5;
+        ctx.strokeStyle = 'rgba(43, 33, 24, 0.5)';
         ctx.lineWidth = Math.max(1.4, r * 0.16);
         ctx.rotate(now / 420);
         for (let i = 0; i < 2; i++) {
@@ -3646,11 +3851,17 @@ export class MapView {
         }
         ctx.restore();
       }
-      ctx.fillStyle = 'rgba(6,40,70,0.22)';
+      ctx.fillStyle = 'rgba(43, 33, 24, 0.22)';
       ctx.beginPath();
       ctx.ellipse(0.6, r * 0.62, r * 1.02, r * 0.44, 0, 0, TAU);
       ctx.fill();
-      ctx.drawImage(tileImg, -drawSize * 0.5, -drawSize * 0.6, drawSize, drawSize);
+      {
+        const style = gemColors('warp');
+        const px = Math.max(8, Math.round(drawSize * this.dpr));
+        const stamp = squareStampCanvas('warp', px, style);
+        const box = stamp.width;
+        ctx.drawImage(stamp, -box / 2, -box / 2, box, box);
+      }
       ctx.restore();
       return;
     }
@@ -3794,63 +4005,68 @@ export class MapView {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = overview ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.92)';
-    ctx.lineWidth = (overview ? 1.1 : Math.min(3.4, Math.max(1.4, 1 + zoom * 0.8))) * dpr;
+    // Sea lanes: a cream casing under an ink dashed rule, like a route printed on a map.
+    ctx.strokeStyle = overview ? 'rgba(243,233,210,0.55)' : 'rgba(243,233,210,0.80)';
+    ctx.lineWidth = (overview ? 2.2 : Math.min(4.6, Math.max(2.4, 2 + zoom * 1.1))) * dpr;
     ctx.setLineDash([Math.max(2, zoom * 2.4) * dpr, Math.max(5, zoom * 5.2) * dpr]);
     ctx.stroke(seaPath);
+    ctx.strokeStyle = overview ? 'rgba(43,33,24,0.45)' : 'rgba(43,33,24,0.72)';
+    ctx.lineWidth = (overview ? 1.1 : Math.min(2.4, Math.max(1.1, 0.7 + zoom * 0.5))) * dpr;
+    ctx.stroke(seaPath);
     ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(232,255,255,0.85)';
-    ctx.lineWidth = Math.max(1, 1.2 * dpr);
+    ctx.strokeStyle = 'rgba(43,33,24,0.55)';
+    ctx.lineWidth = Math.max(1, 1.1 * dpr);
     ctx.stroke(chevronPath);
     const railW = overview ? 1.15 : Math.min(7, Math.max(1.8, 1.4 + zoom * 0.7));
     const dimTracks = !overview && zoom >= 0.65;
     if (dimTracks && detailForTrack >= 1 && zoom >= 0.75) {
-      // Less grey mass at play zoom: a faint ballast shadow, sparse sleepers,
-      // then a 1–1.5px bright core so the squares and landmarks win attention.
-      ctx.strokeStyle = 'rgba(80, 94, 108, 0.28)';
+      // Engraved rail: a cream ballast band, sparse ink sleepers, then a single ink rule.
+      // The band is what keeps the track readable over the wash without grey mass.
+      ctx.strokeStyle = 'rgba(243,233,210,0.82)';
       ctx.lineWidth = 3.4 * dpr;
       ctx.stroke(railPath);
-      ctx.strokeStyle = 'rgba(122, 108, 86, 0.28)';
+      ctx.strokeStyle = 'rgba(43,33,24,0.42)';
       ctx.lineWidth = Math.max(0.8, 0.65 * dpr);
       ctx.stroke(sleeperPath);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-      ctx.lineWidth = Math.max(1, 1.3 * dpr);
+      ctx.strokeStyle = 'rgba(43,33,24,0.85)';
+      ctx.lineWidth = Math.max(1, 1.25 * dpr);
       ctx.stroke(railPath);
     } else if (detailForTrack >= 1 && zoom >= 0.75 && !overview) {
-      ctx.strokeStyle = '#7d8790';
+      ctx.strokeStyle = 'rgba(43,33,24,0.55)';
       ctx.lineWidth = (railW + 7) * dpr;
       ctx.stroke(railPath);
-      ctx.strokeStyle = '#e9e2cf';
+      ctx.strokeStyle = '#efe2c4';
       ctx.lineWidth = (railW + 4) * dpr;
       ctx.stroke(railPath);
-      ctx.strokeStyle = '#8b7658';
+      ctx.strokeStyle = 'rgba(43,33,24,0.5)';
       ctx.lineWidth = Math.max(1.1, 1.2 * dpr);
       ctx.stroke(sleeperPath);
-      ctx.strokeStyle = '#6f7a86';
-      ctx.lineWidth = Math.max(1.2, railW * 0.7 * dpr);
+      ctx.strokeStyle = '#3a2a1c';
+      ctx.lineWidth = Math.max(1.2, railW * 0.55 * dpr);
       ctx.stroke(railPath);
     } else {
-      ctx.strokeStyle = overview ? 'rgba(90,105,120,0.5)' : 'rgba(117,145,168,0.85)';
+      ctx.strokeStyle = overview ? 'rgba(43,33,24,0.35)' : 'rgba(43,33,24,0.7)';
       ctx.lineWidth = (railW + (overview ? 1.4 : 2.8)) * dpr;
       ctx.stroke(railPath);
-      ctx.strokeStyle = overview ? 'rgba(255,255,255,0.82)' : '#ffffff';
+      ctx.strokeStyle = overview ? 'rgba(243,233,210,0.7)' : '#efe2c4';
       ctx.lineWidth = railW * dpr;
       ctx.stroke(railPath);
     }
     // Sky lanes: white halo + saturated sky-blue dotted arc + plane glyphs.
     // Strong enough to read at play zoom without competing with the squares.
     if (!overview) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      // Sky lanes: cream halo, vermilion ink dashes, ink-outlined aircraft glyphs.
+      ctx.strokeStyle = 'rgba(243, 233, 210, 0.88)';
       ctx.lineWidth = 4.2 * dpr;
       ctx.stroke(airPath);
-      ctx.strokeStyle = 'rgba(14, 108, 200, 0.95)';
-      ctx.lineWidth = 2.8 * dpr;
+      ctx.strokeStyle = 'rgba(210, 65, 47, 0.88)';
+      ctx.lineWidth = 2.4 * dpr;
       ctx.setLineDash([5.5 * dpr, 5.5 * dpr]);
       ctx.stroke(airPath);
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(14, 108, 200, 0.98)';
+      ctx.fillStyle = 'rgba(210, 65, 47, 0.92)';
       ctx.fill(airGlyphPath);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.strokeStyle = 'rgba(43, 33, 24, 0.9)';
       ctx.lineWidth = 1.1 * dpr;
       ctx.stroke(airGlyphPath);
     }
@@ -4052,29 +4268,41 @@ export class MapView {
       ctx.save();
       // Monopoly aura / owner base ring under the station platform.
       if (owner && owner.monopoly >= 0) {
+        // Monopoly: vermilion rubber-stamp ring on paper, with an ink keyline. The old gold
+        // glow (`shadowBlur`) is gone — besides being the look the user rejected, a blurred
+        // shadow per pedestal was the most expensive stamp in the frame.
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(x, y + radius * 0.14, radius * 1.48, radius * 0.9, 0, 0, TAU);
-        ctx.fillStyle = 'rgba(255, 206, 56, 0.28)';
+        ctx.fillStyle = 'rgba(243, 233, 210, 0.85)';
         ctx.fill();
-        ctx.strokeStyle = '#ffc928';
-        ctx.lineWidth = Math.max(2, radius * 0.16);
-        ctx.shadowColor = 'rgba(255, 200, 40, 0.85)';
-        ctx.shadowBlur = radius * 0.55;
+        ctx.strokeStyle = 'rgba(210, 65, 47, 0.55)';
+        ctx.lineWidth = Math.max(3, radius * 0.3);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(210, 65, 47, 0.95)';
+        ctx.lineWidth = Math.max(1.6, radius * 0.12);
         ctx.stroke();
         ctx.restore();
       } else if (topPlayer >= 0) {
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(x, y + radius * 0.16, radius * 1.32, radius * 0.8, 0, 0, TAU);
-        ctx.fillStyle = 'rgba(12, 26, 52, 0.22)';
+        ctx.fillStyle = 'rgba(243, 233, 210, 0.7)';
         ctx.fill();
-        ctx.strokeStyle = this.playerColor(topPlayer);
-        ctx.lineWidth = Math.max(1.8, radius * 0.14);
+        ctx.strokeStyle = 'rgba(43, 33, 24, 0.6)';
+        ctx.lineWidth = Math.max(1.2, radius * 0.08);
+        ctx.stroke();
+        // The owner's colour is the pin head, not a ring: a small inked dot on the rim.
+        ctx.beginPath();
+        ctx.arc(x, y + radius * 0.16, Math.max(2.4, radius * 0.17), 0, TAU);
+        ctx.fillStyle = this.playerColor(topPlayer);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(43, 33, 24, 0.8)';
+        ctx.lineWidth = Math.max(0.9, radius * 0.05);
         ctx.stroke();
         ctx.restore();
       } else {
-        ctx.fillStyle = 'rgba(7, 35, 57, 0.24)';
+        ctx.fillStyle = 'rgba(43, 33, 24, 0.18)';
         ctx.beginPath();
         ctx.ellipse(x + 0.8, y + radius * 0.26, radius * 1.18, radius * 0.58, 0, 0, TAU);
         ctx.fill();
@@ -4188,10 +4416,8 @@ export class MapView {
     if (owner && owner.monopoly >= 0) {
       ctx.beginPath();
       ctx.roundRect(left - 1.6, top - 1.6, w + 3.2, h + 3.2, h * 0.34);
-      ctx.strokeStyle = '#ffc928';
-      ctx.lineWidth = Math.max(2, radius * 0.16);
-      ctx.shadowColor = 'rgba(255, 200, 40, 0.8)';
-      ctx.shadowBlur = radius * 0.55;
+      ctx.strokeStyle = 'rgba(210, 65, 47, 0.9)';
+      ctx.lineWidth = Math.max(1.6, radius * 0.12);
       ctx.stroke();
     }
     ctx.restore();
@@ -4207,27 +4433,35 @@ export class MapView {
     pixelScale = 1,
   ): void {
     const drawSize = r * 2.95;
-    const tileImg = this.getSquareTileImage(node.kind, drawSize * pixelScale);
-    if (tileImg) {
+    // Ink stamps instead of the glossy webp gems (report 121 send-back): a flat hand-tint
+    // disc, an ink ring and one ink glyph. Rendered once per (kind, size) and blitted 1:1,
+    // and `gemColors` is the same palette the move chips and the legend read, so the map and
+    // the HUD cannot drift apart.
+    {
+      const style = gemColors(node.kind);
+      const px = Math.max(8, Math.round(drawSize * pixelScale));
+      const stamp = squareStampCanvas(node.kind, px, style);
       ctx.save();
       ctx.translate(x, y);
       if (this.airNodes.has(node.id) && detail >= 1) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        // Sky squares rest on a small paper cloud rather than a glow.
+        ctx.fillStyle = 'rgba(243, 233, 210, 0.72)';
         ctx.beginPath();
         ctx.ellipse(-r * 0.52, r * 0.55, r * 0.66, r * 0.32, 0, 0, TAU);
         ctx.ellipse(r * 0.52, r * 0.52, r * 0.62, r * 0.3, 0, 0, TAU);
         ctx.ellipse(0, r * 0.42, r * 0.88, r * 0.38, 0, 0, TAU);
         ctx.fill();
       }
-      ctx.fillStyle = 'rgba(6, 40, 70, 0.22)';
+      // A paper-and-ink shadow, not a navy smudge.
+      ctx.fillStyle = 'rgba(43, 33, 24, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(0.6, r * 0.6, r * 1.0, r * 0.42, 0, 0, TAU);
+      ctx.ellipse(0.8, r * 0.62, r * 0.96, r * 0.4, 0, 0, TAU);
       ctx.fill();
-      ctx.drawImage(tileImg, -drawSize * 0.5, -drawSize * 0.58, drawSize, drawSize);
+      const box = stamp.width;
+      ctx.drawImage(stamp, -box / 2, -box / 2 + r * 0.04, box, box);
       ctx.restore();
       return;
     }
-
     const palette = gemColors(node.kind);
     ctx.save();
     ctx.translate(x, y);
@@ -4972,33 +5206,33 @@ export class MapView {
     const ny = Math.max(rect.y, Math.min(nodeY, rect.y + rect.h));
     const dist = Math.hypot(nx - nodeX, ny - nodeY);
     if (dist > 2) {
-      ctx.strokeStyle = 'rgba(18, 44, 78, 0.4)';
-      ctx.lineWidth = 3.2;
+      // Ink leader with a paper gap, so the line reads as printed on the sheet.
+      ctx.strokeStyle = 'rgba(43, 33, 24, 0.55)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(nodeX, nodeY);
       ctx.lineTo(nx, ny);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
     }
 
-    const radius = plan.kana ? Math.min(10, rect.h * 0.36) : (rect.h + 2) / 2;
-    ctx.fillStyle = 'rgba(9, 30, 58, 0.28)';
+    // A small cream paper clipping: square-ish corners, a hair of rotation so the pile of
+    // labels looks glued on by hand, ink edge and an ink shadow offset like letterpress.
+    const radius = plan.kana ? Math.min(4, rect.h * 0.2) : Math.min(3, (rect.h + 2) * 0.2);
+    ctx.fillStyle = 'rgba(43, 33, 24, 0.22)';
     ctx.beginPath();
-    ctx.roundRect(rect.x + 0.5, rect.y + 2.2, rect.w, rect.h, radius);
+    ctx.roundRect(rect.x + 1.2, rect.y + 1.8, rect.w, rect.h, radius);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f3e9d2';
     ctx.beginPath();
     ctx.roundRect(rect.x, rect.y, rect.w, rect.h, radius);
     ctx.fill();
-    ctx.lineWidth = isDestination ? 2.2 : 1.55;
-    ctx.strokeStyle = isDestination ? '#f0a900' : '#23385c';
+    ctx.lineWidth = isDestination ? 1.9 : 1.15;
+    ctx.strokeStyle = isDestination ? '#d2412f' : '#2b2118';
     ctx.stroke();
 
     if (owner && owner.monopoly >= 0) {
-      ctx.strokeStyle = 'rgba(255, 200, 40, 0.9)';
+      ctx.strokeStyle = 'rgba(210, 65, 47, 0.85)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -5020,7 +5254,7 @@ export class MapView {
       }
     }
 
-    ctx.fillStyle = '#1a2b4c';
+    ctx.fillStyle = '#2b2118';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const centerX = rect.x + rect.w / 2 + (owner && owner.total > 0 ? 2 : 0);
@@ -5202,11 +5436,11 @@ export class MapView {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     trace();
-    ctx.strokeStyle = selected ? 'rgba(12, 34, 62, 0.85)' : 'rgba(12, 34, 62, 0.35)';
+    ctx.strokeStyle = selected ? 'rgba(43, 33, 24, 0.9)' : 'rgba(43, 33, 24, 0.35)';
     ctx.lineWidth = selected ? 11 : 3.2;
     ctx.stroke();
     trace();
-    ctx.strokeStyle = selected ? 'rgba(255, 214, 45, 0.98)' : 'rgba(255, 224, 120, 0.28)';
+    ctx.strokeStyle = selected ? 'rgba(217, 166, 46, 0.95)' : 'rgba(217, 166, 46, 0.35)';
     ctx.lineWidth = selected ? 6.5 : 1.6;
     ctx.stroke();
     if (!selected) {
@@ -5980,7 +6214,7 @@ export class MapView {
     ctx.lineWidth = Math.max(1.4, h * 0.035);
     ctx.stroke();
     if (current) {
-      ctx.strokeStyle = '#ffe066';
+      ctx.strokeStyle = '#d2412f';
       ctx.lineWidth = Math.max(1.2, h * 0.025);
       ctx.beginPath();
       ctx.ellipse(x, y + 1.5, h * 0.47, h * 0.19, 0, 0, TAU);
@@ -7085,7 +7319,7 @@ export class MapView {
       } else if (c.kind === 'monopoly' || c.kind === 'goal') {
         const rays = c.kind === 'goal';
         if (rays) {
-          ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3;
+          ctx.strokeStyle = '#d2412f'; ctx.lineWidth = 3;
           for (let i = 0; i < 12; i++) {
             const a = (i / 12) * TAU + p * 0.6;
             ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 18, y + Math.sin(a) * 12); ctx.lineTo(x + Math.cos(a) * (50 + p * 80), y + Math.sin(a) * (36 + p * 60)); ctx.stroke();
@@ -7672,6 +7906,11 @@ export class MapView {
   }
 }
 
+// Stamps are authored at 40-70 world units for the 8192-wide map. At 1.0 a single field
+// filled a third of the phone screen and the map read as a texture; 0.75 puts a mountain
+// range at ~2.5x a city tile, which is the proportion of the M_pc mockup.
+const TERRAIN_STAMP_SCALE = 0.75;
+
 function classifyTerrain(lat: number, lon: number, n: number): string | null {
   const r = (hashString(`r${n}`) % 1000) / 1000;
   if (lat < -60) return r < 0.5 ? 'iceberg' : 'snow_mountain';
@@ -7686,15 +7925,81 @@ function classifyTerrain(lat: number, lon: number, n: number): string | null {
       (lon > 85 && lon < 116 && lat > 38 && lat < 51)) {
     return r < 0.15 ? 'oil_rig' : 'desert';
   }
-  if (lon > 35 && lon < 60 && lat > 15 && lat < 36) return r < 0.25 ? 'oil_rig' : 'desert';
+  // Volcanic arcs: Japan, Indonesia, the Andes and Iceland. Kept rare so the cone is a
+  // landmark rather than the standard mountain.
+  if (lon > 129 && lon < 146 && lat > 30 && lat < 45 && r < 0.12) return 'volcano';
+  if (lon > 95 && lon < 141 && lat > -9 && lat < 6 && r < 0.08) return 'volcano';
+  if (lon > -76 && lon < -66 && lat > -40 && lat < -16 && r < 0.08) return 'volcano';
+  if (lon > -24 && lon < -13 && lat > 63 && lat < 67 && r < 0.25) return 'volcano';
+  // Low Countries / Central Europe: windmills and open fields instead of the generic mix.
+  if (lon > -10 && lon < 32 && lat > 40 && lat < 58) {
+    if (r < 0.16) return 'windmill';
+    if (r < 0.54) return 'fields';
+    if (r < 0.76) return 'forest';
+    if (r < 0.9) return 'orchard';
+    return 'mountains';
+  }
+  // Africa south of the Sahara: acacia savanna, then fields and dry forest.
+  if (lon > -20 && lon < 48 && lat > -33 && lat < 16) {
+    if (r < 0.4) return 'savanna';
+    if (r < 0.66) return 'forest';
+    return 'fields';
+  }
+  // Monsoon Asia: a few pagodas, more fields and forest than the global mix.
+  if (lon > 68 && lon < 145 && lat > 6 && lat < 42) {
+    if (r < 0.1) return 'temple';
+    if (r < 0.46) return 'fields';
+    if (r < 0.78) return 'forest';
+    if (r < 0.88) return 'orchard';
+    return 'mountains';
+  }
   if (lat > 49) return r < 0.65 ? 'conifer_forest' : 'snow_mountain';
   if (Math.abs(lat) < 23.5) return r < 0.58 ? 'palms' : 'forest';
   if (r < 0.3) return 'forest';
   if (r < 0.55) return 'fields';
-  if (r < 0.68) return 'ranch';
-  if (r < 0.74) return 'factory';
+  if (r < 0.64) return 'ranch';
+  if (r < 0.70) return 'orchard';
+  if (r < 0.76) return 'factory';
   if (r < 0.82) return 'mountains';
   return 'fields';
+}
+
+/**
+ * The rectangle a stamp actually inks: the image is drawn y - 0.7h .. y + 0.3h, x ± 0.65w,
+ * and the vignette fades the outer ~38 %, so the solid core is 62 % of the box. The extra
+ * 6 world units are the send-back's minimum clearance.
+ */
+function stampFootprint(
+  x: number,
+  y: number,
+  size: number,
+  core = 0.52,
+  margin = 6,
+): { x: number; y: number; w: number; h: number } {
+  const w = size * 1.3 * core + margin * 2;
+  const h = size * core + margin * 2;
+  return { x: x - w / 2, y: y - size * 0.7 * core - margin, w, h };
+}
+
+interface TerrainAudit {
+  total: number;
+  route: number;
+  node: number;
+  label: number;
+  eastAsia: number;
+  europe: number;
+  accents: number;
+}
+
+/** The small accent a biome falls back to when a big stamp would repeat. */
+function accentKindFor(lat: number, lon: number, n: number): string {
+  const r = (hashString(`ac${n}`) % 1000) / 1000;
+  const arid = (lon > -18 && lon < 60 && lat > 12 && lat < 33) || (lon > 115 && lon < 146 && lat > -33 && lat < -19);
+  if (arid) return r < 0.5 ? 'bush_accent' : 'hill_accent';
+  if (lat < -58) return 'hill_accent';
+  if (lat > 49) return r < 0.55 ? 'tree_accent' : 'hill_accent';
+  if (Math.abs(lat) < 23.5) return r < 0.6 ? 'tree_accent' : 'bush_accent';
+  return r < 0.4 ? 'tree_accent' : r < 0.7 ? 'bush_accent' : 'paddy_accent';
 }
 
 function terrainSize(kind: string): number {
@@ -7704,6 +8009,11 @@ function terrainSize(kind: string): number {
     case 'volcano': return 58;
     case 'conifer_forest': return 42;
     case 'forest': return 36;
+    case 'orchard': return 40;
+    case 'tree_accent': return 22;
+    case 'bush_accent': return 18;
+    case 'hill_accent': return 26;
+    case 'paddy_accent': return 24;
     case 'palms': return 34;
     case 'desert': return 32;
     case 'fields': return 40;
@@ -7711,6 +8021,10 @@ function terrainSize(kind: string): number {
     case 'oil_rig': return 32;
     case 'factory': return 36;
     case 'iceberg': return 44;
+    case 'temple': return 46;
+    case 'windmill': return 46;
+    case 'savanna': return 44;
+    case 'lighthouse': return 42;
     default: return 55;
   }
 }
@@ -7742,16 +8056,23 @@ function drawStampFallback(ctx: CanvasRenderingContext2D, kind: string, x: numbe
   ctx.restore();
 }
 
+/**
+ * Square colours for the hand-coloured map (report 121 / STYLE.md): warm, muted inks on
+ * paper instead of saturated screen blues. Hue still separates the kinds; the edge is sepia
+ * ink so every square reads as printed and outlined rather than glossy.
+ *
+ * Note this is the shared contract with the move-option chips, so the HUD chips follow.
+ */
 function gemColors(kind: SquareKind): { light: string; main: string; dark: string; edge: string } {
   switch (kind) {
-    case 'blue': return { light: '#8fd4ff', main: '#2f9df0', dark: '#1265b5', edge: '#0d4a89' };
-    case 'red': return { light: '#ff9fae', main: '#f0455e', dark: '#b91f3b', edge: '#88142b' };
-    case 'yellow': return { light: '#ffe98a', main: '#ffc72f', dark: '#d88f06', edge: '#9a6403' };
-    case 'news': return { light: '#d9b3ff', main: '#9b4de8', dark: '#6722ad', edge: '#48137c' };
-    case 'shop': return { light: '#ffd9a3', main: '#ffa63d', dark: '#cf6b08', edge: '#934a03' };
-    case 'warp': return { light: '#c8f7ff', main: '#3fc3e8', dark: '#1a6fb5', edge: '#124b80' };
-    case 'portal': return { light: '#fff6b0', main: '#ffd84a', dark: '#d19100', edge: '#8f6100' };
-    case 'city': return { light: '#ffffff', main: '#eef7ff', dark: '#cfe5f4', edge: '#23385c' };
+    case 'blue': return { light: '#a8c8cf', main: '#6f9aa6', dark: '#4a7280', edge: '#2b2118' };
+    case 'red': return { light: '#e0a58c', main: '#c4623f', dark: '#94452c', edge: '#2b2118' };
+    case 'yellow': return { light: '#eccf84', main: '#d9a62e', dark: '#a87c1c', edge: '#2b2118' };
+    case 'news': return { light: '#cbb3bf', main: '#9b7686', dark: '#6f5160', edge: '#2b2118' };
+    case 'shop': return { light: '#e5bc8e', main: '#c9873f', dark: '#96622b', edge: '#2b2118' };
+    case 'warp': return { light: '#9fd2cb', main: '#5fb3ad', dark: '#3c8787', edge: '#2b2118' };
+    case 'portal': return { light: '#e59a8c', main: '#d2412f', dark: '#9c2e21', edge: '#2b2118' };
+    case 'city': return { light: '#fbf4e2', main: '#f3e9d2', dark: '#ddcfb2', edge: '#2b2118' };
   }
 }
 

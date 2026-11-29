@@ -15,6 +15,14 @@ describe('turn count formatting (#6)', () => {
     expect(formatTurnLabel(35, 3)).toBe('36 / 36');
     expect(formatCompletedTurns(36, 3, 'game_over')).toBe(36);
   });
+
+  it('shows 無制限 until a final year is declared, then counts to it', () => {
+    expect(formatTurnLabel(0, 0)).toBe('1 / 無制限');
+    expect(formatTurnLabel(599, 0)).toBe('600 / 無制限');
+    expect(formatTurnLabel(599, 0, 120)).toBe('600 / 1440');
+    expect(formatCompletedTurns(600, 0, 'game_over')).toBe(600);
+    expect(formatCompletedTurns(600, 0, 'game_over', 120)).toBe(600);
+  });
 });
 
 describe('cards.json copy alignment (#5)', () => {

@@ -1,4 +1,4 @@
-// 固有技（1 年 1 回）のルール。fixture の 4 キャラで流れを、実データ全 48 人で
+// 固有技（1 年 1 回）のルール。fixture の 4 キャラで流れを、実データ全 60 人で
 // 「どの技も例外なく適用でき、所持金が有限に収まる」ことを確かめる。
 
 import { describe, expect, it } from 'vitest';
@@ -109,7 +109,7 @@ describe('固有技: 対象を選ぶ技', () => {
   });
 });
 
-describe('固有技: 実データ全 48 人', () => {
+describe('固有技: 実データ全 60 人', () => {
   const base = createGame(
     GAME_DATA,
     config(['momotaro', 'sinbad', 'alice', 'red_hood'], 1, 11),

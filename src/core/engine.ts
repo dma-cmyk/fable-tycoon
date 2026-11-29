@@ -78,6 +78,7 @@ import {
   destinationBonusMultiplier,
   finalYearBlueMultiplier,
   finalYearFx,
+  finalYearRules,
   grantUnderdogCard,
   playUnderdogCard,
 } from './showdown';
@@ -96,7 +97,8 @@ import { choiceMadeSpeech, eventResultSpeech } from './eventSpeech';
 import { cpuDecide as decideCpu } from './cpu';
 import { filterWarpTargets, stepsAfterWarp } from './warpRules';
 
-export const ALLOWED_YEARS = [1, 3, 5, 10, 20] as const;
+export { ALLOWED_YEARS, UNLIMITED_YEARS } from './years';
+import { ALLOWED_YEARS, endGameFinalYear, isUnlimitedYears, plannedFinalYear, yearsLabel } from './years';
 
 export class EngineError extends Error {
   readonly code: string;
@@ -215,7 +217,10 @@ export function createGame(data: GameData, config: GameConfig): StepResult {
 function validateConfig(data: GameData, config: GameConfig): void {
   const allowedYears: readonly number[] = ALLOWED_YEARS;
   if (!Number.isInteger(config.years) || !allowedYears.includes(config.years)) {
-    throw new EngineError('illegal', `years must be one of ${ALLOWED_YEARS.join(', ')}`);
+    throw new EngineError(
+      'illegal',
+      `years must be one of ${ALLOWED_YEARS.map((value) => yearsLabel(value)).join(', ')}`,
+    );
   }
   if (!Array.isArray(config.players) || config.players.length < 1 || config.players.length > 4) {
     throw new EngineError('illegal', 'players must contain 1..4 entries');
@@ -333,6 +338,14 @@ export function step(
   playerId: number,
   action: Action,
 ): StepResult {
+  // 無制限ゲームを終える操作はテーブル全体の操作で、手番を持たないホストも実行できる。
+  // （オンラインでは RoomController がホストの接続だけに許可する）
+  if (action.t === 'end_game') {
+    const next = structuredClone(state);
+    const fx: Fx[] = [];
+    endGame(data, next, fx, playerId, action.mode);
+    return { state: next, fx };
+  }
   const actor = actorOf(state);
   if (actor === null || playerId !== actor) {
     throw new EngineError('not_your_turn', 'this seat is not the active actor');
@@ -1326,6 +1339,21 @@ function settleDebtAutomatically(
 
 // ---------------------------------------------------------------- turn advance & settlement
 
+/**
+ * assetHistory の上限（2026-11-29）。1ラウンド1点なので 99 年で 1,188 点、無制限 200 年で
+ * 2,400 点になり、保存サイズとオンラインの状態メッセージを圧迫する。上限を超えたら 2 点おきに
+ * 間引いて全期間の形を保つ（決定的）。グラフは間引かれた点をそのまま描く。
+ */
+export const ASSET_HISTORY_CAP = 240;
+
+function pushAssetHistory(state: GameState, totals: number[]): void {
+  state.assetHistory.push(totals);
+  if (state.assetHistory.length <= ASSET_HISTORY_CAP) return;
+  const thinned: number[][] = [];
+  for (let i = 0; i < state.assetHistory.length; i += 2) thinned.push(state.assetHistory[i]);
+  state.assetHistory = thinned;
+}
+
 function endTurn(data: GameData, state: GameState, fx: Fx[]): void {
   state.activeEventId = null;
   advanceTurn(data, state, fx);
@@ -1343,7 +1371,7 @@ function advanceTurn(data: GameData, state: GameState, fx: Fx[]): void {
       }
       state.month = state.month === 12 ? 1 : state.month + 1;
       state.round += 1;
-      state.assetHistory.push(state.players.map((p) => netWorth(data, state, p.id)));
+      pushAssetHistory(state, state.players.map((p) => netWorth(data, state, p.id)));
       fx.push({ t: 'month', year: state.year, month: state.month });
       fx.push(...finalYearFx(state));
       maybeRedrawErrand(data, state, fx);
@@ -1421,7 +1449,7 @@ function settleYear(data: GameData, state: GameState, fx: Fx[]): void {
   const headline = satiricalHeadline(data, state, ranking[0]);
   grantUnderdogCard(state, fx, ranking);
   const report: YearReport = { year, income, assets, headline };
-  state.assetHistory.push(assets.map((a) => a.total));
+  pushAssetHistory(state, assets.map((a) => a.total));
   state.round += 1;
   // Let a human player confirm the year-end settlement when any human is in the match.
   state.current = state.players.find((p) => !p.isCpu)?.id ?? 0;
@@ -1431,20 +1459,9 @@ function settleYear(data: GameData, state: GameState, fx: Fx[]): void {
 
 function onAck(data: GameData, state: GameState, fx: Fx[], action: Action): void {
   if (action.t !== 'ack') illegal(`action ${action.t} is not legal at year end`);
-  if (state.year >= state.config.years) {
-    const ranking = [...state.players]
-      .sort((a, b) => {
-        const wa = netWorth(data, state, a.id);
-        const wb = netWorth(data, state, b.id);
-        return wa !== wb ? wb - wa : a.id - b.id;
-      })
-      .map((p) => p.id);
-    state.phase = { t: 'game_over', ranking };
-    state.activeEventId = null;
-    fx.push({ t: 'game_over', ranking });
-    fx.push({ t: 'toast', text: `優勝は ${state.players[ranking[0]].name}！ 世界は今日も平和に格差した。` });
-    sayCharacterLine(data, state, ranking[0], 'win', fx);
-    if (ranking.length > 1) sayCharacterLine(data, state, ranking[ranking.length - 1], 'lose', fx);
+  const finalYear = plannedFinalYear(state);
+  if (finalYear !== null && state.year >= finalYear) {
+    finishGame(data, state, fx);
     return;
   }
   state.year += 1;
@@ -1453,4 +1470,64 @@ function onAck(data: GameData, state: GameState, fx: Fx[], action: Action): void
   fx.push({ t: 'month', year: state.year, month: 4 });
   fx.push(...finalYearFx(state));
   if (!maybeStartMonthlyEvent(data, state, fx)) beginTurn(data, state, fx);
+}
+
+/** Ranking, win/lose lines and the `game_over` phase. Shared by the natural end and `end_game`. */
+function finishGame(data: GameData, state: GameState, fx: Fx[]): void {
+  const ranking = [...state.players]
+    .sort((a, b) => {
+      const wa = netWorth(data, state, a.id);
+      const wb = netWorth(data, state, b.id);
+      return wa !== wb ? wb - wa : a.id - b.id;
+    })
+    .map((p) => p.id);
+  state.phase = { t: 'game_over', ranking };
+  state.activeEventId = null;
+  fx.push({ t: 'game_over', ranking });
+  fx.push({ t: 'toast', text: `優勝は ${state.players[ranking[0]].name}！ 世界は今日も平和に格差した。` });
+  sayCharacterLine(data, state, ranking[0], 'win', fx);
+  if (ranking.length > 1) sayCharacterLine(data, state, ranking[ranking.length - 1], 'lose', fx);
+}
+
+/**
+ * 無制限ゲームの終わり方（2026-11-29）。
+ * - 'final_year': 今年度（3月なら来年度）を最終年にする。通常の最終年ルール・イベント・
+ *   バナーがそのまま働き、その年度の決算後に結果が出る。
+ * - 'now': 現在の総資産で即座に順位を確定する。
+ * どちらも rng を使わず、どのクライアントでも同じ状態になる。
+ */
+function endGame(
+  data: GameData,
+  state: GameState,
+  fx: Fx[],
+  playerId: number,
+  mode: 'final_year' | 'now',
+): void {
+  if (state.phase.t === 'game_over') {
+    throw new EngineError('not_your_turn', 'the game is over');
+  }
+  if (!isUnlimitedYears(state.config.years)) {
+    throw new EngineError('illegal', 'ゲームを終えるのは無制限モードだけです');
+  }
+  if (!state.players[playerId]) throw new EngineError('illegal', 'unknown player');
+  if (state.players[playerId].isCpu) {
+    throw new EngineError('illegal', 'CPU はゲームを終えられません');
+  }
+  if (mode === 'now') {
+    finishGame(data, state, fx);
+    return;
+  }
+  const existing = plannedFinalYear(state);
+  if (existing !== null && state.year >= existing) {
+    fx.push({ t: 'toast', text: 'すでに最終年です。' });
+    return;
+  }
+  const target = endGameFinalYear(state);
+  state.finalYear = state.finalYear === null || state.finalYear === undefined ? target : Math.min(state.finalYear, target);
+  if (state.finalYear === state.year) {
+    fx.push({ t: 'toast', text: `第 ${state.finalYear} 年が最終年。ここから逆転のチャンス。` });
+    fx.push({ t: 'final_year', year: state.finalYear, rules: finalYearRules(state) });
+  } else {
+    fx.push({ t: 'toast', text: `来年度（第 ${state.finalYear} 年）が最終年になります。` });
+  }
 }

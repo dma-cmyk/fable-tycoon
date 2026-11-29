@@ -18,10 +18,11 @@
   touch-action: none;
   cursor: grab;
   /* If the 2D context is lost (Android GPU eviction, iOS memory purge) the canvas draws
-     nothing and whatever sits behind it shows through. The screen behind the map is dark
-     navy, which read as "the sea went black" (report 105). Keep water behind the canvas so
-     a lost context looks like flat sea until the renderer rebuilds. */
-  background: linear-gradient(180deg, #7fe0ff 0%, #59c8f4 35%, #2fa5e6 72%, #2289ce 100%);
+     nothing and whatever sits behind it shows through. The screen behind the map used to be
+     dark navy, which read as "the sea went black" (report 105). Keep water behind the canvas
+     so a lost context looks like flat sea until the renderer rebuilds. Must match
+     `SEA_TOP`/`SEA_MID`/`SEA_BOTTOM` in src/render/land.ts (report 121). */
+  background: linear-gradient(180deg, #74bfb6 0%, #4f9e9c 45%, #3c8787 100%);
 }
 
 .map-canvas:active {
@@ -1269,6 +1270,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 100%;
+    letter-spacing: -0.01em;
   }
 
   .game-bottom-bar {

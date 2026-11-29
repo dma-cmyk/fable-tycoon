@@ -1,15 +1,24 @@
-/** Remembered local-setup choices (currently the CPU randomizer). */
+/** Remembered local-setup choices (currently the start-time character randomizer). */
+
+/** 開始時に誰のキャラクターを引き直すか。 */
+export type StartRandomMode = 'none' | 'cpu' | 'all';
 
 export interface SetupPrefs {
-  /** Re-roll every CPU character right before a local game starts. */
-  randomCpusOnStart: boolean;
+  /** 'none' = そのまま / 'cpu' = CPU だけ / 'all' = 人間も含めて全員. */
+  startRandom: StartRandomMode;
 }
 
 const SETUP_PREFS_KEY = 'fable.setup.prefs';
 
 const DEFAULT_PREFS: SetupPrefs = {
-  randomCpusOnStart: false,
+  startRandom: 'none',
 };
+
+const MODES: Record<StartRandomMode, true> = { none: true, cpu: true, all: true };
+
+function isStartRandomMode(value: unknown): value is StartRandomMode {
+  return typeof value === 'string' && Object.hasOwn(MODES, value);
+}
 
 export function readSetupPrefs(): SetupPrefs {
   try {
@@ -18,9 +27,9 @@ export function readSetupPrefs(): SetupPrefs {
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
     const record = parsed as Record<string, unknown>;
-    return {
-      randomCpusOnStart: record.randomCpusOnStart === true,
-    };
+    if (isStartRandomMode(record.startRandom)) return { startRandom: record.startRandom };
+    // 旧形式（boolean）からの移行: true = CPU だけ / false = しない。
+    return { startRandom: record.randomCpusOnStart === true ? 'cpu' : 'none' };
   } catch {
     return { ...DEFAULT_PREFS };
   }

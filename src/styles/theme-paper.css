@@ -1,0 +1,7525 @@
+/* ============================================================================
+   寓話大富豪 — "紙の新聞" theme layer (theme-paper.css)
+
+   Loaded last. The art direction (see .tmp/lookdev/STYLE.md) is a hand-tinted
+   19th-century satirical newspaper: cream stock, ink rules, stamp/ticket shapes,
+   warm flat colour. This file overrides the legacy navy/glass/gold-glow surface
+   without touching the component stylesheets, so the layout work from earlier
+   reports (money never clipped, choices in viewport, 360x748 fits, 44px taps)
+   stays intact: only colour, rules, radii, type and texture change here.
+
+   Scoped under `.paper` (set on <html>) so a rule here always outranks the
+   legacy single/double-class rules it is replacing, without !important.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- fonts */
+/* One subset file for headings only. Body/numbers stay on the platform gothic
+   (zero bytes, crisp digits). tools/subset-fonts.mjs rebuilds the subset from
+   the characters the UI actually sets. */
+@font-face {
+  font-family: 'Fable Mincho';
+  /* Noto Serif JP ExtraBold, subset to the glyphs the UI sets. */
+  src: url('/fonts/noto-serif-jp-800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------------------------------------------------------------- tokens */
+:root {
+  /* Paper stock */
+  --paper-0: #f7efdd;
+  --paper-1: #f3e9d2;
+  --paper-2: #efe2c4;
+  --paper-3: #e7d8b6;
+  --paper-4: #dccaa3;
+  --paper-shade: #d3bf95;
+
+  /* Ink */
+  --ink-0: #241a12;
+  --ink: #2b2118;
+  --ink-2: #3a2a1c;
+  --ink-3: #57442f;
+  --ink-4: #75624a;
+  --ink-5: #94805f;
+
+  /* Rules */
+  --rule: #3a2a1c;
+  --rule-soft: rgba(43, 33, 24, 0.34);
+  --rule-faint: rgba(43, 33, 24, 0.16);
+  --rule-hair: rgba(43, 33, 24, 0.1);
+
+  /* Warm hand-tinted palette */
+  --mustard: #d9a62e;
+  --mustard-2: #b07f17;
+  --mustard-3: #8a6210;
+  --mustard-pale: #f2dc9e;
+  --green: #7d9a55;
+  --green-2: #5c7a3a;
+  --green-pale: #d3dfbb;
+  --terra: #c4623f;
+  --terra-2: #96452a;
+  --terra-pale: #eec8b3;
+  --sea: #3f9a9a;
+  --sea-2: #2c7474;
+  --sea-pale: #c3e0d9;
+  --verm: #d2412f;
+  --verm-2: #9c2a1d;
+  --verm-pale: #f0c3b6;
+  --rose: #c98a8a;
+  --rose-2: #a46868;
+  --rose-pale: #efcfcf;
+
+  /* Type */
+  --font: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', system-ui, sans-serif;
+  --font-heading: 'Fable Mincho', 'Noto Serif JP', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
+  --font-number: 'Noto Sans JP', 'Roboto Condensed', system-ui, sans-serif;
+
+  /* Textures (tiled, cached by the service worker) */
+  --paper-tex: url('/assets/ui/paper-grain.webp');
+  --paper-tex-mottle: url('/assets/ui/paper-mottle.webp');
+
+  /* Legacy token remap: every old component that still reads a token lands on paper. */
+  --navy: var(--sea-2);
+  --navy-deep: var(--ink-2);
+  --navy-ink: var(--ink-0);
+  --navy-panel: #f6edda;
+  --navy-panel-2: #f1e5c9;
+  --panel-bg: #f6edda;
+  --panel-line: var(--rule-soft);
+  --panel-shadow: 0 2px 0 rgba(43, 33, 24, 0.16), 0 8px 16px rgba(43, 33, 24, 0.1);
+  --modal-line: var(--rule);
+  --white: #fffdf6;
+  --gold: var(--mustard);
+  --gold-2: var(--mustard);
+  --gold-deep: var(--mustard-3);
+  --gold-pale: #f6e6b4;
+  --red: var(--verm);
+  --red-deep: var(--verm-2);
+  --red-ribbon: var(--verm);
+  --green-deep: var(--green-2);
+  --blue: var(--sea);
+  --purple: var(--rose-2);
+  --text-muted: var(--ink-4);
+  --border: var(--rule);
+  --radius: 5px;
+  --radius-small: 3px;
+  --shadow-panel: 0 2px 0 rgba(43, 33, 24, 0.2), 0 10px 22px rgba(43, 33, 24, 0.14);
+  --shadow-pop: 0 2px 0 rgba(43, 33, 24, 0.22), 0 6px 14px rgba(43, 33, 24, 0.16);
+
+  /* Paper kit */
+  --edge: 1.5px solid var(--rule);
+  --double-rule: 0 0 0 3px var(--paper-1), 0 0 0 4.5px var(--rule);
+  --press: 0 2px 0 rgba(43, 33, 24, 0.22);
+}
+
+/* ---------------------------------------------------------------- base */
+
+.paper {
+  background: var(--paper-1);
+  color: var(--ink);
+}
+
+.paper body {
+  color: var(--ink);
+  background-color: var(--paper-1);
+  background-image: var(--paper-tex);
+  background-repeat: repeat;
+  /* No fixed blue gradient: the sheet is the base layer. */
+  background-attachment: scroll;
+}
+
+.paper .screen {
+  color: var(--ink);
+  background-color: var(--paper-1);
+  background-image: var(--paper-tex);
+}
+
+.paper ::selection {
+  background: var(--mustard-pale);
+  color: var(--ink-0);
+}
+
+.paper :focus-visible {
+  outline: 2.5px solid var(--verm);
+  outline-offset: 2px;
+}
+
+.paper .scroll-y {
+  scrollbar-color: var(--rule-soft) transparent;
+}
+
+.paper .scroll-y::-webkit-scrollbar-thumb {
+  background: var(--rule-soft);
+  border-radius: 2px;
+}
+
+.paper .scroll-y::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.paper .muted {
+  color: var(--ink-4);
+}
+
+.paper .gold {
+  color: var(--mustard-3);
+}
+
+.paper .danger,
+.paper .money-negative {
+  color: var(--verm-2) !important;
+}
+
+/* The loading shimmer is a cool blue swipe on a paper app; use a warm ink wash. */
+.paper img[data-img-pending] {
+  background-color: rgba(122, 96, 58, 0.12);
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 253, 246, 0) 22%,
+    rgba(255, 253, 246, 0.5) 48%,
+    rgba(255, 253, 246, 0) 74%
+  );
+}
+
+/* ---------------------------------------------------------------- type */
+
+.paper h1,
+.paper h2,
+.paper h3,
+.paper .section-title,
+.paper .modal-title,
+.paper .setup-title,
+.paper .lobby-title,
+.paper .online-title,
+.paper .result-title,
+.paper .event-title,
+.paper .event-ribbon-title,
+.paper .yearend-headline,
+.paper .final-year-title,
+.paper .piper-show-title,
+.paper .skill-cutin-name,
+.paper .errand-cutin-title,
+.paper .title-menu-title,
+.paper .shop-name,
+.paper .shop-section-title,
+.paper .city-hero-name,
+.paper .owned-city-head strong {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+/* A hairline rule under section headings — the newspaper "deck" rule. */
+.paper .section-title {
+  gap: 9px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.paper .section-title::before {
+  width: 4px;
+  height: 18px;
+  border-radius: 0;
+  background: var(--verm);
+  box-shadow: none;
+  transform: rotate(-2deg);
+}
+
+/* Numbers: keep tabular digits so money does not jitter. */
+.paper .money-value,
+.paper .money-cell-net .money-value,
+.paper .player-plate-cash,
+.paper .chips-value,
+.paper .steps-value,
+.paper .shop-price-tag,
+.paper .buyout-price-to,
+.paper .city-footer-cash,
+.paper .shop-footer-cash,
+.paper .yearend-bar-value {
+  font-family: var(--font-number);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* ---------------------------------------------------------------- primitives */
+
+.paper .panel,
+.paper .panel-soft,
+.paper .card {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--double-rule), var(--panel-shadow);
+  color: var(--ink);
+}
+
+.paper .panel-soft,
+.paper .card {
+  box-shadow: 0 0 0 3px var(--paper-1), 0 0 0 4px var(--rule-faint), var(--press);
+}
+
+.paper .card-gold {
+  background: var(--mustard-pale);
+  border-color: var(--rule);
+}
+
+.paper .panel-gold-edge {
+  border: 2px solid var(--rule);
+  box-shadow: 0 0 0 4px var(--mustard), var(--panel-shadow);
+}
+
+.paper .section-title {
+  color: var(--ink-0);
+}
+
+.paper .badge {
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  box-shadow: none;
+  font-weight: 800;
+}
+
+.paper .badge-gold {
+  background: var(--mustard);
+  color: var(--ink-0);
+  border-color: var(--rule);
+}
+
+.paper .badge-red {
+  background: var(--verm);
+  color: #fff8ef;
+}
+
+.paper .chip,
+.paper .chip-dark,
+.paper .game-chips .chip,
+.paper .status-chip,
+.paper .steps-counter,
+.paper .realm-chip,
+.paper .turn-chip {
+  border: var(--edge);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-2);
+  box-shadow: var(--press);
+  text-shadow: none;
+  font-weight: 800;
+}
+
+.paper .chip-gold,
+.paper .chip-blue,
+.paper .chip-red {
+  color: var(--ink-0);
+  border-color: var(--rule);
+  text-shadow: none;
+}
+
+.paper .chip-gold {
+  background: var(--mustard);
+}
+
+.paper .chip-blue {
+  background: var(--sea-pale);
+}
+
+.paper .chip-red {
+  background: var(--verm-pale);
+}
+
+.paper .chip .chip-icon,
+.paper .chip .ui-icon {
+  color: var(--ink-2);
+}
+
+/* Form controls */
+.paper .input,
+.paper .field input,
+.paper .field textarea {
+  background: var(--paper-0);
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  color: var(--ink-0);
+  box-shadow: inset 0 1px 0 rgba(43, 33, 24, 0.08);
+}
+
+.paper .input:focus {
+  border-color: var(--verm);
+  box-shadow: 0 0 0 2px var(--verm-pale);
+}
+
+.paper .input::placeholder {
+  color: var(--ink-5);
+}
+
+.paper .field-label {
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+.paper .seg {
+  background: var(--paper-3);
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: inset 0 2px 0 rgba(43, 33, 24, 0.08);
+}
+
+.paper .seg-btn {
+  border-radius: 2px;
+  color: var(--ink-3);
+  font-weight: 800;
+}
+
+.paper .seg-btn[aria-pressed='true'] {
+  background: var(--paper-0);
+  color: var(--ink-0);
+  box-shadow: 0 0 0 1.5px var(--rule), 0 1px 0 var(--rule-faint);
+}
+
+.paper .toggle {
+  background: var(--paper-4);
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(43, 33, 24, 0.12);
+}
+
+.paper .toggle::after {
+  background: var(--paper-0);
+  border: 1px solid var(--rule);
+  border-radius: 1px;
+}
+
+.paper .toggle[aria-pressed='true'] {
+  background: var(--mustard);
+  border-color: var(--rule);
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.paper .btn {
+  min-height: 44px;
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 0 var(--rule), 0 3px 0 rgba(43, 33, 24, 0.12);
+  text-shadow: none;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 80ms ease;
+}
+
+.paper .btn:hover:not(:disabled) {
+  filter: none;
+  background-color: var(--paper-2);
+}
+
+.paper .btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--rule), inset 0 2px 0 rgba(43, 33, 24, 0.16);
+}
+
+.paper .btn:disabled {
+  opacity: 0.55;
+  filter: grayscale(0.25);
+  box-shadow: 0 1px 0 var(--rule-soft);
+}
+
+/* Primary: mustard paper ticket, ink outline, pressed 2px, no glow. */
+.paper .btn-gold {
+  background-color: var(--mustard);
+  background-image: linear-gradient(180deg, rgba(255, 253, 240, 0.24), rgba(255, 253, 240, 0) 45%), var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  color: var(--ink-0);
+  text-shadow: none;
+  box-shadow: 0 2px 0 var(--ink-2), 0 4px 0 rgba(43, 33, 24, 0.18);
+}
+
+.paper .btn-gold:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--ink-2), inset 0 2px 0 rgba(43, 33, 24, 0.22);
+}
+
+.paper .btn-red {
+  background: var(--verm);
+  border-color: var(--ink-0);
+  color: #fff8ef;
+  box-shadow: 0 2px 0 var(--verm-2), 0 4px 0 rgba(43, 33, 24, 0.18);
+}
+
+.paper .btn-ghost {
+  background: transparent;
+  border-color: var(--rule);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .btn-small {
+  min-height: 44px;
+}
+
+/* Icon buttons: a small paper stamp with a double rule. */
+.paper .icon-btn {
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--rule-soft), inset 0 0 0 2px rgba(255, 253, 246, 0.7);
+  text-shadow: none;
+  transition: transform 80ms ease, background-color 80ms ease, box-shadow 80ms ease;
+}
+
+.paper .icon-btn:hover:not(:disabled) {
+  filter: none;
+  background-color: var(--paper-2);
+}
+
+.paper .icon-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--rule-soft);
+}
+
+.paper .icon-btn-label {
+  color: var(--ink-3);
+  font-weight: 800;
+}
+
+.paper .icon-btn-badge {
+  border: 1px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--verm);
+  color: #fff8ef;
+  box-shadow: none;
+}
+
+/* Ink icons inherit the plate colour and sit on a 1em box. */
+.paper .ink-icon {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.paper .ink-icon svg {
+  display: block;
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.paper .ui-icon svg,
+.paper .icon-btn-icon svg,
+.paper .title-small-icon svg,
+.paper .title-menu-icon svg,
+.paper .comm-fab-icon svg,
+.paper .rank-coin svg,
+.paper .money-head-icon svg,
+.paper .game-menu-icon svg,
+.paper .btn-icon svg,
+.paper .event-hero-kind svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.paper .top-actions .icon-btn-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.paper .icon-btn-icon,
+.paper .title-menu-icon,
+.paper .title-small-icon,
+.paper .comm-fab-icon,
+.paper .card-item-icon,
+.paper .shop-section-icon {
+  color: var(--ink-2);
+}
+
+.paper .pc-key-hint,
+.paper kbd {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.6);
+  color: var(--ink-4);
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- modals */
+
+.paper .modal-backdrop {
+  /* No backdrop blur: a full-screen filter is the one thing the SO-53C cannot afford. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(43, 33, 24, 0.58);
+}
+
+.paper .modal-panel {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 4px var(--paper-1),
+    0 0 0 5.5px var(--ink-0),
+    0 18px 40px rgba(43, 33, 24, 0.35);
+  color: var(--ink);
+}
+
+.paper .modal-head {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  border-bottom: 0;
+  box-shadow: 0 1px 0 var(--rule), 0 4px 0 -2px var(--paper-1), 0 5px 0 -2px var(--rule-soft);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.paper .modal-title {
+  font-size: 22px;
+  line-height: 1.2;
+  text-shadow: none;
+}
+
+.paper .modal-subtitle {
+  color: var(--ink-4);
+  font-weight: 600;
+}
+
+.paper .modal-close {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--ink-2);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px var(--paper-0), inset 0 0 0 3px var(--rule-faint);
+}
+
+.paper .modal-close:hover:not(:disabled) {
+  background: var(--verm);
+  border-color: var(--ink-0);
+  color: #fff8ef;
+}
+
+.paper .modal-body {
+  color: var(--ink);
+  background: transparent;
+}
+
+.paper .modal-body .muted,
+.paper .modal-body .field-label {
+  color: var(--ink-4);
+}
+
+.paper .modal-body .card {
+  background: var(--paper-0);
+  border-color: var(--rule-soft);
+}
+
+.paper .modal-body .card-gold {
+  background: var(--mustard-pale);
+  border-color: var(--mustard-2);
+}
+
+.paper .modal-body .btn-ghost {
+  background: var(--paper-0);
+  border-color: var(--rule);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .modal-body .seg {
+  background: var(--paper-3);
+  border-color: var(--rule);
+}
+
+.paper .modal-body .seg-btn {
+  color: var(--ink-3);
+}
+
+.paper .modal-body .seg-btn[aria-pressed='true'] {
+  color: var(--ink-0);
+}
+
+.paper .modal-body .toggle {
+  border-color: var(--rule);
+  background: var(--paper-4);
+}
+
+.paper .modal-body .toggle[aria-pressed='true'] {
+  background: var(--mustard);
+}
+
+.paper .modal-body .modal-copy h3 {
+  font-family: var(--font-heading);
+  color: var(--ink-0);
+}
+
+.paper .modal-body .modal-copy a {
+  color: var(--sea-2);
+  text-decoration-color: var(--rule-soft);
+}
+
+/* ---------------------------------------------------------------- toast / banners */
+
+.paper .toast,
+.paper .toast-host > * {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  color: var(--ink-0);
+  box-shadow: 0 3px 0 rgba(43, 33, 24, 0.2);
+}
+
+.paper .conn-banner {
+  background: var(--paper-0);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  color: var(--ink-0);
+  box-shadow: var(--press);
+}
+
+.paper .conn-banner[data-state='closed'] {
+  background: var(--verm-pale);
+  border-color: var(--verm-2);
+  color: var(--verm-2);
+}
+
+.paper .conn-spinner {
+  border-color: var(--rule-faint);
+  border-top-color: var(--verm);
+}
+
+.paper .game-banner,
+.paper .handoff-banner {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  color: var(--ink-0);
+  box-shadow: 0 0 0 4px var(--paper-1), 0 0 0 5px var(--rule-soft), 0 10px 24px rgba(43, 33, 24, 0.24);
+}
+
+.paper .handoff-name,
+.paper .game-banner b {
+  color: var(--verm-2);
+}
+
+.paper .handoff-backdrop {
+  background: rgba(43, 33, 24, 0.5);
+  backdrop-filter: none;
+}
+
+.paper .handoff-start-btn {
+  background: var(--mustard);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+}
+
+.paper .skip-hint {
+  background: rgba(247, 239, 221, 0.92);
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  color: var(--ink-2);
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- title screen */
+
+.paper .title-screen {
+  background: var(--paper-1);
+}
+
+/* Keep the painting, but grade it like a hand-tinted plate on cream stock. */
+.paper .title-keyart {
+  filter: sepia(0.24) saturate(0.72) contrast(1.02) brightness(1.04);
+  opacity: 0.92;
+}
+
+.paper .title-shade {
+  background:
+    linear-gradient(100deg, rgba(243, 233, 210, 0.97) 0%, rgba(243, 233, 210, 0.86) 30%, rgba(243, 233, 210, 0.18) 56%, rgba(243, 233, 210, 0.05) 100%),
+    linear-gradient(0deg, rgba(243, 233, 210, 0.9) 0%, rgba(243, 233, 210, 0) 38%),
+    linear-gradient(180deg, rgba(243, 233, 210, 0.55) 0%, rgba(243, 233, 210, 0) 30%);
+}
+
+.paper .title-clouds {
+  display: none;
+}
+
+.paper .title-mobile-sky {
+  background: linear-gradient(180deg, rgba(243, 233, 210, 0.98) 0%, rgba(243, 233, 210, 0.9) 55%, rgba(243, 233, 210, 0) 100%);
+}
+
+/* The generated glossy logo is replaced by the real masthead type below. */
+.paper .title-logo-desktop,
+.paper .title-logo-mobile {
+  display: none !important;
+}
+
+.paper .title-logo {
+  display: flex !important;
+  filter: none;
+  transform: rotate(-1.6deg);
+  padding: 12px 18px 14px;
+  border-top: 2px solid var(--ink-0);
+  border-bottom: 2px solid var(--ink-0);
+  background: linear-gradient(180deg, rgba(243, 233, 210, 0.92), rgba(243, 233, 210, 0.72));
+}
+
+.paper .logo-top {
+  margin-left: 0;
+  padding: 2px 12px;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--verm);
+  color: #fff8ef;
+  font-family: var(--font-heading);
+  font-size: clamp(14px, 1.4vw, 20px);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-shadow: none;
+  transform: rotate(-1deg);
+}
+
+.paper .logo-crown {
+  color: #fff8ef;
+  font-size: 0.95em;
+}
+
+.paper .logo-main {
+  color: var(--ink-0);
+  font-family: var(--font-heading);
+  font-size: clamp(44px, 7vw, 104px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: 0.03em;
+  -webkit-text-stroke: 0;
+  text-shadow: 2px 3px 0 rgba(194, 98, 63, 0.2);
+}
+
+.paper .logo-sub {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  padding: 5px 0 0;
+  color: var(--ink-2);
+  font-family: var(--font-heading);
+  font-size: clamp(12px, 1.2vw, 17px);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.paper .title-menu-btn {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 3px 0 var(--rule), 0 6px 0 rgba(43, 33, 24, 0.12);
+  text-align: left;
+}
+
+.paper .title-menu-btn:hover {
+  filter: none;
+  background-color: var(--paper-2);
+}
+
+.paper .title-menu-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--rule);
+}
+
+.paper .title-menu-btn.btn-gold {
+  background-color: var(--mustard);
+  background-image: linear-gradient(180deg, rgba(255, 253, 240, 0.3), rgba(255, 253, 240, 0) 50%), var(--paper-tex);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 3px 0 var(--ink-2), 0 7px 0 rgba(43, 33, 24, 0.16);
+}
+
+.paper .title-menu-icon {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.55);
+  color: var(--ink-2);
+  font-size: 24px;
+}
+
+.paper .title-menu-btn.btn-gold .title-menu-icon {
+  border-color: var(--ink-2);
+  background: rgba(255, 253, 246, 0.4);
+}
+
+.paper .title-menu-title {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  letter-spacing: 0.05em;
+}
+
+.paper .title-menu-sub {
+  color: var(--ink-4);
+  opacity: 1;
+  font-weight: 600;
+}
+
+.paper .title-menu-btn.btn-gold .title-menu-sub {
+  color: var(--ink-3);
+}
+
+.paper .title-menu-arrow {
+  color: var(--verm);
+  opacity: 1;
+}
+
+.paper .title-small-btn {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: rgba(247, 239, 221, 0.86);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  backdrop-filter: none;
+  font-weight: 800;
+}
+
+.paper .title-small-btn:hover {
+  background: var(--paper-2);
+}
+
+.paper .title-small-btn .title-small-icon {
+  color: var(--ink-3);
+}
+
+.paper .title-btn-resume {
+  background: var(--mustard);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+  animation: stamp-thump 3.4s ease-in-out infinite;
+}
+
+@keyframes stamp-thump {
+  0%, 88%, 100% { transform: rotate(0deg) scale(1); }
+  92% { transform: rotate(-1.4deg) scale(1.015); }
+  96% { transform: rotate(0.6deg) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper .title-btn-resume { animation: none; }
+}
+
+.paper .title-footnote {
+  color: var(--ink-3);
+  text-shadow: none;
+  letter-spacing: 0.04em;
+}
+
+.paper .title-parade {
+  filter: sepia(0.2) saturate(0.8);
+}
+
+/* ---------------------------------------------------------------- setup / lobby / online */
+
+.paper .setup-screen,
+.paper .lobby-screen,
+.paper .online-screen,
+.paper .result-screen,
+.paper .game-screen {
+  background-color: var(--paper-1);
+  background-image: var(--paper-tex);
+  color: var(--ink);
+}
+
+.paper .setup-header,
+.paper .lobby-header {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-bottom: 0;
+  box-shadow: 0 1px 0 var(--rule), 0 4px 0 -2px var(--paper-1), 0 5px 0 -2px var(--rule-soft);
+  backdrop-filter: none;
+  color: var(--ink-0);
+}
+
+.paper .setup-title,
+.paper .lobby-title,
+.paper .online-title {
+  color: var(--ink-0);
+}
+
+.paper .setup-subtitle,
+.paper .lobby-subtitle {
+  color: var(--ink-4);
+}
+
+.paper .setup-header-mark,
+.paper .lobby-header-mark {
+  border: 1.5px solid var(--ink-2);
+  border-radius: 50%;
+  background: var(--verm);
+  color: #fff8ef;
+  box-shadow: none;
+  transform: rotate(-6deg);
+}
+
+.paper .setup-panel,
+.paper .lobby-room,
+.paper .lobby-seat,
+.paper .online-card,
+.paper .lobby-panel,
+.paper .lobby-chat-panel {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--double-rule), var(--panel-shadow);
+  color: var(--ink);
+}
+
+.paper .lobby-room-code {
+  background: var(--mustard-pale);
+  border: 1.5px dashed var(--rule);
+  border-radius: 2px;
+  color: var(--ink-0);
+  letter-spacing: 0.18em;
+}
+
+.paper .lobby-seat.is-self {
+  border: 2px solid var(--verm);
+  box-shadow: 0 0 0 3px var(--paper-1), 0 0 0 4px var(--verm), var(--panel-shadow);
+}
+
+.paper .lobby-seat-open {
+  border: 1.5px dashed var(--rule-soft);
+  background: rgba(255, 253, 246, 0.35);
+  box-shadow: none;
+}
+
+.paper .lobby-seat-index,
+.paper .lobby-seat-name,
+.paper .lobby-seat-head {
+  color: var(--ink-0);
+}
+
+.paper .seat-card-top,
+.paper .lobby-panel-head,
+.paper .setup-panel-head {
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink-0);
+}
+
+.paper .setup-rule-note,
+.paper .setup-hint,
+.paper .lobby-subtitle,
+.paper .online-help,
+.paper .online-copy {
+  color: var(--ink-3);
+}
+
+.paper .online-tab {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .online-tab[aria-selected='true'],
+.paper .online-tab.is-active {
+  background: var(--paper-0);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .lobby-bottom-bar {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-top: 1px solid var(--rule);
+}
+
+/* ---------------------------------------------------------------- HUD */
+
+.paper .game-screen {
+  background: var(--paper-1);
+}
+
+.paper .map-canvas {
+  /* The renderer draws the engraved map; keep water paper-toned behind a lost context. */
+  background: linear-gradient(180deg, #8fc0b5 0%, #5fa8a3 45%, #3f8f8b 100%);
+}
+
+.paper .map-vignette {
+  background:
+    radial-gradient(ellipse 92% 84% at 50% 48%, transparent 58%, rgba(74, 49, 25, 0.18) 100%),
+    linear-gradient(180deg, rgba(74, 49, 25, 0.12) 0%, transparent 12%, transparent 84%, rgba(74, 49, 25, 0.2) 100%);
+}
+
+.paper .game-topbar {
+  color: var(--ink);
+}
+
+.paper .logo-mini {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .logo-mini-crown {
+  color: var(--verm);
+}
+
+.paper .logo-mini-text {
+  font-family: var(--font-heading);
+  letter-spacing: 0.06em;
+}
+
+.paper .player-plate {
+  border: 1.5px solid var(--ink-0);
+  border-left: 6px solid var(--seat-color, var(--sea));
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft), inset 0 0 0 2px rgba(255, 253, 246, 0.65);
+}
+
+.paper .player-plate.is-turn {
+  box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 4px var(--seat-color, var(--sea)), 0 3px 0 var(--rule-soft);
+}
+
+.paper .player-plate-avatar {
+  border: 1.5px solid var(--ink-2);
+  background: var(--paper-3);
+}
+
+.paper .player-plate-name {
+  color: var(--ink-0);
+}
+
+.paper .player-plate-sub {
+  color: var(--ink-4);
+}
+
+.paper .player-plate-cash {
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+.paper .dest-chip {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  text-shadow: none;
+}
+
+.paper .dest-chip:hover {
+  filter: none;
+  background-color: var(--paper-2);
+}
+
+.paper .dest-icon {
+  color: var(--verm);
+}
+
+.paper .dest-name {
+  font-family: var(--font-heading);
+  font-weight: 800;
+}
+
+.paper .dest-distance {
+  border-left: 1px solid var(--rule-faint);
+  color: var(--ink-3);
+}
+
+.paper .dest-distance-label,
+.paper .dest-distance-unit {
+  color: var(--ink-4);
+}
+
+.paper .realm-chip {
+  background: var(--sea-pale);
+  color: var(--ink-0);
+}
+
+.paper .turn-timer {
+  background: var(--paper-0);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 50%;
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .timer-svg circle,
+.paper .timer-svg path {
+  stroke: var(--rule-soft);
+}
+
+.paper .timer-value {
+  color: var(--ink-0);
+  font-family: var(--font-number);
+}
+
+.paper .turn-timer.is-warning {
+  border-color: var(--mustard-2);
+  background: var(--mustard-pale);
+}
+
+.paper .turn-timer.is-danger {
+  border-color: var(--verm-2);
+  background: var(--verm-pale);
+}
+
+.paper .top-actions .icon-btn {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .top-actions .icon-btn-label {
+  color: var(--ink-4);
+}
+
+.paper .ranking-panel {
+  color: var(--ink);
+}
+
+.paper .rank-row {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+
+.paper .rank-row:hover {
+  transform: translateX(2px);
+  background-color: var(--paper-2);
+}
+
+.paper .rank-row.is-current {
+  border-color: var(--verm-2);
+  box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3.5px var(--verm), 0 2px 0 var(--rule-soft);
+}
+
+.paper .rank-badge {
+  border: 1.5px solid var(--ink-2);
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  text-shadow: none;
+  font-family: var(--font-heading);
+}
+
+.paper .rank-badge.rank-1 {
+  background: var(--mustard);
+  color: var(--ink-0);
+  box-shadow: inset 0 0 0 2px var(--paper-0);
+}
+
+.paper .rank-badge.rank-2 {
+  background: var(--paper-3);
+  color: var(--ink-2);
+}
+
+.paper .rank-badge.rank-3 {
+  background: var(--terra-pale);
+  color: var(--ink-2);
+}
+
+.paper .rank-avatar {
+  border: 1.5px solid var(--ink-2);
+  background: var(--paper-3);
+}
+
+.paper .rank-name {
+  color: var(--ink-0);
+}
+
+.paper .rank-tag {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .rank-tag.is-offline {
+  background: var(--paper-3);
+  color: var(--ink-4);
+}
+
+.paper .rank-tag.is-autoplay {
+  background: var(--mustard-pale);
+  color: var(--ink-2);
+}
+
+.paper .rank-money {
+  color: var(--ink-0);
+  font-family: var(--font-number);
+}
+
+.paper .rank-piper,
+.paper .rank-turn {
+  color: var(--ink-3);
+}
+
+.paper .rank-bubble {
+  border: 1.5px solid var(--ink-2);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .rank-bubble::before {
+  border-right-color: var(--paper-0);
+}
+
+.paper .rank-menu {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  border-radius: 2px;
+}
+
+.paper .portrait-image {
+  filter: sepia(0.14) saturate(0.86) drop-shadow(0 6px 8px rgba(43, 33, 24, 0.28));
+}
+
+.paper .portrait-caption {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .portrait-sub {
+  color: var(--ink-4);
+}
+
+.paper .money-panel {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 0 0 3px var(--paper-1), 0 0 0 4px var(--rule-soft), 0 6px 14px rgba(43, 33, 24, 0.16);
+}
+
+.paper .money-head {
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.paper .money-name {
+  color: var(--ink-0);
+}
+
+.paper .money-role,
+.paper .money-label {
+  color: var(--ink-4);
+}
+
+.paper .money-value {
+  color: var(--ink-0);
+}
+
+.paper .money-cell-net .money-value {
+  color: var(--verm-2);
+}
+
+.paper .money-positive {
+  color: var(--green-2);
+}
+
+.paper .money-head-icon {
+  color: var(--mustard-3);
+}
+
+.paper .game-bottom-bar {
+  color: var(--ink);
+}
+
+.paper .dice-primary {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--mustard);
+  background-image: linear-gradient(180deg, rgba(255, 253, 240, 0.28), rgba(255, 253, 240, 0) 52%), var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 3px 0 var(--ink-2), 0 6px 0 rgba(43, 33, 24, 0.16);
+  text-shadow: none;
+}
+
+.paper .dice-primary .primary-label {
+  font-family: var(--font-heading);
+  font-size: 1.06em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: none;
+}
+
+.paper .dice-primary .primary-icon {
+  color: var(--verm-2);
+}
+
+.paper .dice-primary:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--ink-2), inset 0 2px 0 rgba(43, 33, 24, 0.2);
+}
+
+.paper .dice-primary:disabled {
+  filter: grayscale(0.3);
+  opacity: 0.7;
+}
+
+.paper .dice-primary.is-active {
+  background-color: var(--mustard);
+  animation: stamp-thump 1.6s ease-in-out infinite;
+}
+
+.paper .hud-icons .hud-icon {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .hud-icons .hud-icon .icon-btn-label {
+  color: var(--ink-3);
+}
+
+.paper .hud-icons .hud-icon:active {
+  box-shadow: 0 0 0 var(--rule-soft);
+}
+
+.paper .hud-comm-button.hud-comm-merged {
+  border-color: var(--ink-2);
+  background-color: var(--sea-pale);
+}
+
+.paper .hud-icons .hud-comm-button.emote-fab .comm-fab-label {
+  color: var(--ink-2);
+  text-shadow: none;
+}
+
+.paper .hud-icons .hud-comm-button .comm-fab-label {
+  color: var(--ink-3);
+  text-shadow: none;
+}
+
+.paper .game-menu {
+  background: transparent;
+  color: var(--ink);
+}
+
+.paper .game-menu-item {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  text-shadow: none;
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .game-menu-item:hover {
+  border-color: var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .game-menu-item .game-menu-label {
+  color: var(--ink-0);
+}
+
+.paper .game-menu-item .game-menu-desc {
+  color: var(--ink-4);
+  text-shadow: none;
+}
+
+.paper .game-menu-item .game-menu-arrow {
+  color: var(--verm);
+}
+
+.paper .game-menu-item .game-menu-icon {
+  color: var(--ink-2);
+}
+
+.paper .game-menu-item.is-danger {
+  border-color: var(--verm-2);
+  background: var(--verm-pale);
+  color: var(--verm-2);
+}
+
+.paper .game-menu-item.is-danger .game-menu-arrow,
+.paper .game-menu-item.is-danger .game-menu-desc {
+  color: var(--verm-2);
+}
+
+.paper .game-menu-room {
+  color: var(--ink-4);
+}
+
+.paper .move-options {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .move-options-label {
+  color: var(--ink-4);
+}
+
+.paper .move-chip {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-0);
+  box-shadow: 0 1px 0 var(--rule-faint);
+}
+
+.paper .move-chip:hover {
+  border-color: var(--ink-0);
+  background: var(--paper-0);
+}
+
+.paper .move-chip.is-selected {
+  background: var(--mustard);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3px var(--ink-0);
+}
+
+.paper .move-chip-num {
+  border-radius: 50%;
+  background: var(--kind-color, var(--verm));
+  color: #fff8ef;
+  border: 1px solid var(--ink-0);
+}
+
+.paper .move-chip-num.is-light {
+  color: var(--ink-0);
+}
+
+.paper .move-chip-steps,
+.paper .move-chip-vehicle {
+  color: var(--ink-4);
+}
+
+.paper .game-minimap {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--sea-pale);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .map-home-dock {
+  color: var(--ink-2);
+}
+
+.paper .map-home-button,
+.paper .map-home-actor-button {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .map-edge-hint {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .map-edge-hint-arrow {
+  color: var(--verm);
+}
+
+/* ---------------------------------------------------------------- message window */
+
+.paper .msgwin {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 0 0 3px var(--paper-1), 0 0 0 4px var(--rule-soft), 0 8px 20px rgba(43, 33, 24, 0.22);
+  color: var(--ink-0);
+}
+
+.paper .msgwin::before {
+  /* A torn-off clipping strip across the top: cheap, static, no filter. */
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--rule-soft) 0 6px, transparent 6px 12px);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.paper .msgwin-body {
+  gap: 12px;
+}
+
+.paper .msgwin-portrait {
+  border: 1.5px solid var(--ink-2);
+  border-radius: 2px;
+  background: var(--paper-3);
+}
+
+.paper .msgwin-mic {
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+.paper .msgwin-name {
+  border: 1.5px solid var(--msgwin-accent, var(--verm));
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-0);
+  font-weight: 800;
+  transform: rotate(-1deg);
+}
+
+.paper .msgwin-text {
+  color: var(--ink-0);
+  text-shadow: none;
+  font-weight: 700;
+}
+
+.paper .msgwin-pager {
+  color: var(--ink-4);
+}
+
+.paper .msgwin-next {
+  color: var(--verm);
+}
+
+.paper .msgwin-next.is-ready {
+  color: var(--verm-2);
+}
+
+.paper .msgwin.is-holding::after {
+  background: linear-gradient(90deg, rgba(210, 65, 47, 0.2), var(--verm));
+}
+
+.paper .msgwin.is-manual-wait .msgwin-next {
+  color: var(--verm);
+}
+
+/* ---------------------------------------------------------------- event stage */
+
+.paper .event-panel::before {
+  /* Remove the full-screen blur; a warm ink scrim is enough to push the map back. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background:
+    radial-gradient(120% 90% at 50% 30%, rgba(43, 33, 24, 0.32), rgba(24, 16, 10, 0.72)),
+    rgba(36, 26, 18, 0.44);
+}
+
+.paper .event-panel {
+  /* The stage is a full-screen layer; layout-fixes gives it a panel background, which would
+     now paint a cream sheet over the map. Only the card is paper. */
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.paper .event-panel .event-card {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 0 0 4px var(--paper-1), 0 0 0 5.5px var(--ink-0), 0 16px 34px rgba(20, 14, 8, 0.4);
+  color: var(--ink-0);
+}
+
+.paper .event-panel .event-ribbon {
+  background: var(--verm);
+  border-bottom: 1.5px solid var(--ink-0);
+  color: #fff8ef;
+  box-shadow: 0 2px 0 rgba(43, 33, 24, 0.2);
+}
+
+.paper .event-panel .event-ribbon-title {
+  font-family: var(--font-heading);
+  letter-spacing: 0.06em;
+  text-shadow: none;
+}
+
+.paper .event-panel .event-ribbon .event-comm .icon-btn {
+  border-color: rgba(255, 248, 239, 0.75);
+  background: rgba(43, 33, 24, 0.18);
+  color: #fff8ef;
+  box-shadow: none;
+}
+
+.paper .event-panel .event-season-badge {
+  background: rgba(255, 248, 239, 0.9);
+  border: 1px solid var(--ink-0);
+  color: var(--ink-0);
+}
+
+/* The illustration plate: a postage stamp with a perforated edge. */
+.paper .event-panel .event-hero {
+  border: 1.5px solid var(--ink-0);
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 3px var(--paper-0), inset 0 0 0 4px var(--rule-soft);
+  margin: 8px 10px 0;
+  border-radius: 2px;
+}
+
+.paper .event-panel .event-hero .event-image {
+  background: var(--paper-2);
+  filter: sepia(0.12) saturate(0.9);
+}
+
+.paper .event-panel .event-hero.no-image .event-hero-kind {
+  background:
+    radial-gradient(70% 80% at 50% 40%, rgba(217, 166, 46, 0.24), rgba(243, 233, 210, 0) 70%),
+    var(--paper-2);
+  color: var(--ink-2);
+}
+
+.paper .event-panel .event-hero-kind {
+  color: var(--ink-2);
+  filter: none;
+  font-size: clamp(42px, 8vh, 78px);
+}
+
+.paper .event-panel .event-hero.is-loading {
+  background:
+    linear-gradient(100deg, rgba(255, 253, 246, 0) 22%, rgba(255, 253, 246, 0.5) 48%, rgba(255, 253, 246, 0) 74%),
+    var(--paper-2);
+}
+
+.paper .event-panel .event-hero.is-loading .event-hero-kind {
+  opacity: 0.4;
+}
+
+.paper .event-panel .event-hero.is-loading::after {
+  color: var(--ink-4);
+}
+
+.paper .event-panel .event-title {
+  color: var(--ink-0);
+  font-size: clamp(22px, 2.4vw, 30px);
+  text-shadow: none;
+  padding-top: 10px;
+}
+
+.paper .event-panel .event-byline {
+  color: var(--ink-4);
+  font-family: var(--font-heading);
+  letter-spacing: 0.08em;
+}
+
+.paper .event-panel .event-meta-toggle {
+  border: 1.5px solid var(--rule);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .event-panel .event-effect-summary {
+  background: var(--mustard-pale);
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  color: var(--ink-0);
+}
+
+.paper .event-panel .event-meta-body {
+  background: var(--paper-0);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  color: var(--ink-2);
+}
+
+/* Choices: numbered tickets, each with its own tinted margin. */
+.paper .event-panel .event-choice {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  text-align: left;
+}
+
+.paper .event-panel .event-choice:hover {
+  background-color: var(--paper-2);
+}
+
+.paper .event-panel .event-choice-label {
+  font-family: var(--font-heading);
+  font-size: 1.04em;
+  color: var(--ink-0);
+}
+
+.paper .event-panel .event-choice-summary {
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-choice-more {
+  color: var(--sea-2);
+}
+
+.paper .event-panel .event-choice-full {
+  border-top: 1px dashed var(--rule-soft);
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-choice-effect {
+  color: var(--green-2);
+}
+
+.paper .event-panel .event-choice-risk {
+  border: 1px solid var(--rule-soft);
+  background: var(--verm-pale);
+  color: var(--verm-2);
+}
+
+.paper .event-panel .event-choice-risk-title,
+.paper .event-panel .event-choice-risk-loss {
+  color: var(--verm-2);
+}
+
+.paper .event-panel .event-choice-head {
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-choices-banner {
+  background: var(--paper-2);
+  border: 1px solid var(--rule-soft);
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-choice-area::after {
+  color: var(--ink-4);
+}
+
+.paper .event-panel .event-cpu-cue,
+.paper .event-panel .event-hold-bar {
+  background: var(--paper-0);
+  border: 1.5px solid var(--rule);
+  color: var(--ink-2);
+  box-shadow: none;
+}
+
+.paper .event-panel .event-hold-bar {
+  background: var(--mustard-pale);
+}
+
+/* ---------------------------------------------------------------- result */
+
+.paper .result-screen {
+  color: var(--ink);
+}
+
+.paper .result-panel,
+.paper .result-chart-card,
+.paper .result-winner {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: var(--edge);
+  border-radius: 3px;
+  box-shadow: var(--double-rule), var(--panel-shadow);
+  color: var(--ink);
+}
+
+.paper .result-kicker {
+  color: var(--verm-2);
+  letter-spacing: 0.24em;
+}
+
+.paper .result-title {
+  color: var(--ink-0);
+  font-size: clamp(34px, 5vw, 62px);
+}
+
+.paper .result-crown,
+.paper .result-crown-big {
+  color: var(--mustard-3);
+  filter: none;
+  text-shadow: none;
+}
+
+.paper .result-winner-name {
+  color: var(--ink-0);
+}
+
+.paper .result-winner-net {
+  color: var(--verm-2);
+}
+
+.paper .result-rank-row,
+.paper .result-row {
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.paper .result-badge-line .badge,
+.paper .result-podium {
+  color: var(--ink);
+}
+
+.paper .result-stat-pair {
+  border-left: 1px solid var(--rule-faint);
+}
+
+.paper .result-disclaimer,
+.paper .result-note {
+  color: var(--ink-4);
+}
+
+.paper .result-confetti,
+.paper .yearend-confetti {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- misc components */
+
+.paper .empty-state {
+  border: 1.5px dashed var(--rule-soft);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.4);
+  color: var(--ink-3);
+}
+
+.paper .empty-state-icon {
+  color: var(--ink-4);
+  filter: none;
+}
+
+/* ---- city sheet ---- */
+.paper .city-modal .modal-panel,
+.paper .shop-modal .modal-panel,
+.paper .yearend-modal .modal-panel {
+  border-color: var(--ink-0);
+}
+
+.paper .city-hero {
+  background: var(--paper-2);
+  background-image: var(--paper-tex);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.paper .city-hero-name {
+  color: var(--ink-0);
+}
+
+.paper .city-hero-sub,
+.paper .city-hero-blurb {
+  color: var(--ink-3);
+}
+
+.paper .city-hero-tile,
+.paper .city-hero-landmark {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .city-hero-tags .badge {
+  background: var(--paper-0);
+}
+
+.paper .city-sheet {
+  color: var(--ink);
+}
+
+.paper .property-row,
+.paper .property-table-head {
+  border-color: var(--rule-faint);
+  background: transparent;
+  color: var(--ink);
+}
+
+.paper .property-row:hover {
+  background: rgba(255, 253, 246, 0.5);
+}
+
+.paper .property-table-head {
+  color: var(--ink-4);
+  border-bottom: 1.5px solid var(--rule);
+}
+
+.paper .property-industry-chip {
+  border: 1px solid var(--rule-soft);
+  background: var(--industry-bg, var(--paper-2));
+  color: var(--ink-2);
+}
+
+.paper .property-owner {
+  color: var(--ink-3);
+}
+
+.paper .property-yield,
+.paper .property-income {
+  color: var(--green-2);
+}
+
+.paper .city-monopoly-bar {
+  background: var(--paper-3);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+}
+
+.paper .city-monopoly-bar span,
+.paper .city-monopoly-top {
+  background: var(--mustard);
+}
+
+.paper .city-monopoly-count,
+.paper .city-monopoly-label,
+.paper .city-monopoly-note {
+  color: var(--ink-3);
+}
+
+.paper .city-sheet-footer {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-top: 1px solid var(--rule);
+}
+
+.paper .city-footer-cash,
+.paper .shop-footer-cash {
+  color: var(--ink-0);
+}
+
+.paper .buyout-fold {
+  border: 1.5px dashed var(--rule-soft);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.4);
+}
+
+.paper .buyout-fold-toggle {
+  color: var(--ink-2);
+}
+
+.paper .buyout-fold-hint {
+  color: var(--ink-4);
+}
+
+/* ---- shop ---- */
+.paper .shop-dialog,
+.paper .shop-scroll {
+  color: var(--ink);
+}
+
+.paper .shop-head {
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper .shop-name {
+  color: var(--ink-0);
+}
+
+.paper .shop-speech {
+  background: var(--paper-2);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  color: var(--ink-2);
+}
+
+.paper .shop-card {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .shop-card:hover {
+  border-color: var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .shop-card-art {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+}
+
+.paper .shop-card-name {
+  color: var(--ink-0);
+}
+
+.paper .shop-card-desc {
+  color: var(--ink-4);
+}
+
+.paper .shop-price-tag {
+  background: var(--mustard-pale);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  color: var(--ink-0);
+}
+
+.paper .shop-stock,
+.paper .shop-card-vehicle {
+  color: var(--ink-4);
+}
+
+.paper .shop-footer {
+  background: var(--paper-1);
+  border-top: 1px solid var(--rule);
+}
+
+.paper .shop-buy {
+  border-color: var(--ink-0);
+}
+
+.paper .shop-none-affordable {
+  border: 1.5px dashed var(--rule-soft);
+  color: var(--ink-3);
+}
+
+/* ---- buyout ---- */
+.paper .buyout-panel,
+.paper .buyout-panel .modal-body {
+  color: var(--ink);
+}
+
+.paper .buyout-head {
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper .buyout-name,
+.paper .buyout-price-to,
+.paper .buyout-owner-name {
+  color: var(--ink-0);
+}
+
+.paper .buyout-owner,
+.paper .buyout-industry,
+.paper .buyout-meta {
+  color: var(--ink-4);
+}
+
+.paper .buyout-price-line {
+  background: var(--paper-2);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+}
+
+.paper .buyout-price-premium,
+.paper .buyout-price-mult {
+  color: var(--terra-2);
+}
+
+.paper .buyout-warning {
+  background: var(--verm-pale);
+  border: 1px solid var(--verm-2);
+  color: var(--verm-2);
+}
+
+.paper .buyout-list {
+  border-top: 1px solid var(--rule-faint);
+}
+
+.paper .buyout-side {
+  background: var(--paper-1);
+  border-left: 1px solid var(--rule-faint);
+}
+
+/* ---- cards / owned / info ---- */
+.paper .cards-dialog,
+.paper .owned-dialog {
+  color: var(--ink);
+}
+
+.paper .card-item {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .card-item-desc {
+  color: var(--ink-4);
+}
+
+.paper .badge-kind {
+  background: var(--paper-3);
+  border-color: var(--rule-soft);
+  color: var(--ink-2);
+}
+
+.paper .owned-city,
+.paper .owned-property,
+.paper .owned-summary {
+  border: 1px solid var(--rule-faint);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.45);
+}
+
+.paper .owned-city-head,
+.paper .owned-property-name,
+.paper .owned-summary-name {
+  color: var(--ink-0);
+}
+
+.paper .owned-property-meta,
+.paper .owned-note,
+.paper .owned-property-price {
+  color: var(--ink-4);
+}
+
+/* ---- year end ---- */
+.paper .yearend-modal .modal-body,
+.paper .yearend {
+  background: var(--paper-0);
+  color: var(--ink);
+}
+
+.paper .yearend-head {
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper .yearend-headline {
+  color: var(--ink-0);
+}
+
+.paper .yearend-year-label {
+  color: var(--verm-2);
+  letter-spacing: 0.2em;
+}
+
+.paper .yearend-year {
+  color: var(--ink-0);
+}
+
+.paper .yearend-chart-card,
+.paper .yearend-race-card {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.5);
+}
+
+.paper .yearend-chart-head,
+.paper .yearend-race-head {
+  border-bottom: 1px solid var(--rule-faint);
+  color: var(--ink-2);
+}
+
+.paper .yearend-footer {
+  background: var(--paper-1);
+  border-top: 1px solid var(--rule);
+}
+
+.paper .yearend-bar-track {
+  background: var(--paper-3);
+  border: 1px solid var(--rule-soft);
+}
+
+.paper .yearend-bar-value,
+.paper .yearend-bar-name,
+.paper .yearend-bar-rank {
+  color: var(--ink);
+}
+
+.paper .yearend-bar-meta {
+  color: var(--ink-4);
+}
+
+.paper .yearend-note,
+.paper .yearend-footer-note {
+  color: var(--ink-4);
+}
+
+/* ---- final year banner ---- */
+.paper .final-year-card {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 0 0 5px var(--paper-1), 0 0 0 6.5px var(--ink-0), 0 16px 30px rgba(24, 16, 10, 0.4);
+}
+
+.paper .final-year-rays {
+  display: none;
+}
+
+.paper .final-year-ribbon {
+  background: var(--verm);
+  color: #fff8ef;
+  border-bottom: 1.5px solid var(--ink-0);
+}
+
+.paper .final-year-kicker {
+  color: var(--verm-2);
+  letter-spacing: 0.24em;
+}
+
+.paper .final-year-title {
+  color: var(--ink-0);
+}
+
+.paper .final-year-year {
+  color: var(--verm-2);
+}
+
+.paper .final-year-caption,
+.paper .final-year-hint,
+.paper .final-year-rule-text {
+  color: var(--ink-3);
+}
+
+.paper .final-year-rule {
+  border-top: 1px solid var(--rule-soft);
+}
+
+.paper .final-year-rule-mark {
+  color: var(--mustard-3);
+}
+
+/* ---- piper show ---- */
+.paper .piper-show-panel {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 0 0 4px var(--paper-1), 0 0 0 5.5px var(--ink-0), 0 16px 30px rgba(24, 16, 10, 0.4);
+}
+
+.paper .piper-show-kicker {
+  color: var(--verm-2);
+  letter-spacing: 0.2em;
+}
+
+.paper .piper-show-cell {
+  border: 1.5px solid var(--rule);
+  background: var(--paper-2);
+  color: var(--ink);
+  border-radius: 2px;
+}
+
+.paper .piper-show-gift-card,
+.paper .piper-show-disaster-card {
+  background: var(--paper-0);
+  border: 1.5px solid var(--rule);
+  color: var(--ink);
+  border-radius: 2px;
+}
+
+.paper .piper-show-gift {
+  border-color: var(--green-2);
+}
+
+.paper .piper-show-disaster {
+  border-color: var(--verm-2);
+}
+
+.paper .piper-show-gift-title {
+  color: var(--green-2);
+}
+
+.paper .piper-show-disaster-title {
+  color: var(--verm-2);
+}
+
+.paper .piper-show-gift-amount {
+  color: var(--green-2);
+}
+
+.paper .piper-show-disaster-amount {
+  color: var(--verm-2);
+}
+
+.paper .piper-show-result-name,
+.paper .piper-show-victim-name {
+  color: var(--ink-0);
+}
+
+.paper .piper-show-result-note,
+.paper .piper-show-gift-note {
+  color: var(--ink-4);
+}
+
+.paper .piper-show-disaster-flash {
+  background: radial-gradient(circle, rgba(210, 65, 47, 0.28), transparent 70%);
+}
+
+/* ---- skill / errand cut-ins ---- */
+.paper .skill-cutin {
+  color: var(--ink);
+}
+
+.paper .skill-cutin-band {
+  background: var(--verm);
+  color: #fff8ef;
+  border-block: 1.5px solid var(--ink-0);
+}
+
+.paper .skill-cutin-kicker {
+  color: var(--mustard-pale);
+}
+
+.paper .skill-cutin-name {
+  color: #fff8ef;
+}
+
+.paper .skill-cutin-owner,
+.paper .skill-cutin-text,
+.paper .skill-cutin-target {
+  color: var(--ink-2);
+}
+
+.paper .skill-cutin-art-wrap,
+.paper .skill-cutin-art {
+  border: 1.5px solid var(--ink-0);
+  box-shadow: 0 0 0 3px var(--paper-1), 0 0 0 4px var(--rule-soft);
+}
+
+.paper .skill-cutin-flash {
+  background: radial-gradient(circle, rgba(255, 253, 246, 0.6), transparent 68%);
+}
+
+.paper .skill-command {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink);
+}
+
+.paper .skill-command-head {
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.paper .skill-command-name,
+.paper .skill-command-owner {
+  color: var(--ink-0);
+}
+
+.paper .skill-command-desc {
+  color: var(--ink-4);
+}
+
+.paper .skill-command-state {
+  color: var(--ink-3);
+}
+
+.paper .target-item {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink);
+}
+
+.paper .target-item:hover {
+  border-color: var(--ink-0);
+}
+
+.paper .target-meta {
+  color: var(--ink-4);
+}
+
+.paper .errand-cutin-card {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  color: var(--ink-0);
+  box-shadow: 0 0 0 4px var(--paper-1), 0 0 0 5.5px var(--ink-0), 0 14px 26px rgba(24, 16, 10, 0.36);
+}
+
+.paper .errand-cutin-ribbon {
+  background: var(--sea);
+  color: #fff8ef;
+  border-bottom: 1.5px solid var(--ink-0);
+}
+
+.paper .errand-cutin-title {
+  color: var(--ink-0);
+}
+
+.paper .errand-cutin-line,
+.paper .errand-cutin-meta,
+.paper .errand-cutin-city {
+  color: var(--ink-3);
+}
+
+.paper .errand-cutin-reward {
+  color: var(--verm-2);
+}
+
+/* ---- dice overlay ---- */
+.paper .dice-overlay {
+  background: rgba(43, 33, 24, 0.44);
+  backdrop-filter: none;
+}
+
+.paper .dice-overlay-inner {
+  background: rgba(247, 239, 221, 0.94);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  box-shadow: 0 0 0 4px var(--paper-1), 0 0 0 5px var(--rule-soft), 0 12px 26px rgba(24, 16, 10, 0.3);
+  color: var(--ink-0);
+}
+
+.paper .die {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .die-pip {
+  background: var(--ink-0);
+  box-shadow: none;
+}
+
+.paper .dice-total {
+  color: var(--verm-2);
+  font-family: var(--font-heading);
+  text-shadow: none;
+}
+
+/* ---- roulette ---- */
+.paper .roulette-overlay {
+  background: rgba(43, 33, 24, 0.44);
+}
+
+.paper .roulette-panel,
+.paper .roulette-card {
+  background: var(--paper-0);
+  border: 1.5px solid var(--ink-0);
+  color: var(--ink-0);
+  border-radius: 3px;
+}
+
+.paper .roulette-name {
+  color: var(--ink-0);
+}
+
+/* ---- map screen chrome (canvas itself is the map renderer's job) ---- */
+.paper .map-screen {
+  background: var(--paper-1);
+  color: var(--ink);
+}
+
+.paper .map-screen-header,
+.paper .map-screen-player,
+.paper .map-screen-toolbar,
+.paper .map-screen-legend {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .map-screen-tab {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  border-radius: 2px;
+}
+
+.paper .map-screen-tab.is-active,
+.paper .map-screen-tab[aria-selected='true'] {
+  background: var(--paper-0);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+}
+
+/* ---- chat / emote ---- */
+.paper .chat-panel,
+.paper .emote-palette,
+.paper .pc-comm-drawer {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--paper-1), 0 0 0 4px var(--rule-soft), 0 10px 22px rgba(24, 16, 10, 0.24);
+}
+
+.paper .chat-head,
+.paper .pc-comm-head,
+.paper .emote-head {
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink-0);
+}
+
+.paper .chat-message,
+.paper .chat-log {
+  color: var(--ink-2);
+}
+
+.paper .chat-message.is-mine {
+  background: var(--mustard-pale);
+  color: var(--ink-0);
+}
+
+.paper .chat-input {
+  background: var(--paper-0);
+  border: 1.5px solid var(--rule);
+  color: var(--ink);
+}
+
+.paper .pc-comm-tab,
+.paper .emote-tab {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  border-radius: 2px;
+}
+
+.paper .pc-comm-tab.is-active,
+.paper .emote-tab.is-active {
+  background: var(--paper-0);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+}
+
+.paper .emote-button,
+.paper .emote-palette button {
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.paper .emote-button:hover {
+  background: var(--paper-2);
+  border-color: var(--rule-soft);
+}
+
+.paper .pc-comm-fab {
+  border: 1.5px solid var(--ink-0);
+  background: var(--paper-0);
+  color: var(--ink-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+/* ---- save slots (SaveSlots component) ---- */
+.paper .save-slot,
+.paper .save-slot-card,
+.paper .save-picker,
+.paper .save-manager,
+.paper .save-row {
+  color: var(--ink);
+}
+
+.paper .save-slot,
+.paper .save-slot-card,
+.paper .save-row {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .save-slot:hover,
+.paper .save-slot-card:hover {
+  border-color: var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .save-slot.is-selected,
+.paper .save-slot-card.is-selected {
+  border-color: var(--verm-2);
+  box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3px var(--verm);
+}
+
+.paper .save-slot-meta,
+.paper .save-slot-date,
+.paper .save-empty {
+  color: var(--ink-4);
+}
+
+/* ---- settings / help / credits ---- */
+.paper .settings-row,
+.paper .help-section,
+.paper .credits-section {
+  border-bottom: 1px solid var(--rule-faint);
+  color: var(--ink);
+}
+
+.paper .settings-row-title,
+.paper .help-section h3 {
+  color: var(--ink-0);
+}
+
+.paper .settings-row-desc {
+  color: var(--ink-4);
+}
+
+.paper .credits-entry {
+  border-bottom: 1px dotted var(--rule-soft);
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- motion overrides */
+
+/* The old theme leaned on glowing pulses; the new one thumps and presses. */
+.paper .btn-gold,
+.paper .title-btn-resume,
+.paper .dice-primary.is-active {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper .dice-primary.is-active,
+  .paper .skill-cutin,
+  .paper .errand-cutin-card {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- phone tune-ups (<=899px) */
+
+@media (max-width: 899px) {
+  .paper .title-logo {
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    padding: 8px 12px 10px;
+    width: calc(100% - 24px);
+  }
+
+  .paper .logo-main {
+    font-size: clamp(38px, 12.5vw, 64px);
+    line-height: 1.04;
+    text-align: center;
+  }
+
+  .paper .logo-top {
+    font-size: 13px;
+    letter-spacing: 0.18em;
+  }
+
+  .paper .logo-sub {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-align: center;
+  }
+
+  .paper .title-menu-btn {
+    min-height: 62px;
+  }
+
+  .paper .title-menu-title {
+    font-size: 20px;
+  }
+
+  .paper .title-menu-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .paper .event-panel .event-title {
+    font-size: 21px;
+    padding: 6px 12px 0;
+  }
+
+  .paper .event-panel .event-byline {
+    font-size: 11px;
+  }
+
+  .paper .event-panel .event-hero {
+    margin: 6px 8px 0;
+  }
+
+  .paper .msgwin-name {
+    max-width: 82px;
+  }
+
+  .paper .modal-panel {
+    border-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .paper .modal-head {
+    box-shadow: 0 1px 0 var(--rule), 0 4px 0 -2px var(--paper-1), 0 5px 0 -2px var(--rule-soft);
+  }
+
+  .paper .money-panel {
+    box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3px var(--rule-soft), 0 4px 10px rgba(43, 33, 24, 0.14);
+  }
+
+  /* The narrow HUD block in layout-fixes paints a navy gradient on this one button. */
+  .paper .game-screen .game-topbar .top-actions .icon-btn {
+    border: 1.5px solid var(--rule);
+    border-radius: 3px;
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-2);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-topbar .top-actions .icon-btn svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  .paper .game-screen .game-topbar .top-actions .icon-btn .icon-btn-label {
+    color: var(--ink-3);
+  }
+
+  /* Phone HUD's secondary command buttons keep the same plate but a tighter icon. */
+  .paper .hud-icons .hud-icon {
+    background: var(--paper-0);
+    color: var(--ink-0);
+  }
+}
+/* ============================================================================
+   Legacy "light text on navy" rules that now sit on cream.
+
+   These are the exact selectors layout-fixes/components use to force near-white
+   text. On paper they scan as washed-out, so each one is re-pointed at an ink
+   value with the same or higher specificity.
+   ========================================================================== */
+
+.paper .btn:not(.btn-gold):not(.btn-red) {
+  color: var(--ink-0);
+}
+
+.paper .btn-ghost,
+.paper .btn-ghost.btn-small {
+  color: var(--ink-2);
+}
+
+.paper .city-sheet-footer .city-end-buy,
+.paper .shop-dialog .shop-leave {
+  color: var(--ink-2);
+}
+
+.paper .hud-icons .hud-comm-button .comm-fab-label,
+.paper .hud-icons .hud-comm-button.emote-fab .comm-fab-label {
+  color: var(--ink-3);
+  text-shadow: none;
+}
+
+.paper .game-screen .game-bottom-bar .hud-icon {
+  color: var(--ink-0);
+}
+
+.paper .game-screen .pc-key-hint,
+.paper .game-screen .pc-key-hint.pc-key-primary {
+  color: var(--ink-4);
+}
+
+.paper .game-screen .player-plate-name,
+.paper .game-screen .player-plate-cash,
+.paper .game-screen .player-plate-dest-name {
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+.paper .game-screen .player-plate-dest-name ruby rt {
+  color: var(--ink-4);
+}
+
+.paper .game-screen .player-plate-dest-steps {
+  color: var(--ink-3);
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-money-line {
+  color: var(--ink-0);
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-name-line {
+  color: var(--ink-2);
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-row.is-mine:not(.is-current) {
+  border-color: var(--sea);
+}
+
+.paper .game-screen .pc-comm-tab {
+  color: var(--ink-3);
+}
+
+.paper .game-screen .pc-comm-tab.is-active {
+  color: var(--ink-0);
+}
+
+.paper .move-chip-price,
+.paper .move-chip-dest,
+.paper .move-chip-type {
+  color: var(--ink-3);
+}
+
+.paper .move-chip-price.is-over,
+.paper .move-chip.is-selected .move-chip-price.is-over {
+  color: var(--verm-2);
+}
+
+.paper .move-chip.is-selected .move-chip-type {
+  color: var(--ink-3);
+}
+
+.paper .move-chip.is-top-near:not(.is-selected) {
+  color: var(--ink-0);
+}
+
+.paper .move-filter-btn {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .move-filter-btn.is-active {
+  background: var(--mustard-pale);
+  border-color: var(--ink-2);
+  color: var(--ink-0);
+}
+
+.paper .event-panel .event-effect-title {
+  color: var(--verm-2);
+}
+
+.paper .event-panel .event-effect-list {
+  color: var(--ink-2);
+}
+
+.paper .event-panel .event-effect-list li::marker {
+  color: var(--verm);
+}
+
+.paper .event-panel .event-choices-banner .event-choices-note {
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-skip-btn {
+  color: var(--ink-2);
+}
+
+.paper .event-panel .event-season-badge {
+  background: var(--paper-0);
+  border: 1px solid var(--ink-0);
+  color: var(--ink-0);
+}
+
+.paper .event-panel.is-compact .event-footnote,
+.paper .event-panel .event-footnote,
+.paper .event-panel .event-disclaimer {
+  color: var(--ink-4);
+}
+
+.paper .event-panel .event-meta-block p {
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-satire {
+  color: var(--ink-3);
+}
+
+/* ---- square inspect / legend cards ---- */
+.paper .square-inspect-card,
+.paper .square-legend-card,
+.paper .square-legend {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--rule-soft);
+}
+
+.paper .square-inspect-title,
+.paper .square-legend-realm-name {
+  color: var(--ink-0);
+}
+
+.paper .square-inspect-desc,
+.paper .square-legend-realm {
+  color: var(--ink-3);
+}
+
+.paper .square-inspect-badge,
+.paper .square-inspect-extra,
+.paper .square-legend-subhead {
+  color: var(--verm-2);
+}
+
+.paper .square-legend-pill,
+.paper .square-legend-realm-exit {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+.paper .square-legend-pill.is-blue {
+  background: var(--sea-pale);
+  color: var(--ink-2);
+}
+
+.paper .square-legend-pill.is-red {
+  background: var(--verm-pale);
+  color: var(--verm-2);
+}
+
+/* ---- city mods strip ---- */
+.paper .city-mod-row {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-2);
+}
+
+.paper .city-mod-row.is-bubble {
+  border-color: var(--mustard-2);
+  background: var(--mustard-pale);
+}
+
+.paper .city-mod-row.is-boom {
+  border-color: var(--green-2);
+  background: var(--green-pale);
+}
+
+.paper .city-mod-row.is-damage {
+  border-color: var(--verm-2);
+  background: var(--verm-pale);
+}
+
+.paper .city-mod-row.is-blockade {
+  border-color: var(--sea-2);
+  background: var(--sea-pale);
+}
+
+.paper .city-mod-row-effect,
+.paper .city-mod-row-years {
+  color: var(--ink-3);
+}
+
+.paper .city-mod-row-mult,
+.paper .city-mod-row.is-damage .city-mod-row-mult,
+.paper .city-mod-row-go {
+  color: var(--ink-0);
+}
+
+.paper .city-mod-legend-note {
+  color: var(--ink-4);
+}
+
+/* ---- chat ---- */
+.paper .chat-empty,
+.paper .chat-system,
+.paper .chat-counter,
+.paper .chat-cooldown {
+  color: var(--ink-4);
+}
+
+.paper .chat-bubble {
+  background: var(--paper-2);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  color: var(--ink-0);
+}
+
+.paper .chat-line.is-mine .chat-bubble {
+  background: var(--mustard-pale);
+  border-color: var(--mustard-2);
+  color: var(--ink-0);
+}
+
+.paper .chat-line.is-muted .chat-bubble {
+  color: var(--ink-4);
+}
+
+.paper .chat-chip {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-0);
+  color: var(--ink-2);
+}
+
+/* ---- map screen ---- */
+.paper .map-screen-title-text h2 {
+  color: var(--ink-0);
+}
+
+.paper .map-screen-status,
+.paper .map-screen-loading {
+  color: var(--ink-3);
+}
+
+.paper .map-screen-tab-count {
+  color: var(--verm-2);
+}
+
+.paper .map-screen-layer {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+.paper .map-screen-player-go,
+.paper .map-home-actor {
+  color: var(--verm-2);
+}
+
+.paper .map-screen-backdrop {
+  background: rgba(43, 33, 24, 0.45);
+}
+
+/* ---- errand / piper leftovers ---- */
+.paper .errand-cutin-line,
+.paper .errand-cutin-meta,
+.paper .errand-cutin-city,
+.paper .errand-cutin-steps {
+  color: var(--ink-3);
+}
+
+.paper .errand-cutin-reward {
+  color: var(--verm-2);
+}
+
+.paper .errand-cutin-requester {
+  color: var(--ink-4);
+}
+
+.paper .errand-cutin-art {
+  border: 1.5px solid var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .piper-show-cell.is-current {
+  border-color: var(--verm-2);
+  background: var(--mustard-pale);
+}
+
+.paper .piper-show-cell-name {
+  color: var(--ink-2);
+}
+
+.paper .piper-show-result-name {
+  color: var(--ink-0);
+}
+
+.paper .piper-show-result-note {
+  color: var(--ink-4);
+}
+
+.paper .piper-show-disaster-kicker {
+  color: var(--verm-2);
+}
+
+.paper .piper-show-disaster-title {
+  color: var(--ink-0);
+}
+
+.paper .piper-show-disaster-amount {
+  color: var(--verm-2);
+}
+
+.paper .piper-show-victim-name {
+  color: var(--ink-2);
+}
+
+/* ---- showdown (final year) leftovers ---- */
+.paper .final-year-kicker {
+  color: var(--verm-2);
+}
+
+.paper .final-year-year {
+  color: var(--verm-2);
+}
+
+.paper .final-year-caption {
+  color: var(--ink-3);
+}
+
+.paper .final-year-hint {
+  color: var(--ink-4);
+}
+
+.paper .chip-final-year {
+  background: var(--mustard);
+  border-color: var(--ink-0);
+  color: var(--ink-0);
+}
+
+.paper .buyout-row.is-monopoly {
+  background: var(--paper-2);
+}
+
+/* ---- skill cut-in leftovers ---- */
+.paper .skill-cutin-owner {
+  color: var(--ink-3);
+}
+
+/* ---- dice ---- */
+.paper .die-face,
+.paper .dice-overlay .die {
+  color: var(--ink-0);
+}
+
+/* ============================================================================
+   Newspaper furniture: page frame, ribbon ends, stamp marks.
+   Decorative pseudos only — no layout boxes, no filters.
+   ========================================================================== */
+
+/* A printed page frame on the non-game screens. */
+.paper .title-screen::after,
+.paper .setup-screen::after,
+.paper .online-screen::after,
+.paper .lobby-screen::after,
+.paper .result-screen::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1.5px solid var(--rule);
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 0 transparent;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.paper .result-screen::after {
+  z-index: 74;
+}
+
+/* Masthead rules: a fine double rule under the title block. */
+.paper .logo-sub {
+  position: relative;
+}
+
+.paper .logo-sub::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 3px;
+  border-top: 1px solid var(--rule-soft);
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+/* Event ribbon: a printed kicker bar with a zig-zag lower edge. */
+.paper .event-panel .event-ribbon {
+  position: relative;
+  padding-bottom: 8px;
+}
+
+.paper .event-panel .event-ribbon::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 6px;
+  background: var(--verm);
+  clip-path: polygon(
+    0 0, 100% 0, 100% 100%, 96% 0, 92% 100%, 88% 0, 84% 100%, 80% 0, 76% 100%, 72% 0,
+    68% 100%, 64% 0, 60% 100%, 56% 0, 52% 100%, 48% 0, 44% 100%, 40% 0, 36% 100%,
+    32% 0, 28% 100%, 24% 0, 20% 100%, 16% 0, 12% 100%, 8% 0, 4% 100%, 0 0
+  );
+  pointer-events: none;
+}
+
+/* A vermilion rubber stamp on the result screen and the campaign rules. */
+.paper .result-rank-badge,
+.paper .result-badge-line .badge-gold,
+.paper .final-year-rule-mark {
+  transform: rotate(-4deg);
+}
+
+.paper .result-winner {
+  position: relative;
+}
+
+.paper .result-winner::after {
+  content: '当選';
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 2px 8px;
+  border: 2px solid var(--verm);
+  border-radius: 2px;
+  color: var(--verm);
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  transform: rotate(8deg);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* Mobile masthead keeps the existing centring. The logo-bob animation animates
+   `transform`, which used to wipe out translateX(-50%) and push the masthead
+   off the right edge at 360px; `translate` is a separate property, so the
+   centring survives the bob. */
+@media (max-width: 899px) {
+  .paper .title-logo {
+    left: 50%;
+    translate: -50% 0;
+    transform: rotate(-1.2deg);
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    max-width: 100vw;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* Tablet/desktop short viewport: the masthead shrinks with the menu. */
+@media (max-height: 520px) and (min-width: 700px) {
+  .paper .title-logo {
+    padding: 6px 12px 8px;
+  }
+
+  .paper .logo-main {
+    font-size: clamp(34px, 4.6vw, 58px);
+  }
+}
+
+/* ============================================================================
+   World-map screen (DOM chrome only; the map canvas belongs to the renderer)
+   ========================================================================== */
+
+.paper .map-screen {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  color: var(--ink);
+}
+
+.paper .map-screen-head {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-bottom: 1.5px solid var(--ink-0);
+  box-shadow: 0 4px 0 -2px var(--paper-1), 0 5px 0 -2px var(--rule-soft);
+}
+
+.paper .map-screen-title-text h2 {
+  color: var(--ink-0);
+  font-family: var(--font-heading);
+  text-shadow: none;
+}
+
+.paper .map-screen-title-text p,
+.paper .map-screen-input-hint {
+  color: var(--ink-4);
+}
+
+.paper .map-screen-title-icon {
+  color: var(--verm);
+  filter: none;
+}
+
+.paper .map-screen-status {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .map-screen-map {
+  background: var(--sea-pale);
+  border-top: 1px solid var(--rule-soft);
+}
+
+.paper .map-screen-panel {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-left: 1.5px solid var(--ink-0);
+}
+
+.paper .map-screen-tabs {
+  gap: 5px;
+}
+
+.paper .map-screen-tab {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .map-screen-tab.is-active {
+  border-color: var(--ink-0);
+  background: var(--paper-0);
+  color: var(--ink-0);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .map-screen-tab-count {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--mustard-pale);
+  color: var(--ink-2);
+}
+
+.paper .map-screen-search {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+}
+
+.paper .map-screen-search:focus-within {
+  border-color: var(--verm);
+  box-shadow: 0 0 0 2px var(--verm-pale);
+}
+
+.paper .map-screen-search-input {
+  color: var(--ink-0);
+}
+
+.paper .map-screen-search-input::placeholder {
+  color: var(--ink-5);
+}
+
+.paper .map-screen-search-results {
+  background: var(--paper-0);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  box-shadow: 0 6px 14px rgba(43, 33, 24, 0.2);
+}
+
+.paper .map-screen-search-result {
+  color: var(--ink-0);
+}
+
+.paper .map-screen-search-result:hover,
+.paper .map-screen-search-result:focus-visible {
+  background: var(--paper-2);
+}
+
+.paper .map-screen-search-sub {
+  color: var(--ink-4);
+}
+
+.paper .map-screen-section-head {
+  color: var(--ink-4);
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.paper .map-screen-layer {
+  border: 1.5px solid var(--green-2);
+  border-radius: 2px;
+  background: var(--green-pale);
+  color: var(--ink-2);
+}
+
+.paper .map-screen-layer.is-off {
+  border-color: var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-4);
+}
+
+.paper .map-screen-player {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+.paper .map-screen-player:hover,
+.paper .map-screen-player:focus-visible {
+  border-color: var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .map-screen-player.is-mine {
+  border-color: var(--sea);
+}
+
+.paper .map-screen-player.is-current {
+  background: var(--mustard-pale);
+  border-color: var(--mustard-2);
+}
+
+.paper .map-screen-player-face {
+  border: 1px solid var(--ink-2);
+  background: var(--paper-3);
+}
+
+.paper .map-screen-player-pos {
+  color: var(--ink-4);
+}
+
+.paper .map-screen-player-go {
+  color: var(--verm);
+}
+
+.paper .map-screen-loading {
+  color: var(--ink-3);
+  background: rgba(243, 233, 210, 0.82);
+}
+
+/* Player markers read as little paper clippings pinned on the engraved map. */
+.paper .map-screen-marker-pill {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 1px;
+  background: var(--paper-0);
+  box-shadow: 0 2px 0 rgba(43, 33, 24, 0.3);
+  color: var(--ink-0);
+  transform: rotate(-1.2deg);
+}
+
+.paper .map-screen-marker-count {
+  border: 1px solid var(--ink-0);
+  border-radius: 1px;
+  background: var(--marker-color, var(--mustard));
+  color: var(--ink-0);
+}
+
+.paper .map-screen-marker.is-mine .map-screen-marker-pill {
+  box-shadow: 0 0 0 2px var(--verm-pale), 0 2px 0 rgba(43, 33, 24, 0.3);
+}
+
+.paper .map-screen-marker.is-focus .map-screen-marker-pill {
+  border-color: var(--verm-2);
+  animation: none;
+}
+
+.paper .map-screen-close {
+  border: 1.5px solid var(--ink-0);
+  background: var(--paper-0);
+  color: var(--ink-2);
+  border-radius: 2px;
+}
+
+/* ============================================================================
+   Character picker (setup / hotseat)
+   ========================================================================== */
+
+.paper .char-picker-modal .modal-panel,
+.paper .char-picker {
+  background: var(--paper-0);
+  color: var(--ink);
+}
+
+.paper .char-picker-toolbar,
+.paper .char-picker-footer {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-color: var(--rule-soft);
+}
+
+.paper .char-card {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .char-card:hover:not(:disabled) {
+  border-color: var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .char-card.is-current,
+.paper .char-card.is-previewed {
+  border-color: var(--verm-2);
+  box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3px var(--verm);
+}
+
+.paper .char-card.is-shuffle-hit {
+  border-color: var(--mustard-2);
+  background: var(--mustard-pale);
+}
+
+.paper .char-card-name,
+.paper .char-detail-name,
+.paper .char-detail-compact-name {
+  color: var(--ink-0);
+  font-family: var(--font-heading);
+}
+
+.paper .char-card-role,
+.paper .char-card-origin,
+.paper .char-detail-role,
+.paper .char-detail-origin,
+.paper .char-detail-personality,
+.paper .char-detail-profile p,
+.paper .char-detail-perk-desc,
+.paper .char-detail-compact-meta,
+.paper .char-detail-empty {
+  color: var(--ink-3);
+}
+
+.paper .char-card-skill,
+.paper .char-detail-skill,
+.paper .char-detail-perk-label,
+.paper .char-card-perk-label {
+  color: var(--verm-2);
+}
+
+.paper .char-detail-profile summary,
+.paper .char-detail-compact-arrow {
+  color: var(--ink-3);
+}
+
+.paper .char-filter-chip,
+.paper .char-filter-toggle,
+.paper .char-available-toggle {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .char-filter-chip[aria-pressed='true'],
+.paper .char-filter-toggle.is-selected,
+.paper .char-available-toggle.is-selected {
+  border-color: var(--ink-0);
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+.paper .char-search {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+}
+
+.paper .char-count {
+  color: var(--ink-4);
+}
+
+.paper .char-picker-main,
+.paper .char-results,
+.paper .char-grid {
+  background: transparent;
+}
+
+/* Setup seats and the character-art plate */
+.paper .seat-card-top {
+  background: transparent;
+}
+
+.paper .seat-char {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.55);
+}
+
+.paper .seat-char-name {
+  color: var(--ink-0);
+  font-family: var(--font-heading);
+}
+
+.paper .seat-char-origin,
+.paper .seat-char-perk-desc,
+.paper .seat-empty {
+  color: var(--ink-4);
+}
+
+.paper .seat-char-perk {
+  color: var(--verm-2);
+}
+
+.paper .seat-char-edit {
+  color: var(--sea-2);
+}
+
+.paper .seat-kind-static,
+.paper .seat-char-random-label {
+  color: var(--ink-3);
+}
+
+.paper .seat-kind-seg,
+.paper .cpu-level-seg {
+  border-color: var(--rule);
+}
+
+.paper .setup-rule-note,
+.paper .online-copy,
+.paper .online-feedback {
+  color: var(--ink-3);
+}
+
+.paper .online-feedback {
+  border-left: 3px solid var(--verm);
+  padding-left: 8px;
+}
+
+.paper .lobby-loading p,
+.paper .lobby-spectator-note {
+  color: var(--ink-3);
+}
+
+.paper .lobby-cpu-levels .chip[aria-pressed='true'] {
+  background: var(--mustard);
+  color: var(--ink-0);
+  border-color: var(--ink-0);
+}
+
+.paper .transport-chip {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  border-radius: 2px;
+}
+
+.paper .transport-chip.is-good {
+  background: var(--green-pale);
+  color: var(--green-2);
+  border-color: var(--green-2);
+}
+
+.paper .transport-chip.is-relay {
+  background: var(--mustard-pale);
+  color: var(--ink-2);
+  border-color: var(--mustard-2);
+}
+
+/* ============================================================================
+   Save slots — already cream; harmonise borders and the slot stamps.
+   ========================================================================== */
+
+.paper .save-picker,
+.paper .save-manager {
+  color: var(--ink);
+}
+
+.paper .save-card {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  box-shadow: 0 2px 0 var(--rule-faint);
+}
+
+.paper .save-card:hover {
+  border-color: var(--ink-0);
+}
+
+.paper .save-card-slot,
+.paper .save-chip {
+  border-color: var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .save-crown {
+  color: var(--mustard-3);
+}
+
+.paper .save-now {
+  border: 1.5px dashed var(--rule-soft);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.5);
+}
+
+.paper .save-now-title,
+.paper .save-card-label,
+.paper .save-section-title {
+  color: var(--ink-0);
+}
+
+.paper .save-now-detail,
+.paper .save-card-meta,
+.paper .save-card-date,
+.paper .save-note,
+.paper .save-empty-note,
+.paper .save-field-label {
+  color: var(--ink-4);
+}
+
+.paper .save-footer {
+  background: var(--paper-1);
+  border-top: 1px solid var(--rule);
+}
+
+.paper .save-warning-box {
+  border: 1.5px solid var(--verm-2);
+  background: var(--verm-pale);
+  color: var(--verm-2);
+  border-radius: 2px;
+}
+
+.paper .save-card-leader {
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.paper .save-player {
+  border-bottom: 1px dotted var(--rule-soft);
+}
+
+.paper .save-player-name,
+.paper .save-player-worth {
+  color: var(--ink-2);
+}
+
+.paper .save-player-cpu {
+  color: var(--ink-4);
+}
+
+/* ============================================================================
+   Fix round 2 — surfaces that still leaked the navy base, found by the
+   contrast/render audit at 360x748.
+   ========================================================================== */
+
+/* Late layout-fixes rule with three classes: it painted every secondary button navy. */
+.paper .btn:not(.btn-gold):not(.btn-red) {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--rule);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  color: var(--ink-0);
+}
+
+/* Buttons are flat stock: one ink offset, no gloss wash. */
+.paper .btn-gold {
+  background: var(--mustard);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  box-shadow: 0 2px 0 var(--ink-2);
+  text-shadow: none;
+}
+
+.paper .btn-gold:hover:not(:disabled) {
+  background-color: var(--mustard);
+  filter: brightness(0.96);
+}
+
+.paper .title-menu-btn.btn-gold,
+.paper .dice-primary,
+.paper .title-btn-resume {
+  background-image: var(--paper-tex);
+  box-shadow: 0 3px 0 var(--ink-2);
+}
+
+/* Result footer bar */
+.paper .result-screen .result-actions {
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  border-top: 1.5px solid var(--ink-0);
+  box-shadow: 0 -4px 0 -2px var(--rule-soft);
+}
+
+.paper .result-screen .result-btn {
+  min-height: 48px;
+}
+
+/* Setup seat cards: the translucent navy plates are the last big dark surface. */
+.paper .seat-card {
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .seat-card-off {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.paper .seat-name {
+  border: 1.5px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-1);
+  color: var(--ink-0);
+}
+
+.paper .seat-index {
+  width: 36px;
+  height: 32px;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  color: #fff8ef;
+  text-shadow: none;
+}
+
+.paper .seat-index-1 {
+  background: var(--verm);
+}
+
+.paper .seat-index-2 {
+  background: var(--sea);
+}
+
+.paper .seat-index-3 {
+  background: var(--green);
+}
+
+.paper .seat-index-4 {
+  background: var(--mustard);
+  color: var(--ink-0);
+}
+
+.paper .seat-kind-static {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.paper .seat-char {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink);
+}
+
+.paper .seat-char:hover {
+  border-color: var(--ink-0);
+}
+
+.paper .seat-char-art {
+  border: 1.5px solid var(--char-color, var(--ink-2));
+  border-radius: 2px;
+  background: var(--paper-3);
+}
+
+.paper .seat-char-random {
+  border: 1.5px dashed var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-1);
+  color: var(--ink-2);
+}
+
+.paper .seat-char-random:hover {
+  border-color: var(--ink-0);
+  background: var(--paper-2);
+}
+
+.paper .seat-char-random-icon {
+  color: var(--verm-2);
+}
+
+.paper .seat-char-edit {
+  border: 1px solid var(--sea-2);
+  border-radius: 2px;
+  background: var(--sea-pale);
+  color: var(--sea-2);
+}
+
+.paper .seat-empty {
+  border: 1.5px dashed var(--rule-soft);
+  border-radius: 2px;
+  color: var(--ink-4);
+}
+
+/* Contrast leftovers reported by the audit. */
+.paper .logo-top {
+  background: var(--verm-2);
+  color: #fff8ef;
+}
+
+.paper .title-menu-btn.btn-gold .title-menu-sub,
+.paper .title-menu-sub {
+  color: var(--ink-3);
+}
+
+.paper .dest-icon {
+  color: var(--verm-2);
+}
+
+.paper .dest-distance {
+  background: var(--paper-2);
+  border-left: 1px solid var(--rule-soft);
+}
+
+.paper .dest-distance-value {
+  color: var(--ink-2);
+}
+
+.paper .dest-distance-unit,
+.paper .dest-distance-label {
+  color: var(--ink-3);
+}
+
+.paper .money-positive {
+  color: #4a6b2c;
+}
+
+.paper .turn-banner {
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  color: var(--ink-0);
+  box-shadow: 0 4px 0 var(--rule-soft);
+}
+
+.paper .turn-banner-name {
+  color: var(--ink-0);
+}
+
+.paper .turn-banner-sub {
+  color: var(--verm-2);
+}
+
+.paper .emote-button,
+.paper .emote-icon,
+.paper .emote-label {
+  color: var(--ink-2);
+}
+
+.paper .emote-button {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-2);
+}
+
+.paper .lobby-room-label,
+.paper .lobby-seat-perk {
+  color: var(--verm-2);
+}
+
+.paper .credits-note {
+  color: var(--ink-4);
+}
+
+.paper .map-screen-player-pos {
+  color: var(--ink-3);
+}
+
+.paper .map-screen-player-go {
+  color: var(--verm-2);
+}
+
+.paper .city-monopoly-label,
+.paper .city-monopoly-count {
+  color: var(--ink-0);
+}
+
+.paper .event-panel .event-ribbon-title {
+  color: #fff8ef;
+}
+
+.paper .event-panel .event-ribbon-icon {
+  color: #fff8ef;
+}
+
+.paper .result-winner-char {
+  color: var(--ink-3);
+}
+
+/* Skill cut-in: one vermilion band, cream type, paper pills. */
+.paper .skill-cutin-band {
+  background: var(--verm);
+  border-block: 2px solid var(--ink-0);
+}
+
+.paper .skill-cutin-kicker {
+  background: var(--paper-0);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  color: var(--verm-2);
+  box-shadow: 0 2px 0 var(--rule-soft);
+}
+
+.paper .skill-cutin-name {
+  color: #fff8ef;
+  text-shadow: 0 2px 0 rgba(90, 26, 14, 0.5);
+}
+
+.paper .skill-cutin-owner {
+  color: #ffe9d6;
+  opacity: 1;
+}
+
+.paper .skill-cutin-target {
+  background: var(--paper-0);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  color: var(--ink-0);
+  padding: 1px 8px;
+}
+
+/* The errand ribbon is a positioned emoji, not a band: no plate behind it. */
+.paper .errand-cutin-ribbon {
+  background: transparent;
+  color: var(--verm-2);
+  filter: none;
+}
+
+.paper .errand-cutin-ribbon .ink-icon svg,
+.paper .errand-cutin-ribbon svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ============================================================================
+   Decorative emoji that read as clip-art on paper.
+
+   These are glyphs baked into text nodes (no component passes an icon name), so
+   they are replaced with ink masks here: the text is made transparent and the
+   element box is filled with the mask of an engraving-style drawing.
+   ========================================================================== */
+
+:root {
+  --mask-crown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.2 7.4l4.2 3.2L12 4.2l4.6 6.4 4.2-3.2-1.3 9.4H4.5L3.2 7.4z'/%3E%3Crect x='4.5' y='18.4' width='15' height='1.7' rx='.5'/%3E%3C/svg%3E");
+  --mask-globe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M3 12h18M12 3c2.9 2.7 4 5.8 4 9s-1.1 6.3-4 9c-2.9-2.7-4-5.8-4-9s1.1-6.3 4-9z' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+  --mask-scroll: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h12v16H6z' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M6 4H3.6v16H6M18 4h2.4v16H18' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M9 8.5h6M9 11.5h6M9 14.5h3.6' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+  --mask-dice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3.4' y='3.4' width='17.2' height='17.2' rx='3' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3Ccircle cx='8.6' cy='8.6' r='1.5'/%3E%3Ccircle cx='15.4' cy='8.6' r='1.5'/%3E%3Ccircle cx='12' cy='12' r='1.5'/%3E%3Ccircle cx='8.6' cy='15.4' r='1.5'/%3E%3Ccircle cx='15.4' cy='15.4' r='1.5'/%3E%3C/svg%3E");
+  --mask-news: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 6h12v13H4z' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M16 8.5h4V19H4' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M6.5 9h7M6.5 11.5h7M6.5 14h4.4M6.5 16.5h4.4' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3C/svg%3E");
+}
+
+.paper .logo-crown,
+.paper .result-crown,
+.paper .result-crown-big,
+.paper .seat-char-random-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  color: transparent;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  vertical-align: -0.12em;
+}
+
+.paper .logo-crown,
+.paper .result-crown,
+.paper .result-crown-big {
+  background-color: var(--verm-2);
+  -webkit-mask-image: var(--mask-crown);
+  mask-image: var(--mask-crown);
+}
+
+.paper .seat-char-random-icon {
+  background-color: var(--ink-2);
+  -webkit-mask-image: var(--mask-dice);
+  mask-image: var(--mask-dice);
+}
+
+/* Header seals: a vermilion disc with a cream globe. */
+.paper .setup-header-mark,
+.paper .lobby-header-mark {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--verm-2);
+  border-radius: 50%;
+  background: var(--verm);
+  color: transparent;
+  font-size: 0;
+  filter: none;
+  flex: 0 0 auto;
+}
+
+.paper .setup-header-mark::before,
+.paper .lobby-header-mark::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  background: #fff8ef;
+  -webkit-mask: var(--mask-globe) center/contain no-repeat;
+  mask: var(--mask-globe) center/contain no-repeat;
+}
+
+.paper .map-screen-title-icon {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  color: transparent;
+  background-color: var(--verm-2);
+  -webkit-mask: var(--mask-globe) center/contain no-repeat;
+  mask: var(--mask-globe) center/contain no-repeat;
+}
+
+.paper .event-panel .event-ribbon-icon {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  color: transparent;
+  background-color: #fff8ef;
+  -webkit-mask: var(--mask-news) center/contain no-repeat;
+  mask: var(--mask-news) center/contain no-repeat;
+  vertical-align: -0.15em;
+}
+
+.paper .errand-cutin-ribbon {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  color: transparent;
+  background-color: var(--verm-2);
+  -webkit-mask: var(--mask-scroll) center/contain no-repeat;
+  mask: var(--mask-scroll) center/contain no-repeat;
+}
+
+/* Small contrast top-ups. */
+.paper .title-menu-btn.btn-gold .title-menu-sub {
+  color: var(--ink-2);
+}
+
+.paper .seat-index-1 {
+  background: var(--verm-2);
+}
+
+.paper .seat-index-2 {
+  background: var(--sea-2);
+}
+
+.paper .seat-index-3 {
+  background: var(--green-2);
+}
+
+.paper .credits-note {
+  color: var(--ink-3);
+}
+
+.paper .modal-body .credits-license a,
+.paper .modal-body .modal-copy a {
+  color: var(--sea-2);
+}
+
+/* Attach the paper frame to the illustration plate, not the whole viewport. */
+.paper .title-screen::after {
+  display: none;
+}
+
+.paper .title-screen::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1.5px solid var(--rule);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ============================================================================
+   Desktop HUD (>=900px). layout-fixes owns this layout with three- and
+   four-class selectors, so the paper plate needs matching depth.
+   ========================================================================== */
+
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar {
+    background: var(--paper-1);
+    background-image: var(--paper-tex);
+    border-bottom: 1.5px solid var(--ink-0);
+    box-shadow: 0 4px 0 -2px var(--paper-1), 0 5px 0 -2px var(--rule-soft);
+    color: var(--ink);
+  }
+
+  .paper .game-screen .game-topbar .player-plate {
+    border: 1.5px solid var(--ink-0);
+    border-left: 6px solid var(--seat-color, var(--sea));
+    border-radius: 3px;
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-0);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-topbar .player-plate:hover {
+    border-color: var(--ink-0);
+    filter: none;
+    background-color: var(--paper-2);
+  }
+
+  .paper .game-screen .player-plate-avatar {
+    border: 1.5px solid var(--ink-2);
+    background: var(--paper-3);
+  }
+
+  .paper .game-screen .player-plate-name,
+  .paper .game-screen .player-plate-cash,
+  .paper .game-screen .player-plate-dest-name {
+    color: var(--ink-0);
+    text-shadow: none;
+  }
+
+  .paper .game-screen .player-plate-dest {
+    border-left: 1px solid var(--rule-soft);
+  }
+
+  .paper .game-screen .player-plate-dest-steps {
+    border: 1px solid var(--rule-soft);
+    border-radius: 2px;
+    background: var(--paper-2);
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .player-plate-dest.is-realm .player-plate-dest-steps {
+    border-color: var(--mustard-2);
+    background: var(--mustard-pale);
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .game-topbar .top-actions {
+    gap: 4px;
+  }
+
+  .paper .game-screen .game-topbar .top-action-menu,
+  .paper .game-screen .game-topbar .top-action-secondary {
+    border: 1.5px solid var(--rule);
+    border-radius: 3px;
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-2);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-topbar .top-action-menu .icon-btn-label,
+  .paper .game-screen .game-topbar .top-action-secondary .icon-btn-label {
+    color: var(--ink-3);
+  }
+
+  .paper .game-screen .game-topbar .top-action-menu svg,
+  .paper .game-screen .game-topbar .top-action-secondary svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    border: 1.5px solid var(--rule);
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-0);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row.is-current,
+  .paper .game-screen .pc-topbar-ranking .rank-row.is-mine {
+    border-color: var(--verm-2);
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money-line,
+  .paper .game-screen .pc-topbar-ranking .rank-money {
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-name-line,
+  .paper .game-screen .pc-topbar-ranking .rank-name {
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-turn,
+  .paper .game-screen .pc-topbar-ranking .rank-piper {
+    color: var(--ink-4);
+  }
+
+  .paper .game-screen .pc-key-hint {
+    color: var(--ink-4);
+  }
+
+  .paper .game-screen .game-bottom-bar {
+    background: transparent;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon {
+    border: 1.5px solid var(--rule);
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-0);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .icon-btn-label {
+    color: var(--ink-3);
+  }
+
+  .paper .game-screen .game-bottom-bar.is-waiting-turn .dice-primary {
+    background: var(--paper-2);
+    color: var(--ink-3);
+    border-color: var(--rule-soft);
+    box-shadow: 0 2px 0 var(--rule-faint);
+  }
+}
+
+/* ============================================================================
+   Performance + motion follow-up
+   ========================================================================== */
+
+/* Full-screen blurs that are not worth their GPU cost on the SO-53C. */
+.paper .roulette-overlay,
+.paper .game-loading,
+.paper .lobby-loading {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.paper .roulette-overlay {
+  background: rgba(43, 33, 24, 0.46);
+}
+
+.paper .game-loading,
+.paper .lobby-loading {
+  background: rgba(243, 233, 210, 0.9);
+  color: var(--ink);
+}
+
+.paper .game-loading .loading-text,
+.paper .lobby-loading p {
+  color: var(--ink-3);
+}
+
+.paper .game-loading-bar {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 2px;
+  background: var(--paper-3);
+}
+
+.paper .game-loading-bar span {
+  background: var(--mustard);
+}
+
+/* Neon pulses become paper wobbles (or nothing when the pulse carried no meaning). */
+@keyframes paper-wobble {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  42% { transform: rotate(-1.6deg) scale(1.03); }
+  68% { transform: rotate(1deg) scale(1); }
+}
+
+.paper .hud-cmd-skill.is-ready .icon-btn-icon,
+.paper .map-edge-hint,
+.paper .city-pick-marker {
+  animation: paper-wobble 2.2s ease-in-out infinite;
+}
+
+.paper .status-chip.is-mine {
+  animation: none;
+}
+
+.paper .turn-timer.is-danger {
+  animation: paper-wobble 1s ease-in-out infinite;
+  border-color: var(--verm-2);
+  background: var(--verm-pale);
+}
+
+.paper .map-screen-marker.is-focus .map-screen-marker-pill {
+  animation: none;
+}
+
+.paper .icon-btn.attention::after {
+  border-color: var(--verm);
+  animation: none;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper .hud-cmd-skill.is-ready .icon-btn-icon,
+  .paper .map-edge-hint,
+  .paper .city-pick-marker,
+  .paper .turn-timer.is-danger {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   Fix round 3 — desktop command bar / rank strip (legacy !important) and the
+   last audit failures.
+   ========================================================================== */
+
+.paper .event-panel .event-ribbon {
+  background: var(--verm-2);
+}
+
+.paper .event-panel .event-ribbon .event-season-badge {
+  background: var(--paper-0) !important;
+  border: 1px solid var(--ink-0) !important;
+  color: var(--ink-0) !important;
+}
+
+.paper .setup-option-label,
+.paper .lobby-setting-label {
+  color: var(--ink-2);
+}
+
+.paper .setup-side,
+.paper .setup-options,
+.paper .setup-seat-tools,
+.paper .lobby-seat-names,
+.paper .lobby-cpu-levels {
+  border: 1.5px solid var(--rule-soft);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink);
+}
+
+.paper .setup-option-note,
+.paper .setup-tools-note,
+.paper .setup-rule-note {
+  color: var(--ink-4);
+}
+
+.paper .pc-key-hint.pc-key-primary,
+.paper .game-screen .pc-key-hint.pc-key-primary {
+  color: var(--ink-0);
+  border-color: var(--mustard-3);
+  background: rgba(255, 253, 246, 0.65);
+}
+
+.paper .modal-body .credits-note,
+.paper .modal-body .credits-music .credits-note {
+  color: var(--ink-3);
+}
+
+/* Skill cut-in: let the portrait sit on the band instead of in a paper hole. */
+.paper .skill-cutin-art-wrap {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.paper .skill-cutin-art {
+  border: 0;
+  box-shadow: 0 10px 0 -6px rgba(43, 33, 24, 0.35);
+}
+
+/* Errand card text. */
+.paper .errand-cutin-requester,
+.paper .errand-cutin-text,
+.paper .errand-cutin-line,
+.paper .errand-cutin-meta,
+.paper .errand-cutin-city,
+.paper .errand-cutin-steps {
+  color: var(--ink-3);
+}
+
+.paper .errand-cutin-request {
+  color: #fff8ef;
+}
+
+.paper .final-year-ribbon,
+.paper .final-year-rule-mark {
+  background: var(--verm-2);
+  color: #fff8ef;
+}
+
+@media (min-width: 900px) {
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    border: 1.5px solid var(--rule) !important;
+    border-radius: 3px !important;
+    background: var(--paper-0) !important;
+    background-image: var(--paper-tex) !important;
+    color: var(--ink-0) !important;
+    box-shadow: 0 2px 0 var(--rule-soft) !important;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row.is-current {
+    border-color: var(--verm-2) !important;
+    box-shadow: 0 0 0 2px var(--verm-pale), 0 2px 0 var(--rule-soft) !important;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row.is-mine:not(.is-current) {
+    border-color: var(--sea) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar {
+    border: 1.5px solid var(--ink-0) !important;
+    border-radius: 4px !important;
+    background: var(--paper-1) !important;
+    background-image: var(--paper-tex) !important;
+    box-shadow: 0 3px 0 var(--rule-soft) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar .dice-primary,
+  .paper .game-screen .game-bottom-bar .hud-icon {
+    border-radius: 3px !important;
+  }
+
+  .paper .game-screen .game-bottom-bar .dice-primary {
+    background: var(--mustard) !important;
+    background-image: var(--paper-tex) !important;
+    border: 1.5px solid var(--ink-0) !important;
+    color: var(--ink-0) !important;
+    box-shadow: 0 3px 0 var(--ink-2) !important;
+  }
+}
+
+.paper .dice-primary .primary-icon {
+  border: 1.5px solid var(--ink-0);
+  background: transparent;
+  color: var(--verm-2);
+  box-shadow: none;
+}
+
+.paper .event-kind-badge {
+  border: 1px solid var(--ink-0);
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+.paper .event-kind-badge[data-kind='history'] {
+  background: var(--sea-pale);
+  color: var(--ink-0);
+}
+
+.paper .event-kind-badge[data-kind='fable'] {
+  background: var(--rose-pale);
+  color: var(--ink-0);
+}
+
+.paper .event-kind-badge[data-kind='news'] {
+  background: var(--mustard-pale);
+  color: var(--ink-0);
+}
+
+/* ============================================================================
+   差し戻し 1 — PC/1920/横向きの HUD チップを紙に固定し、タイトルの絵を起こす。
+   ========================================================================== */
+
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar .chip,
+  .paper .game-screen .game-topbar .status-chip,
+  .paper .game-screen .game-topbar .dest-chip,
+  .paper .game-screen .game-topbar .realm-chip,
+  .paper .game-screen .game-topbar .steps-counter,
+  .paper .game-screen .game-topbar .chip-final-year,
+  .paper .game-screen .game-topbar .errand-chip,
+  .paper .game-screen .game-topbar .game-year-chip,
+  .paper .game-screen .game-topbar .game-turn-chip {
+    border: 1.5px solid var(--rule);
+    border-radius: 3px;
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-0);
+    box-shadow: 0 2px 0 var(--rule-soft);
+    text-shadow: none;
+  }
+
+  .paper .game-screen .game-topbar .chip .chip-icon,
+  .paper .game-screen .game-topbar .chip .ui-icon {
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .game-topbar .chip-gold {
+    background-color: var(--mustard);
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .game-topbar .chip-blue {
+    background-color: var(--sea-pale);
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .game-topbar .chip-red {
+    background-color: var(--verm-pale);
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .game-topbar .dest-distance {
+    border-left: 1px solid var(--rule-soft);
+    background: var(--paper-2);
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .game-topbar .steps-value {
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .game-topbar .steps-label,
+  .paper .game-screen .game-topbar .steps-unit {
+    color: var(--ink-3);
+  }
+
+  .paper .game-screen .game-topbar .turn-timer {
+    border: 1.5px solid var(--rule);
+    background: var(--paper-0);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-topbar .turn-timer .timer-value {
+    color: var(--ink-0);
+  }
+
+  /* Primary CTA label and hint in the command window. */
+  .paper .game-screen .game-bottom-bar .primary-label {
+    color: var(--ink-0);
+    text-shadow: none;
+  }
+
+  .paper .game-screen .game-bottom-bar .primary-icon {
+    border-color: var(--ink-0);
+    background: transparent;
+    color: var(--verm-2);
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .icon-btn-label {
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .icon-btn-icon {
+    color: var(--ink-2);
+  }
+
+  .paper .game-screen .game-bottom-bar.is-waiting-turn .dice-primary .primary-label,
+  .paper .game-screen .game-bottom-bar .dice-primary:disabled .primary-label {
+    color: var(--ink-3);
+  }
+
+  .paper .game-screen .game-bottom-bar.is-waiting-turn .dice-primary .primary-icon {
+    color: var(--ink-3);
+  }
+
+  /* Title: keep the painting readable on PC; only a light paper tint. */
+  .paper .title-keyart {
+    opacity: 1;
+    filter: sepia(0.16) saturate(0.92) contrast(1.04) brightness(1);
+  }
+
+  .paper .title-shade {
+    background:
+      linear-gradient(100deg, rgba(243, 233, 210, 0.9) 0%, rgba(243, 233, 210, 0.52) 26%, rgba(243, 233, 210, 0.06) 50%, rgba(243, 233, 210, 0) 100%),
+      linear-gradient(0deg, rgba(243, 233, 210, 0.4) 0%, rgba(243, 233, 210, 0) 24%),
+      linear-gradient(180deg, rgba(243, 233, 210, 0.2) 0%, rgba(243, 233, 210, 0) 20%);
+  }
+}
+
+/* Landscape phone: chips and the command window keep the paper plate. */
+@media (max-height: 520px) and (min-width: 700px) {
+  .paper .game-screen .game-topbar .chip,
+  .paper .game-screen .game-topbar .status-chip,
+  .paper .game-screen .game-topbar .dest-chip,
+  .paper .game-screen .game-topbar .steps-counter {
+    background: var(--paper-0);
+    background-image: var(--paper-tex);
+    color: var(--ink-0);
+  }
+
+  .paper .game-bottom-bar {
+    border: 1.5px solid var(--rule);
+    border-radius: 3px;
+    background: var(--paper-1);
+    background-image: var(--paper-tex);
+    box-shadow: 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon {
+    border-radius: 2px;
+    background: var(--paper-0);
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .game-bottom-bar .dice-primary {
+    background: var(--mustard);
+    background-image: var(--paper-tex);
+    border: 1.5px solid var(--ink-0);
+    color: var(--ink-0);
+  }
+}
+
+/* ---- 差し戻し 1 修正: legacy の !important 群を紙で上書き ---- */
+@media (min-width: 900px) {
+  .paper .game-screen .game-bottom-bar .hud-icon {
+    border: 1.5px solid var(--rule) !important;
+    border-radius: 3px !important;
+    background: var(--paper-0) !important;
+    background-image: var(--paper-tex) !important;
+    color: var(--ink-0) !important;
+    box-shadow: 0 2px 0 var(--rule-soft) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon:hover {
+    border-color: var(--ink-0) !important;
+    background-color: var(--paper-2) !important;
+    filter: none;
+    transform: translateY(-2px);
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .icon-btn-label {
+    color: var(--ink-2) !important;
+    text-shadow: none !important;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .icon-btn-icon {
+    color: var(--ink-2) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .pc-key-hint {
+    color: var(--ink-4);
+    border-color: var(--rule-soft);
+    background: rgba(255, 253, 246, 0.7);
+  }
+
+  .paper .game-screen .game-bottom-bar.is-waiting-turn .dice-primary .primary-label,
+  .paper .game-screen .game-bottom-bar .dice-primary:disabled .primary-label {
+    color: var(--ink-0);
+  }
+
+  .paper .game-screen .game-bottom-bar.is-waiting-turn .dice-primary .primary-icon,
+  .paper .game-screen .game-bottom-bar .dice-primary:disabled .primary-icon {
+    color: var(--ink-3);
+  }
+}
+
+/* Landscape phone: recover the few px the topbar needs for the action buttons. */
+@media (max-height: 520px) and (min-width: 700px) {
+  .paper .game-screen .game-topbar {
+    gap: 3px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate {
+    flex: 0 1 150px;
+    min-height: 38px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate-cash {
+    font-size: 14px;
+  }
+
+  .paper .game-screen .game-topbar .dest-name {
+    max-width: 6.2em;
+    overflow: hidden;
+  }
+
+  .paper .game-screen .game-topbar .dest-distance {
+    display: none;
+  }
+
+  .paper .game-screen .game-topbar .top-actions .icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 3px;
+  }
+
+  .paper .game-screen .game-topbar .top-actions .icon-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .paper .game-screen .game-topbar .top-actions .icon-btn-label {
+    display: none;
+  }
+}
+
+/* ---- 差し戻し 1: 監査で残った具体箇所（旧 CSS の詳細度に勝たせる） ---- */
+.paper .modal-body .credits-note,
+.paper .modal-body .credits-note *,
+.paper .credits-note,
+.paper .credits-note * {
+  color: var(--ink-3) !important;
+}
+
+.paper .setup-rule-note,
+.paper .setup-rule-note *,
+.paper .setup-tools-note,
+.paper .setup-option-note {
+  color: var(--ink-3) !important;
+}
+
+.paper .setup-rule-note {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-1);
+}
+
+.paper .event-panel .event-kind-badge,
+.paper .event-panel .event-kind-badge[data-kind],
+.paper .event-panel .event-ribbon .event-kind-badge {
+  border: 1px solid var(--ink-0) !important;
+  background: var(--paper-0) !important;
+  color: var(--ink-0) !important;
+}
+
+.paper .event-panel .event-choice,
+.paper .event-panel .event-choice-item,
+.paper .event-panel .event-choice-full {
+  background: var(--paper-0) !important;
+  background-image: var(--paper-tex) !important;
+  color: var(--ink-0) !important;
+}
+
+.paper .event-panel .event-choice-more {
+  border: 0;
+  background: transparent !important;
+  color: var(--ink-2) !important;
+}
+
+.paper .event-panel .event-choice-full .event-choice-detail,
+.paper .event-panel .event-choice-full * {
+  color: var(--ink-3) !important;
+}
+
+.paper .event-panel .event-choice-label,
+.paper .event-panel .event-choice-label * {
+  color: var(--ink-0) !important;
+}
+
+/* Errand cut-in: paper card, ink copy, vermilion kicker. */
+.paper .errand-cutin-card {
+  border: 1.5px solid var(--ink-0);
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+}
+
+.paper .errand-cutin-card .errand-cutin-head span,
+.paper .errand-cutin-card .errand-cutin-title,
+.paper .errand-cutin-card .errand-cutin-text {
+  color: var(--ink-0) !important;
+}
+
+.paper .errand-cutin-card .errand-cutin-requester,
+.paper .errand-cutin-card .errand-cutin-line,
+.paper .errand-cutin-card .errand-cutin-meta,
+.paper .errand-cutin-card .errand-cutin-city,
+.paper .errand-cutin-card .errand-cutin-steps {
+  color: var(--ink-3) !important;
+}
+
+.paper .errand-cutin-card .errand-cutin-reward {
+  color: var(--verm-2) !important;
+}
+
+.paper .errand-cutin-card .errand-cutin-line {
+  border-top: 1px dashed var(--rule-soft);
+}
+
+.paper .modal-body .credits-license,
+.paper .modal-body .credits-license span,
+.paper .modal-body .credits-artist,
+.paper .modal-body .credits-track {
+  color: var(--ink-2) !important;
+}
+
+/* Phase B choice sheet: paper plate and ink heading (the last navy surface on the stage). */
+.paper .event-panel .event-choice-area {
+  border-top: 1.5px solid var(--ink-0);
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: 0 -3px 0 -1px rgba(43, 33, 24, 0.12);
+}
+
+.paper .event-panel .event-choose-prompt {
+  color: var(--verm-2);
+  font-family: var(--font-heading);
+  font-size: 1.15em;
+  letter-spacing: 0.06em;
+}
+
+.paper .event-panel .event-choice-area .event-choices-banner {
+  background: var(--paper-2);
+  border: 1px solid var(--rule-soft);
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-choice-area .event-choices-note {
+  color: var(--ink-3);
+}
+
+.paper .seat-char-edit {
+  border: 1px solid var(--sea-2);
+  background: var(--sea-pale);
+  color: var(--ink-0);
+}
+
+/* ============================================================================
+   差し戻し 1: 光沢の正体は effects.css の .btn-gold::before（白いハイライト）。
+   すべての主ボタンを平らな紙にする。
+   ========================================================================== */
+.paper .btn-gold::before,
+.paper .btn::before,
+.paper .title-menu-btn.btn-gold::before,
+.paper .dice-primary::before {
+  display: none !important;
+  content: none !important;
+}
+
+.paper .btn-gold {
+  overflow: visible;
+}
+
+/* Year-end head: the last navy block in the dialog. */
+.paper .yearend-head {
+  border-bottom: 1.5px solid var(--ink-0);
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+}
+
+.paper .yearend-year-label {
+  color: var(--verm-2);
+}
+
+.paper .yearend-year {
+  color: var(--ink-0);
+}
+
+.paper .yearend-headline {
+  border: 1.5px solid var(--rule);
+  background: var(--mustard-pale);
+  color: var(--ink-0);
+}
+
+/* Final-year banner: neutral ink scrim instead of the red glow. */
+.paper .final-year-overlay {
+  background: rgba(36, 26, 18, 0.55);
+}
+
+.paper .final-year-rays,
+.paper .final-year-flash {
+  display: none !important;
+}
+
+/* City sheet: keep the glossy city buttons flat too. */
+.paper .city-buy-all,
+.paper .city-end-buy,
+.paper .property-buy,
+.paper .buyout-button,
+.paper .shop-buy {
+  background: var(--paper-0) !important;
+  background-image: var(--paper-tex) !important;
+  border: 1.5px solid var(--rule) !important;
+  color: var(--ink-0) !important;
+  box-shadow: 0 2px 0 var(--rule-soft) !important;
+  text-shadow: none !important;
+}
+
+.paper .city-buy-all,
+.paper .shop-buy,
+.paper .buyout-button {
+  background-color: var(--mustard) !important;
+}
+
+.paper .city-end-buy {
+  background-color: var(--paper-0) !important;
+}
+
+/* Year-end acknowledge: red glow ring → ink rule. */
+.paper .yearend-ack {
+  border: 1.5px solid var(--ink-0) !important;
+  background: var(--mustard) !important;
+  background-image: var(--paper-tex) !important;
+  color: var(--ink-0) !important;
+  box-shadow: 0 3px 0 var(--ink-2) !important;
+}
+
+.paper .yearend-ack::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Year-end bars keep their identity colour but lose the glossy pill. */
+.paper .yearend-bar-track {
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+/* Help legend: the realm strip and kind icons were still navy plates. */
+.paper .square-legend-realms {
+  border: 1.5px solid var(--rule);
+  background: var(--paper-0) !important;
+  background-image: var(--paper-tex) !important;
+  color: var(--ink-2) !important;
+}
+
+.paper .square-legend-realm,
+.paper .square-legend-realm-name,
+.paper .square-legend-realm-exit {
+  color: var(--ink-2) !important;
+}
+
+.paper .square-legend-subhead {
+  color: var(--verm-2) !important;
+}
+
+.paper .square-legend-icon {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+}
+
+.paper .square-legend-item {
+  background: var(--paper-0);
+  border-color: var(--rule-soft);
+}
+
+/* Result asset-chart legend. */
+.paper .result-chart-card .asset-legend,
+.paper .asset-legend {
+  color: var(--ink-3) !important;
+}
+
+/* Message window: the "tap to continue" accent needs 4.5:1 on paper. */
+.paper .msgwin-next,
+.paper .msgwin-next.is-ready,
+.paper .msgwin.is-manual-wait .msgwin-next {
+  color: var(--verm-2) !important;
+}
+
+.paper .msgwin-badge,
+.paper .msgwin-count {
+  color: var(--ink-3);
+}
+
+/* ============================================================================
+   130 — DOM UI craft, pilot: topbar stamps, command tickets, message cabinet.
+
+   The ornament kit is generated as engraving sheets
+   (art/raw/ui_kit_icons.png, art/raw/ui_kit_ornaments.png) and cut to small
+   webp by tools/art/cut_ui_kit.py.  Frames and rules stay in CSS: they scale
+   for free, while the engravings carry the hand-made detail.
+
+   Paint-only overrides: no node is added, moved or resized by JS, so the money,
+   tap-target and viewport guarantees from 111/119/102/104 stay in force.
+   ========================================================================== */
+
+:root {
+  --ui-ink-dice: url('/assets/ui/ink-dice.webp');
+  --ui-ink-cards: url('/assets/ui/ink-cards.webp');
+  --ui-ink-townhouse: url('/assets/ui/ink-townhouse.webp');
+  --ui-ink-flag: url('/assets/ui/ink-flag.webp');
+  --ui-ink-globe: url('/assets/ui/ink-globe.webp');
+  --ui-ink-sparkles: url('/assets/ui/ink-sparkles.webp');
+  --ui-ink-coins: url('/assets/ui/ink-coins.webp');
+  --ui-ink-sun: url('/assets/ui/ink-sun.webp');
+  --ui-ink-target: url('/assets/ui/ink-target.webp');
+  --ui-ink-scroll: url('/assets/ui/ink-scroll.webp');
+  --ui-ink-chat: url('/assets/ui/ink-chat.webp');
+  --ui-ink-compass: url('/assets/ui/ink-compass.webp');
+  --ui-orn-corner-tl: url('/assets/ui/orn-corner-tl.webp');
+  --ui-orn-corner-br: url('/assets/ui/orn-corner-br.webp');
+  --ui-orn-wax-seal: url('/assets/ui/orn-wax-seal.webp');
+  --ui-orn-compass: url('/assets/ui/orn-compass.webp');
+  --ui-orn-laurel: url('/assets/ui/orn-laurel.webp');
+  --ui-orn-stamp-sun: url('/assets/ui/orn-stamp-sun.webp');
+}
+
+/* --- topbar: each chip is a stamp, each icon a medallion ------------------ */
+
+.paper .game-screen .game-topbar .game-chips .chip {
+  position: relative;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+/* The inset broken rule is the perforation of a postage stamp. */
+.paper .game-screen .game-topbar .game-chips .chip::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed var(--rule-soft);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.paper .game-screen .game-topbar .game-year-chip {
+  background-color: var(--mustard);
+}
+
+.paper .game-screen .game-topbar .dest-chip {
+  background-color: var(--sea-pale);
+}
+
+.paper .game-screen .game-topbar .errand-chip {
+  background-color: var(--paper-0);
+}
+
+.paper .game-screen .game-topbar .status-chip {
+  background-color: var(--paper-2);
+}
+
+.paper .game-screen .game-topbar .realm-chip {
+  background-color: var(--sea-pale);
+}
+
+/* Year: an engraved sun. Turn: a compass medallion. */
+.paper .game-screen .game-topbar .game-year-chip::before,
+.paper .game-screen .game-topbar .game-turn-chip::before {
+  content: '';
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background-color: var(--paper-1);
+  background-position: center;
+  background-size: 96% 96%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 253, 246, 0.85);
+}
+
+.paper .game-screen .game-topbar .game-year-chip::before {
+  background-image: var(--ui-ink-sun);
+}
+
+.paper .game-screen .game-topbar .game-turn-chip::before {
+  background-image: var(--ui-orn-compass);
+}
+
+/* Destination / errand: the emoji plate becomes an engraved medallion. */
+.paper .game-screen .game-topbar .dest-chip .dest-icon,
+.paper .game-screen .game-topbar .errand-chip .errand-icon {
+  display: inline-block;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background-color: var(--paper-1);
+  background-position: center;
+  background-size: 96% 96%;
+  background-repeat: no-repeat;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+}
+
+.paper .game-screen .game-topbar .dest-chip .dest-icon {
+  background-image: var(--ui-ink-target);
+}
+
+.paper .game-screen .game-topbar .errand-chip .errand-icon {
+  background-image: var(--ui-ink-scroll);
+}
+
+/* The distance is a detachable ticket stub: dashed rule, squared plate. */
+.paper .game-screen .game-topbar .dest-chip .dest-distance {
+  border-left: 1px dashed var(--rule);
+  border-radius: 2px;
+  background-color: var(--paper-2);
+  background-image: none;
+}
+
+/* Player plate: keep the seat colour as the ticket's edge, stamp the rest. */
+.paper .game-screen .game-topbar .player-plate {
+  border: 1.5px solid var(--ink);
+  border-left: 6px solid var(--seat-color, var(--sea));
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft), inset 0 0 0 2px rgba(255, 253, 246, 0.6);
+}
+
+.paper .game-screen .game-topbar .player-plate-avatar {
+  border: 1.5px solid var(--ink-2);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--paper-0), 0 0 0 3px var(--rule-soft);
+}
+
+.paper .game-screen .game-topbar .player-plate-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+/* PC rank strip: numbered seals, engraved coins, clipped-paper plates. */
+@media (min-width: 900px) {
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    position: relative;
+    border: 1.5px solid var(--ink) !important;
+    border-radius: 3px !important;
+    background: var(--paper-0) !important;
+    background-image: var(--paper-tex) !important;
+    box-shadow: 0 2px 0 var(--rule-soft) !important;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 1px dashed var(--rule-soft);
+    border-radius: 1px;
+    pointer-events: none;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-badge {
+    border: 1px solid var(--ink-2);
+    box-shadow: inset 0 0 0 1.5px var(--paper-0);
+    font-weight: 800;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-avatar {
+    border: 1.5px solid var(--ink-2);
+    box-shadow: 0 0 0 2px var(--paper-0), 0 0 0 3px var(--rule-soft);
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-coin {
+    width: 15px;
+    height: 15px;
+    background: var(--ui-ink-coins) center / contain no-repeat;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-coin svg {
+    display: none;
+  }
+}
+
+/* Blue browser focus rings belong to the old theme. */
+.paper .game-screen .game-topbar :focus-visible,
+.paper .game-screen .game-bottom-bar :focus-visible {
+  outline: 2px solid var(--verm-2);
+  outline-offset: 2px;
+}
+
+/* --- command bar: a strip of tickets ------------------------------------- */
+
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon {
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background-color: var(--ticket-tint, var(--paper-0));
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: inset 0 4px 0 var(--ticket-edge, var(--rule-soft)), 0 2px 0 var(--rule-soft);
+  text-shadow: none;
+}
+
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon:hover {
+  filter: none;
+  border-color: var(--ink-0);
+  transform: translateY(-2px);
+}
+
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 4px 0 var(--ticket-edge, var(--rule-soft)), 0 0 0 var(--rule-soft);
+}
+
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon .icon-btn-label {
+  color: var(--ink-2);
+  text-shadow: none;
+}
+
+/* Five tickets, five hand-tinted papers: mustard appears only on the primary. */
+.paper .game-screen .game-bottom-bar .hud-cmd-card {
+  --ticket-tint: var(--rose-pale);
+  --ticket-edge: var(--rose-2);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-property {
+  --ticket-tint: var(--green-pale);
+  --ticket-edge: var(--green-2);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-dest {
+  --ticket-tint: var(--terra-pale);
+  --ticket-edge: var(--terra-2);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-map {
+  --ticket-tint: var(--sea-pale);
+  --ticket-edge: var(--sea-2);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-skill {
+  --ticket-tint: var(--mustard-pale);
+  --ticket-edge: var(--mustard-3);
+}
+
+.paper .game-screen .game-bottom-bar .hud-other-btn {
+  --ticket-tint: #f0e2c4;
+  --ticket-edge: var(--ink-3);
+}
+
+.paper .game-screen .game-bottom-bar .hud-comm-button {
+  --ticket-tint: var(--paper-0);
+  --ticket-edge: var(--sea-2);
+}
+
+/* The illustration replaces the 22px line glyph on the five tickets. */
+.paper .game-screen .game-bottom-bar .hud-cmd-card::before,
+.paper .game-screen .game-bottom-bar .hud-cmd-property::before,
+.paper .game-screen .game-bottom-bar .hud-cmd-dest::before,
+.paper .game-screen .game-bottom-bar .hud-cmd-map::before,
+.paper .game-screen .game-bottom-bar .hud-cmd-skill::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-card::before {
+  background-image: var(--ui-ink-cards);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-property::before {
+  background-image: var(--ui-ink-townhouse);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-dest::before {
+  background-image: var(--ui-ink-flag);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-map::before {
+  background-image: var(--ui-ink-globe);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-skill::before {
+  background-image: var(--ui-ink-sparkles);
+}
+
+.paper .game-screen .game-bottom-bar .hud-cmd-card .icon-btn-icon,
+.paper .game-screen .game-bottom-bar .hud-cmd-property .icon-btn-icon,
+.paper .game-screen .game-bottom-bar .hud-cmd-dest .icon-btn-icon,
+.paper .game-screen .game-bottom-bar .hud-cmd-map .icon-btn-icon,
+.paper .game-screen .game-bottom-bar .hud-cmd-skill .icon-btn-icon {
+  display: none;
+}
+
+/* The seats that keep the line glyph (other/chat) get a small paper medallion. */
+.paper .game-screen .game-bottom-bar .hud-other-btn .icon-btn-icon,
+.paper .game-screen .game-bottom-bar .hud-comm-button .icon-btn-icon {
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--rule-soft);
+  border-radius: 50%;
+  background-color: var(--paper-1);
+}
+
+/* Primary: a mustard ticket with the engraved die on a cream medallion. */
+.paper .game-screen .game-bottom-bar .dice-primary {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 4px;
+  background-color: var(--mustard);
+  background-image: var(--paper-tex);
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.42), 0 3px 0 var(--ink-2);
+  color: var(--ink-0);
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary .primary-icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 50%;
+  background-color: var(--paper-0);
+  background-image: var(--ui-ink-dice);
+  background-position: center;
+  background-size: 94% 94%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px var(--paper-1);
+  color: transparent;
+  font-size: 0;
+  text-shadow: none;
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary .primary-label {
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary .pc-key-hint {
+  border: 1px solid var(--rule-soft);
+  background: rgba(255, 253, 246, 0.62);
+  color: var(--ink-3);
+}
+
+/* The clipboard the tickets sit on. */
+@media (min-width: 900px), (max-height: 520px) and (min-width: 700px) {
+  .paper .game-screen .game-bottom-bar {
+    border: 1.5px solid var(--ink) !important;
+    background-color: var(--paper-1) !important;
+    background-image: var(--paper-tex) !important;
+    box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3.5px var(--rule-soft), 0 4px 0 rgba(43, 33, 24, 0.12) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 1px dashed var(--rule-soft);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  /* Keep the desktop legacy !important plates on the paper tints. */
+  .paper .game-screen .game-bottom-bar .hud-icon {
+    border: 1.5px solid var(--ink) !important;
+    background-color: var(--ticket-tint, var(--paper-0)) !important;
+    background-image: var(--paper-tex) !important;
+    box-shadow: inset 0 4px 0 var(--ticket-edge, var(--rule-soft)), 0 2px 0 var(--rule-soft) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icon .icon-btn-label {
+    color: var(--ink-2) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar:not(.is-waiting-turn) .dice-primary {
+    border: 1.5px solid var(--ink-0) !important;
+    background-color: var(--mustard) !important;
+    background-image: var(--paper-tex) !important;
+    box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.42), 0 3px 0 var(--ink-2) !important;
+    color: var(--ink-0) !important;
+  }
+
+  .paper .game-screen .game-bottom-bar:not(.is-waiting-turn) .dice-primary .primary-label {
+    color: var(--ink-0) !important;
+  }
+}
+
+/* Desktop tickets are wider than tall: a 26px engraving + the 15px label fit. */
+@media (min-width: 900px) {
+  .paper .game-screen .game-bottom-bar .hud-cmd-card::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-property::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-dest::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-map::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-skill::before {
+    width: 25px;
+    height: 25px;
+  }
+
+  .paper .game-screen .game-bottom-bar .dice-primary .primary-icon {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Landscape phone: the tickets are 48px tall, so the engraving gets 18px. */
+@media (max-height: 520px) and (min-width: 700px) {
+  .paper .game-screen .game-bottom-bar .hud-cmd-card::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-property::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-dest::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-map::before,
+  .paper .game-screen .game-bottom-bar .hud-cmd-skill::before {
+    width: 18px;
+    height: 18px;
+  }
+
+  .paper .game-screen .game-bottom-bar .dice-primary .primary-icon {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* --- message window: cabinet card, wax seal, ribbon name ----------------- */
+
+.paper .msgwin {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 5px;
+  background-color: var(--paper-0);
+  background-image:
+    linear-gradient(180deg, rgba(255, 253, 246, 0.55), rgba(255, 253, 246, 0) 38%),
+    var(--paper-tex);
+  box-shadow:
+    inset 0 0 0 3px var(--paper-0),
+    inset 0 0 0 4px var(--rule-soft),
+    0 0 0 2px var(--paper-1),
+    0 0 0 3.5px var(--rule),
+    0 10px 22px rgba(43, 33, 24, 0.24);
+  color: var(--ink-0);
+}
+
+/* A vermilion seal is the satirical-newspaper signature; it hangs off the
+   frame so it never competes with the text. */
+.paper .msgwin::before {
+  content: '';
+  position: absolute;
+  inset: auto;
+  top: -17px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  background: var(--ui-orn-wax-seal) center / contain no-repeat;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Two small engravings below the frame, clear of the text and the ▼. */
+.paper .msgwin-body::before,
+.paper .msgwin-body::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  width: 26px;
+  height: 26px;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.paper .msgwin-body::before {
+  left: -8px;
+  background-image: var(--ui-orn-corner-tl);
+  transform: rotate(180deg);
+}
+
+.paper .msgwin-body::after {
+  right: -8px;
+  background-image: var(--ui-orn-corner-br);
+}
+
+/* The portrait column is a ticket stub: dashed tear line, laurel medallion. */
+.paper .msgwin-face {
+  border-right: 1px dashed var(--rule-soft);
+  background: var(--ui-orn-laurel) center 0 / 84px auto no-repeat;
+}
+
+.paper .msgwin-portrait {
+  border: 1.5px solid var(--ink-2);
+  border-radius: 2px;
+  background: var(--paper-3);
+}
+
+.paper .msgwin-mic {
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+/* Speaker plate: a clipped ribbon tag rather than a rounded pill. */
+.paper .msgwin-name {
+  border: 1px solid var(--msgwin-accent, var(--verm));
+  border-radius: 0;
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  font-weight: 800;
+  box-shadow: inset 0 -2px 0 rgba(43, 33, 24, 0.12);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%, 4px 50%);
+  transform: rotate(-1deg);
+}
+
+.paper .msgwin-text {
+  color: var(--ink-0);
+  text-shadow: none;
+  font-weight: 700;
+}
+
+.paper .msgwin-pager {
+  color: var(--ink-4);
+}
+
+.paper .msgwin-next,
+.paper .msgwin-next.is-ready,
+.paper .msgwin.is-manual-wait .msgwin-next {
+  color: var(--verm-2) !important;
+}
+
+/* --- phone sizing for the new medallions --------------------------------- */
+
+@media (max-width: 899px) {
+  .paper .game-screen .game-topbar .dest-chip .dest-icon,
+  .paper .game-screen .game-topbar .errand-chip .errand-icon {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .paper .game-screen .game-topbar .game-year-chip::before {
+    flex-basis: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon {
+    box-shadow: inset 0 3px 0 var(--ticket-edge, var(--rule-soft)), 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-bottom-bar .dice-primary .primary-icon {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* ============================================================================
+   130b — the pilot proper: the mockup's top bar, element by element.
+
+   M_pc.png reads left to right as a chain of engraved objects on one strip of
+   paper: portrait medallion with laurel + red bow, coin stacks, a red target
+   seal, a sun stamp on mustard, a scroll on a turquoise ribbon ticket, a
+   compass, four portrait tickets with colour rosettes, and a stamp menu.
+   We reproduce that chain with the portrait art we already have, the cut
+   ornament kit and CSS rings; no DOM is added, so the report-111 guarantees
+   (money never clipped, destination on one line, 44px chips) still hold.
+   ========================================================================== */
+
+:root {
+  --ui-orn-bow: url('/assets/ui/orn-bow.svg');
+}
+
+/* ---- the strip itself: a printed band with a torn bottom edge ---------- */
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar {
+    min-height: 76px;
+    padding: 8px 14px 10px;
+    background-color: var(--paper-1);
+    background-image: var(--paper-tex);
+    border-bottom: 1.5px solid var(--ink-0);
+    box-shadow: 0 5px 0 rgba(43, 33, 24, 0.1), 0 7px 0 rgba(43, 33, 24, 0.06);
+  }
+
+  /* A hairline above the bottom rule: the double ink rule of a newspaper. */
+  .paper .game-screen .game-topbar::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+
+  /* The deckle: a row of paper half-discs hanging under the band. */
+  .paper .game-screen .game-topbar::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -6px;
+    height: 7px;
+    background: var(--paper-1);
+    -webkit-mask: radial-gradient(circle at 6px 0, #000 4.6px, transparent 5.1px) 0 0 / 12px 7px repeat-x;
+    mask: radial-gradient(circle at 6px 0, #000 4.6px, transparent 5.1px) 0 0 / 12px 7px repeat-x;
+    pointer-events: none;
+  }
+}
+
+/* ---- every header ticket speaks the same paper language ---------------- */
+.paper .game-screen .game-topbar .game-chips .chip {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft), inset 0 0 0 2px rgba(255, 253, 246, 0.42);
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+/* The dashed inset rule is the perforation of a stamp. */
+.paper .game-screen .game-topbar .game-chips .chip::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed var(--rule-soft);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* ---- own player: medallion with laurel and bow, then the coin stack ---- */
+.paper .game-screen .game-topbar .player-plate {
+  min-height: 58px;
+  padding: 6px 12px 6px 8px !important;
+  border: 1.5px solid var(--ink-0);
+  border-left: 5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 3px 0 var(--rule-soft), inset 0 0 0 2px rgba(255, 253, 246, 0.45);
+  color: var(--ink-0);
+}
+
+.paper .game-screen .game-topbar .player-plate::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed var(--rule-soft);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-avatar {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--ink-0);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, var(--paper-0) 0 58%, var(--paper-2) 59%);
+  box-shadow:
+    0 0 0 2px var(--paper-0),
+    0 0 0 3.5px var(--mustard-2),
+    0 0 0 4.5px var(--ink-0),
+    0 3px 0 rgba(43, 33, 24, 0.18);
+  overflow: visible;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-avatar::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: var(--ui-orn-laurel) center / contain no-repeat;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-avatar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  width: 34px;
+  height: 20px;
+  transform: translateX(-50%);
+  background: var(--ui-orn-bow) center / contain no-repeat;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-avatar img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-name {
+  max-width: 118px;
+  color: var(--ink-0);
+  font-weight: 900;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-cash {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-0);
+  font-size: 18px;
+  line-height: 1.12;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+
+/* The money is a stack of engraved coins on a small cream medallion. */
+.paper .game-screen .game-topbar .player-plate .player-plate-cash::before {
+  content: '';
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--ink-2);
+  border-radius: 50%;
+  background-color: var(--paper-0);
+  background-image: var(--ui-ink-coins);
+  background-position: center;
+  background-size: 88% 88%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1.5px var(--paper-0), 0 1px 0 var(--rule-soft);
+}
+
+/* ---- destination: red target seal, torn slip, detachable steps stub ---- */
+.paper .game-screen .game-topbar .player-plate .player-plate-dest {
+  gap: 6px;
+  margin-left: 2px;
+  padding-left: 10px;
+  border-left: 1px dashed var(--rule);
+  min-width: 0;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-dest-icon {
+  display: inline-block;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--ink-0);
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      var(--verm-2) 0 21%,
+      var(--paper-0) 22% 39%,
+      var(--verm-2) 40% 55%,
+      var(--paper-0) 56% 69%,
+      var(--verm-2) 70% 100%
+    );
+  box-shadow: inset 0 0 0 1.5px var(--paper-0);
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  transform: rotate(-8deg);
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-dest-name {
+  flex: 0 1 auto;
+  min-width: 4.2em;
+  color: var(--ink-0);
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paper .game-screen .game-topbar .player-plate .player-plate-dest-steps {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--rule-soft);
+  border-left: 1px dashed var(--rule);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- date: mustard sun ticket ----------------------------------------- */
+.paper .game-screen .game-topbar .game-chips .chip.game-year-chip {
+  flex: 0 0 auto;
+  background-color: var(--mustard);
+  border-color: var(--ink-0);
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.42), 0 2px 0 var(--mustard-3);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.game-year-chip::before {
+  content: '';
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 50%;
+  background-color: var(--paper-0);
+  background-image: var(--ui-ink-sun);
+  background-position: center;
+  background-size: 92% 92%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px var(--paper-1);
+}
+
+/* ---- errand: scroll on a turquoise ribbon ticket ---------------------- */
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+  min-width: 0;
+  background-color: var(--sea-pale);
+  border-color: var(--ink-0);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 253, 246, 0.5),
+    inset 0 0 0 3.5px var(--sea-2),
+    0 2px 0 var(--sea-2);
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip::after {
+  border-color: rgba(30, 70, 66, 0.34);
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-icon {
+  display: inline-block;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--ink-2);
+  border-radius: 50%;
+  background-color: var(--paper-0);
+  background-image: var(--ui-ink-scroll);
+  background-position: center;
+  background-size: 88% 88%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1.5px var(--paper-0);
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+  max-width: 6.5em;
+  color: var(--ink-0);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-steps {
+  padding: 1px 6px;
+  border: 1px solid rgba(30, 70, 66, 0.3);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.55);
+  color: var(--ink-2);
+  font-size: 10.5px;
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+  padding: 1px 6px;
+  border: 1px solid var(--ink-3);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-0);
+  font-size: 10.5px;
+}
+
+/* The pilot brief asks for the reward on the ribbon ticket. The detour count
+   lives in the aria-label and the map's errand marker, so dropping the extra
+   pill buys the city name and the money their width back. */
+.paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-steps {
+  display: none;
+}
+
+/* ---- turn / timer: compass medallions -------------------------------- */
+.paper .game-screen .game-topbar .game-chips .chip.game-turn-chip {
+  flex: 0 0 auto;
+  background-color: var(--paper-1);
+  border-color: var(--ink-0);
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.game-turn-chip::before,
+.paper .game-screen .game-topbar .game-chips .chip.status-chip::before {
+  content: '';
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--ink-2);
+  border-radius: 50%;
+  background: var(--ui-orn-compass) center / 96% 96% no-repeat, var(--paper-0);
+  box-shadow: inset 0 0 0 1.5px var(--paper-0), 0 0 0 1px var(--rule-soft);
+}
+
+.paper .game-screen .game-topbar .game-chips .chip.status-chip {
+  background-color: var(--paper-1);
+  border-color: var(--ink-0);
+}
+
+/* ---- ranks: portrait medallions, colour rosettes, laurel for first ---- */
+.paper .game-screen .pc-topbar-ranking .rank-row,
+.paper .ranking-panel .rank-row {
+  border: 1.5px solid var(--ink-0) !important;
+  border-radius: 3px !important;
+  background-color: var(--paper-0) !important;
+  background-image: var(--paper-tex) !important;
+  color: var(--ink-0) !important;
+  box-shadow: 0 2px 0 var(--rule-soft) !important;
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-row::after,
+.paper .ranking-panel .rank-row::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed var(--rule-soft);
+  border-radius: 1px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-avatar,
+.paper .ranking-panel .rank-avatar {
+  position: relative;
+  overflow: visible;
+  border: 2px solid var(--seat-color, var(--sea));
+  background: radial-gradient(circle at 50% 32%, var(--paper-0) 0 60%, var(--paper-2) 61%);
+  box-shadow: 0 0 0 1.5px var(--paper-0), 0 0 0 2.5px var(--ink-2);
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-avatar img,
+.paper .ranking-panel .rank-avatar img {
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+
+/* The rosette is a pleated paper disc in the player's seat colour. */
+.paper .game-screen .pc-topbar-ranking .rank-avatar::after,
+.paper .ranking-panel .rank-avatar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 15px;
+  height: 15px;
+  transform: translateX(-50%) rotate(-6deg);
+  background:
+    radial-gradient(circle at 50% 50%, var(--paper-0) 0 16%, transparent 17%),
+    repeating-conic-gradient(from 0deg, var(--seat-color, var(--sea)) 0 15deg, var(--paper-3) 15deg 30deg);
+  clip-path: polygon(
+    50% 0, 61% 11%, 73% 5%, 78% 18%, 92% 18%, 89% 32%, 100% 40%,
+    92% 51%, 99% 63%, 85% 67%, 86% 81%, 71% 78%, 65% 91%, 54% 82%,
+    45% 96%, 36% 84%, 21% 88%, 19% 73%, 5% 69%, 11% 56%, 0 47%,
+    10% 37%, 4% 23%, 19% 24%, 25% 10%, 39% 17%
+  );
+  filter: drop-shadow(0 0 0.7px var(--ink-0));
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* First place: a laurel behind the portrait and a vermilion double rule. */
+.paper .game-screen .pc-topbar-ranking .rank-row:has(.rank-badge.rank-1),
+.paper .ranking-panel .rank-row:has(.rank-badge.rank-1) {
+  border-bottom: 3px double var(--verm-2) !important;
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-row:has(.rank-badge.rank-1) .rank-avatar::before,
+.paper .ranking-panel .rank-row:has(.rank-badge.rank-1) .rank-avatar::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: var(--ui-orn-laurel) center / contain no-repeat;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.paper .game-screen .pc-topbar-ranking .rank-badge,
+.paper .ranking-panel .rank-badge {
+  border: 1.5px solid var(--seat-color, var(--ink-2));
+  background: var(--paper-1);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  font-weight: 900;
+}
+
+/* ---- PC: the four portrait tickets are medals, not name plates ---------- */
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar {
+    gap: 7px;
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips {
+    gap: 5px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate {
+    grid-template-columns: 46px auto auto;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-name {
+    max-width: 96px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    width: 96px;
+    min-width: 96px;
+    min-height: 52px;
+    padding: 3px 4px;
+    gap: 4px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-badge {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+    z-index: 3;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-avatar {
+    width: 38px !important;
+    height: 38px !important;
+    flex: 0 0 38px !important;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-main {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-name-line {
+    display: none;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money-line {
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money {
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-coin {
+    display: none;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-menu {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    width: 14px;
+    height: 14px;
+    font-size: 9px;
+    z-index: 3;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+    max-width: 4.2em;
+  }
+
+  /* The destination is the mockup's torn slip: let the city use the room the
+     compact ranks just freed, while the steps stay a full, legible stub. */
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest-name {
+    min-width: 5.5em;
+    font-size: 13.5px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest-steps {
+    flex: 0 0 auto;
+    padding: 1px 4px;
+    font-size: 10.5px;
+  }
+}
+
+/* 1920 has room to spare: let the destination read as a name, not an initial. */
+@media (min-width: 1600px) {
+  .paper .game-screen .game-topbar .player-plate .player-plate-name {
+    max-width: 140px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash {
+    font-size: 20px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest-name {
+    min-width: 9em;
+    max-width: 240px;
+    font-size: 15px;
+  }
+}
+
+/* ---- menu: an engraved stamp button ---------------------------------- */
+.paper .game-screen .game-topbar .top-actions .icon-btn {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft), inset 0 0 0 2px rgba(255, 253, 246, 0.5);
+  color: var(--ink-0);
+}
+
+.paper .game-screen .game-topbar .top-actions .icon-btn::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed var(--rule-soft);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.paper .game-screen .game-topbar .top-actions .icon-btn svg {
+  color: var(--ink-0);
+}
+
+.paper .game-screen .game-topbar .top-actions .top-action-menu {
+  background-color: var(--mustard-pale);
+  box-shadow: 0 2px 0 var(--mustard-3), inset 0 0 0 2px rgba(255, 253, 246, 0.5);
+  transform: rotate(-1.5deg);
+}
+
+.paper .game-screen .game-topbar .top-actions .top-action-menu:hover {
+  filter: none;
+  transform: rotate(-1.5deg) translateY(-1px);
+}
+
+/* ---- command bar: tinted tickets with torn bottoms ------------------- */
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon {
+  position: relative;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--ticket-tint, var(--paper-0));
+  background-image: var(--paper-tex);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 253, 246, 0.42),
+    inset 0 4px 0 var(--ticket-edge, var(--rule-soft)),
+    0 2px 0 var(--rule-soft);
+  color: var(--ink-0);
+}
+
+/* A 4px torn fringe in the ticket's own tint, outside the frame. */
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: -4px;
+  height: 5px;
+  background: var(--ticket-tint, var(--paper-0));
+  -webkit-mask: radial-gradient(circle at 4px 0, #000 2.7px, transparent 3.2px) 0 0 / 8px 5px repeat-x;
+  mask: radial-gradient(circle at 4px 0, #000 2.7px, transparent 3.2px) 0 0 / 8px 5px repeat-x;
+  pointer-events: none;
+}
+
+.paper .game-screen .game-bottom-bar .hud-icons .hud-icon .icon-btn-label {
+  color: var(--ink-2);
+  font-weight: 800;
+}
+
+/* The five engagement tickets keep a cream medallion under the engraving. */
+.paper .game-screen .game-bottom-bar .hud-icons .hud-cmd-card::before,
+.paper .game-screen .game-bottom-bar .hud-icons .hud-cmd-property::before,
+.paper .game-screen .game-bottom-bar .hud-icons .hud-cmd-dest::before,
+.paper .game-screen .game-bottom-bar .hud-icons .hud-cmd-map::before,
+.paper .game-screen .game-bottom-bar .hud-icons .hud-cmd-skill::before {
+  border: 1px solid var(--rule-soft);
+  border-radius: 50%;
+  background-color: rgba(255, 253, 246, 0.62);
+  box-shadow: inset 0 0 0 1px rgba(255, 253, 246, 0.8);
+}
+
+/* Primary: mustard with a die medallion and a small wax stamp. */
+.paper .game-screen .game-bottom-bar .dice-primary {
+  position: relative;
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--mustard);
+  background-image: var(--paper-tex);
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.5), 0 3px 0 var(--mustard-3);
+  color: var(--ink-0);
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: 9px;
+  width: 24px;
+  height: 24px;
+  background: var(--ui-orn-wax-seal) center / contain no-repeat;
+  transform: rotate(8deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary .primary-icon {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 50%;
+  background-color: var(--paper-0);
+  background-image: var(--ui-ink-dice);
+  background-position: center;
+  background-size: 92% 92%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px var(--paper-1);
+  color: transparent;
+  font-size: 0;
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary .primary-label {
+  color: var(--ink-0);
+  font-weight: 900;
+}
+
+/* ---- message window: cabinet card with a sealed corner ---------------- */
+.paper .msgwin {
+  border: 2px solid var(--ink-0);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 3px var(--paper-0),
+    inset 0 0 0 4px var(--ink-3),
+    0 0 0 2px var(--paper-1),
+    0 0 0 3.5px var(--rule),
+    0 10px 22px rgba(43, 33, 24, 0.24);
+}
+
+.paper .msgwin::before {
+  top: -16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 1px rgba(43, 33, 24, 0.22));
+}
+
+.paper .msgwin-face {
+  background: var(--ui-orn-laurel) center 6px / 92px auto no-repeat;
+}
+
+.paper .msgwin-name {
+  box-shadow: 0 2px 0 rgba(43, 33, 24, 0.14);
+}
+
+/* ---- phone: stack the same chain into three readable rows -------------- */
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar .game-chips {
+    flex-wrap: wrap;
+    gap: 3px;
+    row-gap: 4px;
+    overflow: visible;
+  }
+
+  /* Destination gets a full row: the longest city stays on one line. */
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip {
+    order: -1;
+    flex: 1 0 100%;
+    min-width: 0;
+    min-height: 44px;
+    justify-content: flex-start;
+    background-color: var(--paper-0);
+    border-color: var(--ink-0);
+    box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.45), 0 2px 0 var(--rule-soft);
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-icon {
+    display: inline-block;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--ink-0);
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle at 50% 50%,
+        var(--verm-2) 0 21%,
+        var(--paper-0) 22% 39%,
+        var(--verm-2) 40% 55%,
+        var(--paper-0) 56% 69%,
+        var(--verm-2) 70% 100%
+      );
+    box-shadow: inset 0 0 0 1.5px var(--paper-0);
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+    transform: rotate(-8deg);
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 900;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-distance {
+    flex: 0 0 auto;
+    border-left: 1px dashed var(--rule);
+    border-radius: 2px;
+    background: var(--paper-2);
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip {
+    order: 2;
+    flex: 0 0 auto;
+    min-height: 44px;
+    font-size: 10.5px !important;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip {
+    order: 3;
+    flex: 0 1 auto;
+    max-width: 10.5em;
+    min-height: 44px;
+    padding: 3px 7px;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    order: 4;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    max-width: none;
+    padding: 3px 7px;
+    gap: 4px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+    display: inline-block;
+    flex: 0 1 auto;
+    max-width: 5.5em;
+    font-size: 10px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-steps,
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    display: inline-block;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip::before {
+    flex-basis: 22px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip::before {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The taller header pushes the portrait row down. */
+  .paper .game-screen .ranking-panel {
+    top: calc(152px + var(--safe-top));
+  }
+
+  .paper .game-screen .ranking-panel .rank-row {
+    min-height: 52px;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar {
+    --avatar-size: 40px !important;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar::after {
+    bottom: -5px;
+    width: 13px;
+    height: 13px;
+  }
+
+  /* Phone own block: keep the medallion, shrink the hanging bow. */
+  .paper .game-screen .game-topbar .player-plate {
+    min-height: 46px;
+    padding: 3px 8px 3px 5px !important;
+    border-left-width: 4px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar {
+    width: 38px;
+    height: 38px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar::before {
+    inset: -7px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar::after {
+    bottom: -8px;
+    width: 27px;
+    height: 16px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash {
+    gap: 4px;
+    font-size: 15px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash::before {
+    flex-basis: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-name {
+    max-width: 74px;
+    font-size: 11px;
+  }
+
+  .paper .game-screen .game-topbar .top-actions .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .paper .game-screen .game-topbar .top-actions .top-action-menu {
+    background-color: var(--mustard-pale);
+  }
+}
+
+/* Landscape phone: one chip row, no extra height (report 111's 390px case). */
+@media (max-width: 899px) and (max-height: 520px) {
+  .paper .game-screen .game-topbar .game-chips .chip {
+    min-height: 36px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-name {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar::after {
+    width: 26px;
+    height: 15px;
+    bottom: -6px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash {
+    font-size: 14px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash::before {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip::before,
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip::before {
+    flex-basis: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Seven tickets share 348px on the phone. Equal fractions and an 8px label
+   keep every name whole; the 20px engraving above it carries the identity. */
+@media (max-width: 899px) {
+  .paper .game-screen .game-bottom-bar .hud-icons {
+    display: flex;
+    gap: 3px;
+    width: 100%;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 2px 1px;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon .icon-btn-label,
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon .comm-fab-label {
+    font-size: 8px;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon::before {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* ---- contrast: the small labels sit on mustard and pale stock ---------- */
+.paper .game-screen .game-topbar .top-actions .icon-btn .icon-btn-label {
+  color: var(--ink-2);
+}
+
+.paper .game-screen .game-bottom-bar .dice-primary .pc-key-hint {
+  border: 1px solid var(--rule-soft);
+  background: rgba(255, 253, 246, 0.72);
+  color: var(--ink-0);
+}
+
+.paper .msgwin-pager {
+  color: var(--ink-3);
+}
+
+/* ============================================================================
+   130c — send-back 1.
+
+   The three-row phone header ate map area; the landscape rank row sat under the
+   player plate; and at 1280 the errand truncated while the rank column kept a
+   gap. This block keeps the pilot motifs but restores the old density:
+   - phone: one chip row (date / turn / destination / errand) under the player,
+     the rank row 14px higher than report 119;
+   - landscape: the rank row starts below the topbar, gear/help fold into the
+     menu, and the own block gets 210px so the name keeps 4+ characters;
+   - desktop: the chips column takes the 1fr slack, and the errand grows into it.
+   ========================================================================== */
+
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar {
+    grid-template-columns: auto minmax(min-content, 1fr) auto min-content auto;
+  }
+
+  .paper .game-screen .game-topbar .game-chips {
+    justify-content: flex-start;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  /* The errand is the mockup's long ribbon: it absorbs the slack the rank
+     column used to leave empty, and only ellipsises when the row is full. */
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    flex: 1 1 auto;
+    min-width: 9em;
+    max-width: 360px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+    max-width: 11em;
+    min-width: 0;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest-name {
+    max-width: 9em;
+  }
+}
+
+/* ---- phone: one chip row, rank row 14px higher than the old header ------ */
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar .game-chips {
+    flex-wrap: nowrap;
+    gap: 3px;
+    row-gap: 0;
+    height: 34px;
+    overflow: visible;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip {
+    order: 0;
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 2px 5px;
+    justify-content: flex-start;
+    gap: 3px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-icon {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 10.5px;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-distance {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 1px 4px;
+    border-left: 1px dashed var(--rule);
+    background: var(--paper-2);
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip {
+    order: 0;
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 2px 5px;
+    font-size: 9.5px !important;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip {
+    order: 0;
+    flex: 0 1 auto;
+    max-width: 6.6em;
+    min-height: 34px;
+    padding: 2px 5px;
+    font-size: 9px;
+    gap: 3px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    order: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 34px;
+    max-width: none;
+    padding: 2px 5px;
+    gap: 3px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name,
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-steps {
+    display: none;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    display: inline-block;
+    padding: 1px 4px;
+    font-size: 9px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip::before,
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip::before {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-icon {
+    flex-basis: 19px;
+    width: 19px;
+    height: 19px;
+  }
+
+  /* Header bottom is 84px (46 player + 4 + 34 chips); the rank row starts at
+     94 and is 44 tall, so the stack ends at 138 instead of the old 152. */
+  .paper .game-screen .ranking-panel {
+    top: calc(94px + var(--safe-top));
+  }
+
+  .paper .game-screen .ranking-panel .rank-row {
+    min-height: 44px;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar {
+    --avatar-size: 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+    flex: 0 0 34px !important;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar::after {
+    bottom: -4px;
+    width: 11px;
+    height: 11px;
+  }
+
+  .paper .game-screen .ranking-panel .rank-row:has(.rank-badge.rank-1) .rank-avatar::before {
+    inset: -6px;
+  }
+}
+
+/* ---- landscape: nothing overlaps; the rank row starts under the bar ----- */
+@media (max-width: 899px) and (max-height: 520px) {
+  /* The rank chips used to start at 50px, on top of the 58px player bar. */
+  .paper .game-screen .ranking-panel {
+    top: calc(68px + var(--safe-top));
+  }
+
+  .paper .game-screen .ranking-panel .rank-row {
+    min-height: 40px;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar {
+    --avatar-size: 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+    flex: 0 0 30px !important;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar::after {
+    bottom: -4px;
+    width: 10px;
+    height: 10px;
+  }
+
+  /* Fold gear/help into the menu so the own block keeps the name width. */
+  .paper .game-screen .game-topbar .top-actions .top-action-secondary {
+    display: none !important;
+  }
+
+  .paper .game-screen .game-topbar .player-plate {
+    flex: 0 0 210px;
+    min-width: 210px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-name {
+    max-width: 72px;
+    font-size: 11px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash {
+    font-size: 14px;
+    gap: 3px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash::before {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  /* The paper landscape rule hid the remaining-marker; keep it now that the
+     destination has the width. */
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-distance {
+    display: inline-flex !important;
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip {
+    gap: 3px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    flex: 0 0 auto;
+    max-width: 7.5em;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+    display: none;
+  }
+}
+
+/* Send-back 1: the phone status keeps its whole label beside the compass. */
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip {
+    max-width: 8.2em;
+    padding: 2px 4px;
+    font-size: 8.5px;
+    gap: 2px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip::before {
+    flex-basis: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Send-back 1 follow-up: reserve the destination inside the plate at 1280,
+   and let the 12.3兆 phone reward fit its ticket. */
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar .player-plate {
+    min-width: 360px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest {
+    min-width: min-content;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest-name {
+    min-width: 4.2em;
+  }
+}
+
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    padding: 1px 3px;
+    font-size: 8px;
+    letter-spacing: -0.02em;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    overflow: hidden;
+  }
+}
+
+/* Send-back 1 gate fixes: the rank ticket must hold the widest money label,
+   and the phone/landscape errand must never shrink its reward. */
+@media (min-width: 900px) {
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    width: 104px;
+    min-width: 104px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    flex: 0 0 34px !important;
+  }
+}
+
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    font-size: 8px;
+    padding: 1px 3px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-icon {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+  }
+}
+
+@media (max-width: 899px) and (max-height: 520px) {
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    flex: 0 0 auto;
+    max-width: 9.5em;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    font-size: 8.5px !important;
+    padding: 1px 3px !important;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-icon {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* Send-back 1 gate fix 2: the 1280 rank ticket was 1px too narrow for
+   「1,234億」 once the 1fr chips column took the slack. */
+@media (min-width: 900px) {
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    width: 100px;
+    min-width: 100px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money {
+    font-size: 10px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-dest-name {
+    max-width: 7.5em;
+  }
+}
+
+/* Send-back 1 gate fix 3: the chips column's min-content must not include the
+   full errand name, otherwise the 12.3兆 rank money pushes the panel offscreen.
+   The name grows inside the 1fr slack and ellipsises only when it runs out. */
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    min-width: 0;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-row {
+    width: 98px;
+    min-width: 98px;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money {
+    font-size: 10px;
+  }
+}
+
+/* ============================================================================
+   130d — send-back 2: two compact chip rows on the phone.
+
+   Requirement: destination full up to 7 chars (>=6 when longer) with the
+   remaining squares; errand city >=4 chars plus the reward; no chip label
+   clipped; rank row bottom <=160px.
+
+   Row A = date + destination (destination gets ~262px).
+   Row B = turn + errand (turn is content-sized; the errand takes the rest).
+   Heights: 44 player + 4 gap + 34 + 2 + 34 = 118; rank 120..160.
+   ========================================================================== */
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar {
+    gap: 4px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate {
+    min-height: 44px;
+    height: 44px;
+    padding: 2px 7px 2px 4px !important;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-cash {
+    font-size: 15px;
+  }
+
+  .paper .game-screen .game-topbar .player-plate .player-plate-name {
+    font-size: 11px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips {
+    flex-wrap: wrap;
+    gap: 3px;
+    row-gap: 2px;
+    height: auto;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip {
+    min-height: 34px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip {
+    order: 0;
+    flex: 0 0 auto;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip {
+    order: 1;
+    flex: 1 1 200px;
+    min-height: 34px;
+    padding: 2px 6px;
+    gap: 4px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-icon {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11px;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip .dest-distance {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 1px 4px;
+    border-left: 1px dashed var(--rule);
+    background: var(--paper-2);
+    font-size: 10px;
+    line-height: 1.3;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip {
+    order: 2;
+    flex: 0 0 auto;
+    max-width: none;
+    min-height: 34px;
+    padding: 2px 5px;
+    font-size: 8.5px;
+    gap: 3px;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    order: 3;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    min-height: 34px;
+    padding: 2px 6px;
+    gap: 4px;
+    overflow: visible;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-name {
+    display: inline-block;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-bonus {
+    display: inline-block;
+    flex: 0 0 auto;
+    padding: 1px 3px;
+    font-size: 8.5px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-steps {
+    display: none;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-icon {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.game-year-chip::before,
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip::before {
+    flex-basis: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .paper .game-screen .ranking-panel {
+    top: calc(120px + var(--safe-top));
+  }
+
+  .paper .game-screen .ranking-panel .rank-row {
+    min-height: 40px;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar {
+    --avatar-size: 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+    flex: 0 0 30px !important;
+  }
+
+  .paper .game-screen .ranking-panel .rank-avatar::after {
+    bottom: -3px;
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* Send-back 2 height budget: 2px top + 118 header + 40 rank = 160px, with the
+   rank row starting exactly at the header's bottom (no overlap). */
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar {
+    top: calc(2px + var(--safe-top));
+  }
+
+  .paper .game-screen .ranking-panel {
+    top: calc(120px + var(--safe-top));
+  }
+}
+
+/* Send-back 2: the landscape status chip was still capped at 92px; let its
+   full 「あなたの番」 fit and let the destination give up the few pixels. */
+@media (max-width: 899px) and (max-height: 520px) {
+  .paper .game-screen .game-topbar .game-chips .chip.status-chip {
+    max-width: none;
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* ============================================================================
+   140 — full-screen ornament expansion.
+
+   The pilot's language (cream stock, double ink rule, corner engravings,
+   ribbon heads, paper tickets) is applied to the remaining screens. FxD's
+   year-end ceremony (fx-ceremony.css: drumroll, leader stamp, coronation) and
+   EndingTalk's ending stage (endingTalk.css) keep their own animated layers;
+   this block only paints the paper around them, never their .fx-* / .ending-talk-*
+   selectors.
+
+   Priority fix: the msgwin wax seal sat on the first text line on phones. It
+   now hangs fully above the frame, clear of the text box.
+   ========================================================================== */
+
+.paper .msgwin::before {
+  top: -40px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+}
+
+/* ---- every dialog / sheet is a cabinet card ---------------------------- */
+.paper .modal-panel,
+.paper .city-sheet,
+.paper .cards-dialog,
+.paper .catalog-dialog,
+.paper .info-dialog,
+.paper .discard-dialog,
+.paper .buyout-panel,
+.paper .shop-modal .modal-panel,
+.paper .save-slots .modal-panel,
+.paper .yearend-modal .modal-panel {
+  border: 2px solid var(--ink-0);
+  border-radius: 4px;
+  background-color: var(--paper-0);
+  background-image:
+    var(--ui-orn-corner-tl),
+    var(--ui-orn-corner-br),
+    var(--paper-tex);
+  background-position: 3px 3px, calc(100% - 3px) calc(100% - 3px), 0 0;
+  background-size: 34px 34px, 34px 34px, auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  box-shadow:
+    inset 0 0 0 3px var(--paper-0),
+    inset 0 0 0 4.5px var(--rule-soft),
+    0 0 0 2px var(--paper-1),
+    0 0 0 3.5px var(--ink-0),
+    0 14px 30px rgba(43, 33, 24, 0.3);
+  color: var(--ink-0);
+}
+
+.paper .modal-head,
+.paper .city-sheet-head,
+.paper .cards-dialog-head,
+.paper .catalog-dialog-head,
+.paper .shop-modal .modal-head,
+.paper .save-slots .modal-head,
+.paper .yearend-modal .modal-head {
+  background-color: var(--paper-1);
+  background-image:
+    var(--ui-orn-corner-tl),
+    var(--ui-orn-corner-tr),
+    var(--paper-tex);
+  background-position: 1px 1px, calc(100% - 1px) 1px, 0 0;
+  background-size: 26px 26px, 26px 26px, auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  border-bottom: 0;
+  box-shadow:
+    inset 0 4px 0 var(--verm-2),
+    0 1px 0 var(--ink-0),
+    0 5px 0 -2px var(--paper-1),
+    0 6px 0 -2px var(--rule-soft);
+}
+
+.paper .modal-title,
+.paper .city-sheet-title,
+.paper .cards-dialog-title,
+.paper .catalog-dialog-title,
+.paper .shop-modal .modal-title,
+.paper .yearend-modal .modal-title {
+  font-family: var(--font-heading);
+  color: var(--ink-0);
+  letter-spacing: 0.04em;
+}
+
+.paper .modal-foot,
+.paper .city-sheet-footer,
+.paper .shop-modal .modal-foot,
+.paper .save-slots .modal-foot {
+  border-top: 1px dashed var(--rule);
+  background-color: var(--paper-1);
+  background-image: var(--paper-tex);
+}
+
+/* ---- rows, cards, tickets inside the dialogs -------------------------- */
+.paper .modal-body .card,
+.paper .card-item,
+.paper .shop-card,
+.paper .save-card,
+.paper .seat-card,
+.paper .char-card,
+.paper .lobby-seat,
+.paper .city-mod-row,
+.paper .property-row,
+.paper .roster-row {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 2px 0 var(--rule-soft);
+  color: var(--ink-0);
+}
+
+.paper .shop-card:hover,
+.paper .save-card:hover,
+.paper .seat-card:hover,
+.paper .char-card:hover,
+.paper .lobby-seat:hover,
+.paper .card-item:hover,
+.paper .city-mod-row:hover {
+  background-color: var(--paper-2);
+  border-color: var(--ink-0);
+}
+
+.paper .seat-card.is-selected,
+.paper .char-card.is-selected,
+.paper .seat-card[aria-pressed='true'],
+.paper .lobby-seat.is-self {
+  border-color: var(--verm-2);
+  box-shadow: 0 0 0 2px var(--verm-pale), 0 2px 0 var(--rule-soft);
+}
+
+.paper .save-card.is-empty,
+.paper .lobby-seat-open {
+  background-color: var(--paper-3);
+  border-style: dashed;
+}
+
+.paper .shop-price-tag,
+.paper .save-chip,
+.paper .city-mod-row-mult {
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+/* ---- setup / character select / lobby --------------------------------- */
+.paper .setup-panel,
+.paper .lobby-room,
+.paper .lobby-seats-panel,
+.paper .lobby-settings,
+.paper .lobby-start,
+.paper .lobby-chat-panel {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--paper-0);
+  background-image:
+    var(--ui-orn-corner-tl),
+    var(--ui-orn-corner-br),
+    var(--paper-tex);
+  background-position: 3px 3px, calc(100% - 3px) calc(100% - 3px), 0 0;
+  background-size: 30px 30px, 30px 30px, auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  box-shadow: inset 0 0 0 2.5px var(--paper-0), inset 0 0 0 4px var(--rule-soft), 0 3px 0 var(--rule-soft);
+  color: var(--ink-0);
+}
+
+.paper .setup-panel-head,
+.paper .lobby-panel-head,
+.paper .lobby-seat-head {
+  border-bottom: 1px dashed var(--rule);
+  color: var(--ink-2);
+}
+
+.paper .setup-start,
+.paper .setup-mobile-start,
+.paper .lobby-start-btn,
+.paper .lobby-bottom-start {
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background-color: var(--mustard);
+  background-image: var(--paper-tex);
+  color: var(--ink-0);
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.42), 0 3px 0 var(--mustard-3);
+  text-shadow: none;
+}
+
+/* ---- event stage frame (art and choice layout untouched) -------------- */
+.paper .event-panel {
+  border: 2px solid var(--ink-0);
+  border-radius: 4px;
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow:
+    inset 0 0 0 3px var(--paper-0),
+    inset 0 0 0 4.5px var(--rule-soft),
+    0 0 0 2px var(--paper-1),
+    0 0 0 3.5px var(--ink-0),
+    0 14px 30px rgba(43, 33, 24, 0.3);
+}
+
+.paper .event-panel .event-ribbon {
+  background-color: var(--paper-1);
+  background-image: var(--ui-orn-corner-tl), var(--ui-orn-corner-tr), var(--paper-tex);
+  background-position: 1px 1px, calc(100% - 1px) 1px, 0 0;
+  background-size: 24px 24px, 24px 24px, auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  box-shadow: inset 0 4px 0 var(--verm-2), 0 1px 0 var(--ink-0);
+}
+
+.paper .event-panel .event-card {
+  border: 1.5px solid var(--ink-0);
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+}
+
+.paper .event-panel .event-choice {
+  border: 1.5px solid var(--ink-0);
+  background-color: var(--paper-0);
+  background-image: var(--paper-tex);
+}
+
+/* ---- year-end settlement (FxD fx-ceremony untouched) ------------------ */
+.paper .yearend-modal .modal-panel {
+  border: 2px solid var(--ink-0);
+}
+
+.paper .yearend-modal .yearend-headline,
+.paper .yearend-modal .yearend-row,
+.paper .yearend-modal .yearend-table {
+  color: var(--ink-0);
+}
+
+.paper .yearend-modal .yearend-row {
+  border-bottom: 1px dashed var(--rule-soft);
+}
+
+.paper .yearend-modal .yearend-ack {
+  border: 1.5px solid var(--ink-0) !important;
+  background-color: var(--mustard) !important;
+  background-image: var(--paper-tex) !important;
+  color: var(--ink-0) !important;
+}
+
+/* ---- result screen (EndingTalk ending stage untouched) ---------------- */
+.paper .result-panel,
+.paper .result-chart-card,
+.paper .result-winner {
+  border: 2px solid var(--ink-0);
+  border-radius: 4px;
+  background-color: var(--paper-0);
+  background-image: var(--ui-orn-corner-tl), var(--ui-orn-corner-br), var(--paper-tex);
+  background-position: 3px 3px, calc(100% - 3px) calc(100% - 3px), 0 0;
+  background-size: 30px 30px, 30px 30px, auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  box-shadow: inset 0 0 0 3px var(--paper-0), inset 0 0 0 4.5px var(--rule-soft), 0 3px 0 var(--rule-soft);
+}
+
+.paper .result-screen .result-row {
+  border-bottom: 1px dashed var(--rule-soft);
+}
+
+/* ---- toast / small stamps --------------------------------------------- */
+.paper .toast,
+.paper .toast-host > * {
+  border: 1.5px solid var(--ink-0);
+  background-color: var(--paper-0);
+  background-image: var(--ui-orn-corner-tl), var(--paper-tex);
+  background-position: 1px 1px, 0 0;
+  background-size: 20px 20px, auto;
+  background-repeat: no-repeat, repeat;
+  border-radius: 3px;
+  color: var(--ink-0);
+}
+
+/* Expansion contrast: 0 warnings. Green figures darken to clear 4.5:1 on the
+   cream stock; the event ribbon carries ink on its paper head. */
+.paper .property-income,
+.paper .property-yield {
+  color: #46602b;
+}
+
+.paper .event-panel .event-ribbon-title {
+  color: var(--ink-0);
+  text-shadow: none;
+}
+
+.paper .event-panel .event-ribbon-title .event-ribbon-kicker {
+  color: var(--ink-2);
+}
+
+/* Event ribbon: keep the stage's red ribbon with cream type. The paper card
+   below carries the expanded frame; the ribbon itself stays warm and crisp at
+   every phase (intro / choices / CPU / result), >= 4.5:1. */
+.paper .event-panel .event-ribbon {
+  background-color: var(--verm-2);
+  background-image: none;
+  box-shadow: inset 0 4px 0 var(--ink-0), 0 1px 0 var(--ink-0);
+}
+
+.paper .event-panel .event-ribbon-title {
+  color: #fff8ef !important;
+  text-shadow: 0 1px 0 rgba(60, 20, 10, 0.35);
+}
+
+.paper .event-panel .event-ribbon-icon,
+.paper .event-panel .event-ribbon-kicker {
+  color: #fff8ef !important;
+}
+
+.paper .event-panel .event-ribbon .event-comm .icon-btn {
+  border-color: rgba(255, 248, 239, 0.7);
+  background: rgba(43, 33, 24, 0.18);
+  color: #fff8ef;
+}

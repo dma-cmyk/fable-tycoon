@@ -4,6 +4,7 @@ import type { DialogueLine, Fx, GameData, GameState, LineKey, TurnLines } from '
 import { netWorth } from './economy';
 import { nodeForCity } from './graph';
 import { effectiveDistance, nodeRealm } from './realm';
+import { isFinalYearActive } from './years';
 
 /** Emits a fixed character voice line (`lineKey`) for a player. */
 export function sayCharacterLine(
@@ -94,7 +95,7 @@ function primarySituation(data: GameData, state: GameState, playerId: number): T
  * `normal` so the situational lines stay special. Both splits are hash-based (no rng).
  */
 export function pickTurnSituation(data: GameData, state: GameState, playerId: number): TurnSituation {
-  const finalYear = state.year === state.config.years;
+  const finalYear = isFinalYearActive(state);
   if (finalYear && hash32(`${state.round}:${playerId}:final-year`) % 2 === 0) return 'final';
   const situation = primarySituation(data, state, playerId);
   if (situation === null) return 'normal';

@@ -6,7 +6,12 @@ import type { PublicState } from '../core/engine';
 export { ALLOWED_YEARS };
 export type { PublicState };
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * Wire version. v2 (2026-11-29): ALLOWED_YEARS gains 30/50/99/0 (0 = 無制限) and GameState gains
+ * `finalYear` + the `end_game` action. A v1 client would treat years=0 as "final year from year 1"
+ * and show `1 / 0` turns, so the room must refuse it with a clear version-mismatch message.
+ */
+export const PROTOCOL_VERSION = 2;
 export const MAX_SEATS = 4;
 
 export type AllowedYears = (typeof ALLOWED_YEARS)[number];

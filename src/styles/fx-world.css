@@ -1,0 +1,503 @@
+/* Slice C — board and camera effects.
+   F08 goal fireworks + prize placard, F17 landing ring, F20 movement dust,
+   F22 month-flip season burst, F24 turn spotlight, F21 destination-roulette slam.
+
+   Newspaper stationery only: cream stock, ink rules, vermilion stamps, warm flat colour.
+   Only transform / opacity animate: no filter, no backdrop-filter, no animated box-shadow. */
+
+/* ---------------------------------------------------------------- F08 goal placard */
+
+.fx-goal-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation:
+    fx-goal-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1) var(--fx-goal-delay, 350ms) both,
+    fx-goal-out 220ms ease-in var(--fx-goal-out-delay, 1350ms) forwards;
+}
+
+@keyframes fx-goal-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fx-goal-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+/* The printed firework behind the placard: a soft paper halo so the ink rays read against the
+   busy map, plus eight ink rays fading at their tips. Static art (one scale-in), so one
+   composited layer. */
+.fx-goal-burst {
+  position: absolute;
+  left: calc(50% - 210px);
+  top: calc(50% - 150px);
+  width: 420px;
+  height: 300px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(247, 239, 221, 0.82) 0%,
+    rgba(247, 239, 221, 0.5) 42%,
+    rgba(247, 239, 221, 0) 72%
+  );
+  animation:
+    fx-goal-burst-in 260ms ease-out var(--fx-goal-delay, 350ms) both,
+    fx-goal-burst-out 300ms ease-in var(--fx-goal-out-delay, 1350ms) forwards;
+}
+
+@keyframes fx-goal-burst-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+@keyframes fx-goal-burst-out {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+.fx-goal-ray {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 215px;
+  margin-left: -3px;
+  background: linear-gradient(
+    to bottom,
+    rgba(176, 127, 23, 0) 0%,
+    rgba(176, 127, 23, 0) 46%,
+    rgba(176, 127, 23, 0.62) 62%,
+    rgba(176, 127, 23, 0.95) 78%,
+    rgba(176, 127, 23, 0.2) 94%,
+    rgba(176, 127, 23, 0) 100%
+  );
+  transform-origin: 50% 0;
+  transform: rotate(calc(var(--i, 0) * 36deg));
+}
+
+.fx-goal-plate {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(100% - 10px);
+  padding: 8px 18px 9px;
+  background-color: var(--paper-0, #f7efdd);
+  background-image: var(--paper-tex);
+  color: var(--ink-0, #241a12);
+  border: 1.5px solid var(--rule, #3a2a1c);
+  box-shadow:
+    0 0 0 3px var(--paper-1, #f3e9d2),
+    0 0 0 4.5px var(--rule, #3a2a1c),
+    0 10px 22px rgba(43, 33, 24, 0.3);
+  text-align: center;
+}
+
+.fx-goal-kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-family: var(--font-heading, serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--ink-3, #57442f);
+}
+
+.fx-goal-kicker-label {
+  font-weight: 800;
+  color: var(--verm, #d2412f);
+}
+
+.fx-goal-kicker-sub {
+  white-space: nowrap;
+}
+
+.fx-goal-city {
+  display: block;
+  max-width: 100%;
+  font-family: var(--font-heading, serif);
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  animation: fx-goal-city-slam 240ms cubic-bezier(0.2, 1.5, 0.4, 1) var(--fx-goal-delay, 350ms) both;
+}
+
+@keyframes fx-goal-city-slam {
+  0% {
+    opacity: 0.2;
+    transform: scale(1.32);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.fx-goal-rule {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin: 3px 0 3px;
+  border-top: 1px solid var(--rule, #3a2a1c);
+  border-bottom: 1px solid var(--rule-soft, rgba(43, 33, 24, 0.34));
+}
+
+.fx-goal-bonus-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fx-goal-bonus-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--ink-3, #57442f);
+}
+
+.fx-goal-bonus {
+  font-family: var(--font-number, sans-serif);
+  font-size: clamp(20px, 6.2vw, 28px);
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--mustard-3, #8a6210);
+  font-variant-numeric: tabular-nums;
+  animation: fx-goal-bonus-in 200ms ease-out var(--fx-goal-bonus-delay, 530ms) both;
+}
+
+@keyframes fx-goal-bonus-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.fx-goal-stamp {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  padding: 0 7px 1px;
+  border: 2.5px double var(--verm, #d2412f);
+  border-radius: 2px;
+  background: rgba(243, 233, 210, 0.5);
+  color: var(--verm, #d2412f);
+  font-family: var(--font-heading, serif);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  transform: rotate(-7deg);
+  transform-origin: 50% 50%;
+  animation: fx-goal-stamp 260ms cubic-bezier(0.2, 1.5, 0.4, 1) var(--fx-goal-stamp-delay, 650ms) both;
+}
+
+@keyframes fx-goal-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(1.9);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(1);
+  }
+}
+
+.fx-goal-card.is-instant,
+html[data-fx-intensity='calm'] .fx-goal-card,
+body.reduced-motion .fx-goal-card {
+  animation: none;
+}
+
+.fx-goal-card.is-instant .fx-goal-city,
+.fx-goal-card.is-instant .fx-goal-bonus,
+.fx-goal-card.is-instant .fx-goal-stamp,
+html[data-fx-intensity='calm'] .fx-goal-city,
+html[data-fx-intensity='calm'] .fx-goal-bonus,
+html[data-fx-intensity='calm'] .fx-goal-stamp,
+body.reduced-motion .fx-goal-city,
+body.reduced-motion .fx-goal-bonus,
+body.reduced-motion .fx-goal-stamp {
+  animation: none;
+  opacity: 1;
+}
+
+.fx-goal-card.is-instant .fx-goal-stamp,
+html[data-fx-intensity='calm'] .fx-goal-stamp,
+body.reduced-motion .fx-goal-stamp {
+  transform: rotate(-7deg);
+}
+
+html[data-fx-intensity='calm'] .fx-goal-burst,
+body.reduced-motion .fx-goal-burst {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- F17 landing ring */
+
+.fx-land-ring {
+  position: absolute;
+  width: var(--fx-ring-size, 44px);
+  height: var(--fx-ring-size, 44px);
+  margin-left: calc(var(--fx-ring-size, 44px) / -2);
+  margin-top: calc(var(--fx-ring-size, 44px) / -2);
+  border: 3px solid var(--fx-ring, var(--mustard, #d9a62e));
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: fx-land-ring var(--fx-land-dur, 320ms) cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+@keyframes fx-land-ring {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.7);
+  }
+  55% {
+    opacity: 0.75;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+.fx-land-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: var(--fx-ring-ink, var(--ink, #2b2118));
+  opacity: 0;
+  animation: fx-land-dot var(--fx-land-dur, 320ms) ease-out both;
+}
+
+@keyframes fx-land-dot {
+  0% {
+    opacity: 0.55;
+    transform: scale(1.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+html[data-fx-intensity='calm'] .fx-land-ring,
+html[data-fx-intensity='calm'] .fx-land-dot,
+body.reduced-motion .fx-land-ring,
+body.reduced-motion .fx-land-dot {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- F22 month flip */
+
+.fx-month-aura {
+  position: absolute;
+  box-sizing: border-box;
+  border: 4px double var(--fx-season, var(--green, #7d9a55));
+  border-radius: 18px;
+  transform-origin: 50% 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: fx-month-aura var(--fx-month-dur, 520ms) cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+@keyframes fx-month-aura {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.86);
+  }
+  60% {
+    opacity: 0.7;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+
+.fx-month-seal {
+  position: absolute;
+  display: inline-block;
+  padding: 2px 5px 3px;
+  border: 2px solid var(--fx-season, var(--green, #7d9a55));
+  border-radius: 2px;
+  background: var(--fx-season-pale, var(--paper-0, #f7efdd));
+  color: var(--ink-0, #241a12);
+  font-family: var(--font-heading, serif);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  transform: rotate(7deg);
+  animation: fx-month-seal 240ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes fx-month-seal {
+  0% {
+    opacity: 0;
+    transform: rotate(7deg) scale(1.5);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(7deg) scale(1);
+  }
+}
+
+.fx-month-seal.is-instant,
+html[data-fx-intensity='calm'] .fx-month-seal,
+body.reduced-motion .fx-month-seal {
+  animation: none;
+  opacity: 1;
+}
+
+html[data-fx-intensity='calm'] .fx-month-aura,
+body.reduced-motion .fx-month-aura {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- F24 turn spotlight */
+
+.fx-turn-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.fx-turn-spot-light {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(255, 246, 220, 0.7) 0%, rgba(255, 246, 220, 0) 58%),
+    radial-gradient(ellipse at 50% 50%, var(--fx-spot, #d9a62e) 0%, transparent 74%);
+  opacity: 0;
+  transform-origin: 50% 50%;
+  animation: fx-turn-spot var(--fx-turn-dur, 1200ms) ease-out both;
+}
+
+@keyframes fx-turn-spot {
+  0% {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+  22% {
+    opacity: var(--fx-turn-alpha, 0.5);
+    transform: scale(0.92);
+  }
+  55% {
+    opacity: var(--fx-turn-alpha, 0.5);
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+html[data-fx-intensity='calm'] .fx-turn-spot,
+body.reduced-motion .fx-turn-spot {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- F21 roulette slam */
+
+/* The reel already snaps with `reel-slam`; the city name gets its own heavier landing and the
+   landmark pops once it appears. Both are keyed on the overlay's existing `is-result` class,
+   so no extra JS state exists to fall out of sync. */
+.roulette-overlay.is-result .roulette-name {
+  display: inline-block;
+  transform-origin: 0 50%;
+  animation: fx-city-slam 260ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes fx-city-slam {
+  0% {
+    opacity: 0.25;
+    transform: scale(1.22);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.roulette-overlay.is-result .roulette-landmark:not([hidden]) {
+  display: block;
+  animation: fx-landmark-pop 200ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes fx-landmark-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+html[data-fx-intensity='calm'] .roulette-overlay.is-result .roulette-name,
+html[data-fx-intensity='calm'] .roulette-overlay.is-result .roulette-landmark,
+body.reduced-motion .roulette-overlay.is-result .roulette-name,
+body.reduced-motion .roulette-overlay.is-result .roulette-landmark {
+  animation: none;
+  opacity: 1;
+}

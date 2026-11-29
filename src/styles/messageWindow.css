@@ -381,3 +381,51 @@ spoken-line window. On phones those panels sit at the same bottom band, so the w
     bottom: calc(10px + var(--safe-bottom));
   }
 }
+
+/* 保持中（声待ち・読み下限・CPU の選択待ち）は、下端の細いバーが時間ぶん伸びる。
+   止まって見えないように、画面に動き続ける要素を 1 つ保つ。.msgwin 自体が
+   position: absolute なので、::after はその内側に収まる。 */
+.msgwin.is-holding::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(255, 210, 63, 0.35), var(--gold));
+  animation: msgwin-hold-fill var(--hold-ms, 1200ms) linear forwards;
+  pointer-events: none;
+}
+
+@keyframes msgwin-hold-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msgwin.is-holding::after {
+    animation: none;
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+}
+
+/* 物件購入の台詞: 購入シートより前（z-index 96 > modal 90）に出しつつ、シート下端の
+   購入ボタンを覆わないよう上段へ。タップは下のシートへ通す（pointer-events: none）。 */
+.msgwin.is-over-sheet {
+  top: calc(10px + var(--safe-top));
+  bottom: auto;
+  pointer-events: none;
+  cursor: default;
+}
+
+@media (max-width: 899px) {
+  .msgwin.is-over-sheet {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    width: auto;
+    transform: none;
+  }
+}

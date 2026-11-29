@@ -13,6 +13,15 @@ import './styles/piper.css';
 import './styles/cityMods.css';
 import './styles/eventVideo.css';
 import './styles/eventArt.css';
+import './styles/saveSlots.css';
+// Component modules also import their own stylesheets (mapScreen/skill/showdown/errand) and
+// those land AFTER main.ts's imports. Pull them in here first so the theme stays last.
+import './styles/mapScreen.css';
+import './styles/skill.css';
+import './styles/showdown.css';
+import './styles/errand.css';
+// Newspaper/engraving theme. Must stay last: it overrides the tokens and component rules above.
+import './styles/theme-paper.css';
 import { App } from './ui/app';
 import { continueAssetWarmup, loadingLine, startCriticalAssets, type PreloadProgress } from './ui/assetPreload';
 import { installImageResilience } from './ui/imageFallback';

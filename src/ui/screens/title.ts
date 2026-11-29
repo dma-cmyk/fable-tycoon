@@ -3,12 +3,14 @@ import { h, uiIcon } from '../dom';
 import { GAME_DATA } from '../../data/index';
 import { assetUrl, characterSprite } from '../format';
 import type { ScreenHandle } from './types';
+import { fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from '../fullscreen';
 
 export interface TitleCallbacks {
   onSolo: () => void;
   onHotseat: () => void;
   onOnline: () => void;
   onResume: () => void;
+  onSaves: () => void;
   onHelp: () => void;
   onSettings: () => void;
   onCredits: () => void;
@@ -55,10 +57,6 @@ export class TitleScreen implements ScreenHandle {
     });
 
     const mobileSky = h('div', { class: 'title-mobile-sky', attrs: { 'aria-hidden': 'true' } });
-    const mobileLogo = h('img', {
-      class: 'title-logo-mobile',
-      attrs: { src: assetUrl('assets/ui/logo.webp'), alt: '', draggable: 'false' },
-    });
     const logo = h(
       'div',
       { class: 'title-logo' },
@@ -86,8 +84,10 @@ export class TitleScreen implements ScreenHandle {
       callbacks.hasResume
         ? this.smallButton('hourglass', 'つづきから', callbacks.onResume, 'title-btn-resume')
         : null,
+      this.smallButton('treasure', 'セーブデータ', callbacks.onSaves),
       this.smallButton('help', '遊び方', callbacks.onHelp),
       this.smallButton('gear', '設定', callbacks.onSettings),
+      fullscreenSupported() ? this.fullscreenButton() : null,
       this.smallButton('trophy', 'クレジット', callbacks.onCredits),
     );
 
@@ -100,11 +100,9 @@ export class TitleScreen implements ScreenHandle {
     // 個別に絶対配置し、スマホは下部に縦積みして「つづきから」が増えても重ならないようにする。
     const menu = h('div', { class: 'title-menu' }, primary, secondary);
 
-    const desktopLogo = h('img', {
-      class: 'title-logo-desktop',
-      attrs: { src: assetUrl('assets/ui/logo.webp'), alt: '', draggable: 'false' },
-    });
-    this.el.append(keyart, shade, clouds, parade, mobileSky, mobileLogo, desktopLogo, logo, menu, footnote);
+    // The masthead is set in the headline face by theme-paper.css: the old glossy logo.webp
+    // plate no longer matches the paper look, so the text logo is the only masthead.
+    this.el.append(keyart, shade, clouds, parade, mobileSky, logo, menu, footnote);
 
     const startBgm = () => {
       Audio.bgm('title');
@@ -166,6 +164,21 @@ export class TitleScreen implements ScreenHandle {
       uiIcon(icon, icon, 'title-small-icon'),
       h('span', { text: label }),
     );
+  }
+
+  /** Label and icon follow the real state, so leaving with Esc or Android back updates it too. */
+  private fullscreenButton(): HTMLButtonElement {
+    const btn = this.smallButton('expand', '全画面', () => void toggleFullscreen(), 'title-btn-fullscreen');
+    const render = (on: boolean): void => {
+      btn.replaceChildren(
+        uiIcon(on ? 'shrink' : 'expand', on ? 'shrink' : 'expand', 'title-small-icon'),
+        h('span', { text: on ? '全画面をやめる' : '全画面' }),
+      );
+      btn.setAttribute('aria-pressed', String(on));
+    };
+    render(isFullscreen());
+    this.cleanup.push(onFullscreenChange(render));
+    return btn;
   }
 
   destroy(): void {

@@ -1,6 +1,7 @@
-import { Audio, voiceKeyOf } from '../../audio/audio';
+import { Audio } from '../../audio/audio';
 import {  annualIncome, netWorth, type PublicState } from '../../core/engine';
 import type {} from '../../core/types';
+import { plannedFinalYear, yearsLabel } from '../../core/years';
 import { GAME_DATA } from '../../data/index';
 import { avatar, h, uiIcon } from '../dom';
 import {
@@ -16,17 +17,13 @@ import { assetLegend, drawAssetChart } from '../components/assetChart';
 export interface ResultScreenOptions {
   state: PublicState;
   mode: 'local' | 'online';
-  isVoiceMuted: (seat: number) => boolean;
   onTitle: () => void;
   onRematch: () => void;
-  /** True when win/lose lines were already played by the engine's say fx. */
-  skipEndingVoice?: boolean;
 }
 
 export class ResultScreen {
   readonly el: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
-  private timeouts: number[] = [];
 
   constructor(options: ResultScreenOptions) {
     const { state } = options;
@@ -38,10 +35,16 @@ export class ResultScreen {
             .sort((a, b) => netWorth(GAME_DATA, state, b.id) - netWorth(GAME_DATA, state, a.id))
             .map((player) => player.id);
     const winner = state.players[ranking[0]];
-    const loser = state.players[ranking[ranking.length - 1]];
     const winnerCharacter = winner ? charsById.get(winner.characterId) : undefined;
     const winnerDisplayName = winner ? displayPlayerName(winner) : '—';
     const winnerNet = winner ? netWorth(GAME_DATA, state, winner.id) : 0;
+    const finalYear = plannedFinalYear(state);
+    const lengthLabel =
+      state.config.years > 0
+        ? yearsLabel(state.config.years)
+        : finalYear !== null
+          ? `無制限（第 ${state.year} 年で終了）`
+          : '無制限';
 
     const podium = h('div', { class: 'result-podium' });
     ranking.forEach((playerId, index) => {
@@ -164,7 +167,7 @@ export class ResultScreen {
           ),
           h('p', {
             class: 'result-badge-line',
-            text: `${state.config.years} 年 ・ ${state.players.length} 人 ・ 全 ${formatCompletedTurns(state.round, state.config.years, state.phase.t)} ターン`,
+            text: `${lengthLabel} ・ ${state.players.length} 人 ・ 全 ${formatCompletedTurns(state.round, state.config.years, state.phase.t, finalYear)} ターン`,
           }),
         ),
         h('section', { class: 'result-panel panel' }, h('h2', { class: 'section-title', text: '最終順位' }), podium),
@@ -204,38 +207,11 @@ export class ResultScreen {
       });
       this.resizeObserver.observe(canvas);
     });
-
-    if (!options.skipEndingVoice) {
-      this.timeouts.push(
-        window.setTimeout(() => {
-          void this.playEndingVoice(winner, loser, options.isVoiceMuted);
-        }, 700),
-      );
-    }
   }
 
   destroy(): void {
     this.el.remove();
     this.resizeObserver?.disconnect();
-    for (const timeout of this.timeouts) window.clearTimeout(timeout);
     Audio.stopVoice();
-  }
-
-  private async playEndingVoice(
-    winner: PublicState['players'][number] | undefined,
-    loser: PublicState['players'][number] | undefined,
-    isVoiceMuted: (seat: number) => boolean,
-  ): Promise<void> {
-    const winnerCharacter = winner ? charsById.get(winner.characterId) : undefined;
-    if (winner && winnerCharacter && !isVoiceMuted(winner.id)) {
-      await Audio.playVoice(voiceKeyOf(`char:${winnerCharacter.id}`), winnerCharacter.lines.win);
-    }
-    const gap = Promise.withResolvers<void>();
-    window.setTimeout(gap.resolve, 450);
-    await gap.promise;
-    const loserCharacter = loser ? charsById.get(loser.characterId) : undefined;
-    if (loser && loserCharacter && !isVoiceMuted(loser.id)) {
-      await Audio.playVoice(voiceKeyOf(`char:${loserCharacter.id}`), loserCharacter.lines.lose);
-    }
   }
 }

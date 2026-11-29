@@ -1,12 +1,7 @@
 import { Audio } from '../audio/audio';
 import type { LocalSetup } from '../net/local-session';
-import {
-  clearLocalSave,
-  createLocal,
-  hasLocalSave,
-  localSaveIssue,
-  resumeLocal,
-} from '../net/local-session';
+import { createLocal, hasLocalSave, localSaveIssue, resumeLocal } from '../net/local-session';
+import { listSaves, migrateLegacySave, onSaveIssue } from '../net/saveStore';
 import {
   createOnlineRoom,
   joinOnlineRoom,
@@ -25,10 +20,12 @@ import { SetupScreen } from './screens/setup';
 import { OnlineEntryScreen } from './screens/online-entry';
 import { LobbyScreen } from './screens/lobby';
 import { GameScreen } from './screens/game';
+import { openSaveManager, openSavePicker } from './components/saveSlots';
 import { openSettingsDialog } from './components/settingsDialog';
 import { openHelpDialog } from './components/helpDialog';
 import { openCreditsDialog } from './components/creditsDialog';
 import { setServiceWorkerNotice } from './serviceWorker';
+import { installFullscreen } from './fullscreen';
 import type { ScreenHandle, SetupMode } from './screens/types';
 import type { TransportInfo } from './screens/lobby';
 
@@ -51,15 +48,22 @@ export class App {
     this.toasts = new ToastHost();
     root.append(this.screenHost, this.modal.el, this.toasts.el);
     applyMotionPreference();
+    installFullscreen();
     watchHorizontalScroll();
     // Overlays focus their first control; snap back if that focus scrolled the page sideways.
     this.modal.onChange(() => resetHorizontalScroll());
+    onSaveIssue((message) => this.toasts.show(message, 'bad', 6000));
     this.installGlobalHandlers();
   }
 
   boot(): void {
     if (this.booted) return;
     this.booted = true;
+    // The pre-slot save becomes manual slot 「引きつぎ」 before the title decides what to show.
+    const migration = migrateLegacySave();
+    if (!migration.migrated && migration.error && listSaves().length === 0) {
+      this.toasts.show(migration.error.message, 'warn', 7000);
+    }
     const params = new URLSearchParams(location.search);
     const inviteroom = params.get('room');
     if (inviteroom) {
@@ -90,7 +94,10 @@ export class App {
       onSolo: () => this.showSetup('solo'),
       onHotseat: () => this.showSetup('hotseat'),
       onOnline: () => this.showOnlineEntry(),
-      onResume: () => this.resumeLocalGame(),
+      onResume: () => {
+        this.resumeLocalGame();
+      },
+      onSaves: () => this.openSaveManager(),
       onHelp: () => this.openHelp(),
       onSettings: () => this.openSettings(),
       onCredits: () => this.openCredits(),
@@ -162,7 +169,6 @@ export class App {
   startLocal(setup: LocalSetup): void {
     try {
       this.closeSession();
-      clearLocalSave();
       const session = createLocal({
         ...setup,
         getSpeed: () => effectiveFxSpeed(),
@@ -176,21 +182,54 @@ export class App {
     }
   }
 
-  resumeLocalGame(): void {
+  resumeLocalGame(saveId?: string): boolean {
     try {
-      const session = resumeLocal(
-        () => effectiveFxSpeed(),
-        () => uiSettings().pacing ?? 'standard',
-      );
+      const session = resumeLocal({
+        saveId,
+        getSpeed: () => effectiveFxSpeed(),
+        getTempoLevel: () => uiSettings().pacing ?? 'standard',
+      });
       if (!session) {
         this.toasts.show(localSaveIssue() ?? '保存されたゲームが見つかりませんでした', 'bad', 6000);
-        return;
+        return false;
       }
       this.session = session;
       this.showGame(session);
+      return true;
     } catch {
       this.toasts.show(localSaveIssue() ?? '保存されたゲームを再開できませんでした', 'bad', 6000);
+      return false;
     }
+  }
+
+  /** タイトルの「セーブデータ」: load / rename / delete / export / import any slot. */
+  openSaveManager(): void {
+    const state = { loading: false };
+    let changed = false;
+    openSaveManager({
+      modal: this.modal,
+      toasts: this.toasts,
+      onLoad: (id) => {
+        state.loading = true;
+        const ok = this.resumeLocalGame(id);
+        if (!ok) state.loading = false;
+        return ok;
+      },
+      onChanged: () => {
+        changed = true;
+      },
+      onClose: () => {
+        // The list closed by itself (rename/delete): repaint the title's 「つづきから」 state.
+        // A successful load closes every modal from showGame, and must not bounce back to the title.
+        if (!state.loading && changed) this.showTitle();
+      },
+    });
+  }
+
+  /** ゲーム中の「セーブ」: write the live game into a manual slot. */
+  openSavePicker(session: Session): void {
+    if (session.mode !== 'local' || !session.saveToSlot) return;
+    openSavePicker({ modal: this.modal, toasts: this.toasts, session });
   }
 
   rematch(): void {

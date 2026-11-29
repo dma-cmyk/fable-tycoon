@@ -126,6 +126,25 @@ def cut_panels(sheet: str, names: list[str], outdir: Path) -> None:
         print(f"  {sheet}/{name}: {p.width}x{p.height}")
 
 
+def cut_new_chars(plan_path: Path, want: set[str] | None = None) -> None:
+    """Cut the job sheets in tools/art/new_chars.json (any cols x rows, chroma keyed).
+
+    Each job lists its cells row-major, so a 3x2 sheet yields 6 sprites. Transparent
+    background, max height from the job (512 for characters).
+    """
+    import json
+
+    for job in json.loads(plan_path.read_text()):
+        sheet = job["id"]
+        if want and sheet not in want:
+            continue
+        if not (RAW / f"{sheet}.png").exists():
+            continue
+        BG[sheet] = job.get("bg", "green")
+        cut_grid(sheet, job["cells"], int(job["cols"]), int(job["rows"]),
+                 OUT / job.get("out_dir", "chars"), int(job.get("max_h", 512)))
+
+
 def main() -> None:
     want = set(sys.argv[1:])
     def ok(s: str) -> bool:
@@ -171,6 +190,9 @@ def main() -> None:
     for s, names in EVENTS.items():
         if ok(s):
             cut_panels(s, names, OUT / "events")
+    plan = ROOT / "tools/art/new_chars.json"
+    if plan.exists():
+        cut_new_chars(plan, want)
     if ok("keyart"):
         im = Image.open(RAW / "keyart.png").convert("RGB")
         im = im.resize((1920, round(1920 * im.height / im.width)), Image.LANCZOS)

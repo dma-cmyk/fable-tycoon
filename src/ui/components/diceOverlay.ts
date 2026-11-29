@@ -18,6 +18,8 @@ interface DieView {
 /** 桃鉄風の立体サイコロ。投げて転がり、出目の面を手前に向けて着地する。 */
 export class DiceOverlay {
   readonly el: HTMLElement;
+  /** Fires once when the dice settle, for the landing burst (F16). */
+  onLand: ((values: number[]) => void) | null = null;
   private readonly diceHost: HTMLElement;
   private readonly totalEl: HTMLElement;
   private settle: (() => void) | null = null;
@@ -43,7 +45,7 @@ export class DiceOverlay {
     const dice = values.map((value) => this.buildDie(value));
     this.diceHost.dataset.count = String(dice.length);
     this.diceHost.replaceChildren(...dice.map((die) => die.root));
-    this.el.classList.remove('is-settled');
+    this.el.classList.remove('is-settled', 'is-zoro');
     this.el.classList.toggle('is-rolling', !reduced);
     this.el.classList.add('is-visible');
     this.el.setAttribute('aria-hidden', 'false');
@@ -70,7 +72,14 @@ export class DiceOverlay {
       for (const die of dice) die.cube.style.transform = landingTransform(die.value);
       this.el.classList.remove('is-rolling');
       this.el.classList.add('is-settled');
+      // ゾロ目 tag (F16): all dice showing the same face; CSS draws the paper tag.
+      this.el.classList.toggle('is-zoro', values.length > 1 && values.every((value) => value === values[0]));
       this.totalEl.textContent = values.length > 1 ? `合計 ${total}` : String(total);
+      try {
+        this.onLand?.(values);
+      } catch {
+        /* a cosmetic landing burst must not break the dice */
+      }
     };
 
     const dismiss = (): void => {
@@ -119,7 +128,7 @@ export class DiceOverlay {
     this.settle = null;
     // A cancelled show must resolve; otherwise the fx that awaited it never advances.
     this.gate.settle();
-    this.el.classList.remove('is-visible', 'is-rolling', 'is-settled');
+    this.el.classList.remove('is-visible', 'is-rolling', 'is-settled', 'is-zoro');
     this.el.setAttribute('aria-hidden', 'true');
     this.diceHost.replaceChildren();
     this.totalEl.textContent = '';

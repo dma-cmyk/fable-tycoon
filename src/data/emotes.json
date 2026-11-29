@@ -2706,5 +2706,173 @@
       "robin_hood": "きゅうりは貧者に配る",
       "kappa": "自分のきゅうりが痛い"
     }
+  },
+  {
+    "id": "u_panchatantra_croc",
+    "category": "unique",
+    "label": "無料体験",
+    "icon": "🐊",
+    "anim": "laugh",
+    "targeted": false,
+    "characterId": "panchatantra_croc",
+    "cooldownMs": 12000,
+    "lines": {
+      "panchatantra_croc": "無料体験は川の真ん中まで！",
+      "default": "無料体験は川の真ん中まで！"
+    }
+  },
+  {
+    "id": "u_troll",
+    "category": "unique",
+    "label": "通行料請求",
+    "icon": "🌉",
+    "anim": "taunt",
+    "targeted": false,
+    "characterId": "troll",
+    "cooldownMs": 12000,
+    "lines": {
+      "troll": "橋を通るなら通行料を出しな！",
+      "default": "橋を通るなら通行料を出しな！"
+    }
+  },
+  {
+    "id": "u_north_wind",
+    "category": "unique",
+    "label": "極寒の突風",
+    "icon": "🌬️",
+    "anim": "angry",
+    "targeted": false,
+    "characterId": "north_wind",
+    "cooldownMs": 12000,
+    "lines": {
+      "north_wind": "寒さに耐えられると思うなよ！",
+      "default": "寒さに耐えられると思うなよ！"
+    }
+  },
+  {
+    "id": "u_domovoi",
+    "category": "unique",
+    "label": "鍵束自慢",
+    "icon": "🔑",
+    "anim": "flex",
+    "targeted": false,
+    "characterId": "domovoi",
+    "cooldownMs": 12000,
+    "lines": {
+      "domovoi": "鍵と登記簿はおいらの命さ！",
+      "default": "鍵と登記簿はおいらの命さ！"
+    }
+  },
+  {
+    "id": "u_firebird",
+    "category": "unique",
+    "label": "黄金の舞",
+    "icon": "🔥",
+    "anim": "dance",
+    "targeted": false,
+    "characterId": "firebird",
+    "cooldownMs": 12000,
+    "lines": {
+      "firebird": "この眩しさ、値がつけられるかしら？",
+      "default": "この眩しさ、値がつけられるかしら？"
+    }
+  },
+  {
+    "id": "u_tiger_fox",
+    "category": "unique",
+    "label": "虎の威光",
+    "icon": "🐯",
+    "anim": "flex",
+    "targeted": false,
+    "characterId": "tiger_fox",
+    "cooldownMs": 12000,
+    "lines": {
+      "tiger_fox": "虎の看板、一枚どうだい？",
+      "default": "虎の看板、一枚どうだい？"
+    }
+  },
+  {
+    "id": "u_scheherazade",
+    "category": "unique",
+    "label": "続きは明日",
+    "icon": "📖",
+    "anim": "laugh",
+    "targeted": false,
+    "characterId": "scheherazade",
+    "cooldownMs": 12000,
+    "lines": {
+      "scheherazade": "続きはまた明日の夜にね。",
+      "default": "続きはまた明日の夜にね。"
+    }
+  },
+  {
+    "id": "u_saci",
+    "category": "unique",
+    "label": "つむじ風ダンス",
+    "icon": "🌪️",
+    "anim": "dance",
+    "targeted": false,
+    "characterId": "saci",
+    "cooldownMs": 12000,
+    "lines": {
+      "saci": "つむじ風で飛ばしちゃうぜ！",
+      "default": "つむじ風で飛ばしちゃうぜ！"
+    }
+  },
+  {
+    "id": "u_condor",
+    "category": "unique",
+    "label": "高空の監視",
+    "icon": "🦅",
+    "anim": "flex",
+    "targeted": false,
+    "characterId": "condor",
+    "cooldownMs": 12000,
+    "lines": {
+      "condor": "空の上から全部見ているぞ。",
+      "default": "空の上から全部見ているぞ。"
+    }
+  },
+  {
+    "id": "u_kalulu",
+    "category": "unique",
+    "label": "知恵比べ",
+    "icon": "🥁",
+    "anim": "taunt",
+    "targeted": false,
+    "characterId": "kalulu",
+    "cooldownMs": 12000,
+    "lines": {
+      "kalulu": "口車で勝つのが一番楽だね！",
+      "default": "口車で勝つのが一番楽だね！"
+    }
+  },
+  {
+    "id": "u_leprechaun",
+    "category": "unique",
+    "label": "金の壺自慢",
+    "icon": "🍀",
+    "anim": "money_rain",
+    "targeted": false,
+    "characterId": "leprechaun",
+    "cooldownMs": 12000,
+    "lines": {
+      "leprechaun": "虹の麓の金貨を数えよう！",
+      "default": "虹の麓の金貨を数えよう！"
+    }
+  },
+  {
+    "id": "u_kancil",
+    "category": "unique",
+    "label": "身軽な一跳び",
+    "icon": "🦌",
+    "anim": "jump",
+    "targeted": false,
+    "characterId": "kancil",
+    "cooldownMs": 12000,
+    "lines": {
+      "kancil": "一列に並んだらすぐ渡れるよ！",
+      "default": "一列に並んだらすぐ渡れるよ！"
+    }
   }
 ]

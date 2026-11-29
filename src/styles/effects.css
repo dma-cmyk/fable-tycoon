@@ -727,7 +727,9 @@ body.reduced-motion *::after {
   .player-plate-avatar { width: 30px; height: 30px; }
   .player-plate-name { font-size: 9.5px; }
   .player-plate-sub { display: none; }
-  .player-plate-cash { font-size: 14px; }
+  /* 金額は兆まで伸びても潰さない。足りない幅は名前側の省略で吸収する。 */
+  .player-plate-text { flex: 1 1 auto; min-width: 0; }
+  .player-plate-cash { flex: 0 0 auto; font-size: 14px; }
   .game-chips {
     order: 3;
     flex: 1 0 100%;

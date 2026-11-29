@@ -288,6 +288,7 @@ export class FxPlayer {
     this.activeUpdate = null;
     this.watchdogPaused = false;
     this.epoch++;
+    this.announceFxEvent('fable:fx-reset');
     this.runSkipCallbacks();
     this.queue = [];
     this.finishActive();
@@ -325,6 +326,7 @@ export class FxPlayer {
   skip(): boolean {
     if (!this.running) return false;
     this.skipRequested = true;
+    this.announceFxEvent('fable:fx-skip');
     this.runSkipCallbacks();
     this.finishActive();
     return true;
@@ -335,9 +337,19 @@ export class FxPlayer {
     if (!this.running) return false;
     this.skipUpdateRequested = true;
     this.skipRequested = true;
+    this.announceFxEvent('fable:fx-skip');
     this.runSkipCallbacks();
     this.finishActive();
     return true;
+  }
+
+  /**
+   * Presentation-only overlays (the fx layer's cue root) listen for these so a skip or a
+   * resync closes them even when their cue is not the fx that owns the current step.
+   */
+  private announceFxEvent(name: 'fable:fx-skip' | 'fable:fx-reset'): void {
+    if (typeof document === 'undefined') return;
+    document.dispatchEvent(new CustomEvent(name));
   }
 
   private runSkipCallbacks(): void {

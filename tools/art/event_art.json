@@ -1,7 +1,8 @@
 {
  "styles": {
   "chibi": "添付画像の絵柄に合わせた、明るいセル塗りのデフォルメ調ボードゲームイラスト。2.5頭身のちびキャラ、太く濃い輪郭線、鮮やかな色、やわらかいハイライト。かわいい顔で毒のある状況を描く。実在の人物・実在企業のロゴ・ブランドマークは描かない。",
-  "photoreal": "報道写真のようにリアルな質感の 1 枚絵。ただし被写体はすべて童話キャラクターの着ぐるみ・擬人化で、実在の人物には似せない。フラッシュ撮影の記者会見、現場写真のような妙に生々しい空気。実在の企業ロゴ・ブランドマーク・看板の文字は描かない。"
+  "photoreal": "報道写真のようにリアルな質感の 1 枚絵。ただし被写体はすべて童話キャラクターの着ぐるみ・擬人化で、実在の人物には似せない。フラッシュ撮影の記者会見、現場写真のような妙に生々しい空気。実在の企業ロゴ・ブランドマーク・看板の文字は描かない。",
+  "engraving": "19世紀の風刺新聞に載る手彩色の銅版画（エングレービング）風の1枚絵。クリーム色の紙（#f3e9d2）の上に、濃いセピアのインク（#2b2118）で細い輪郭線を引き、陰影は細密なクロスハッチと点描で刻む。彩色は手作業で平らに塗ったような暖かいくすみ色（マスタード #d9a62e、くすみグリーン #7d9a55、テラコッタ #c4623f、落ち着いた海のターコイズ #3f9a9a、朱 #d2412f、くすみローズ #c98a8a）を中心にし、版ずれのように色が輪郭から少しだけはみ出す。ツヤのあるグラデーション、アニメ調のセル塗り、ネオンの青、ガラス質の光沢、CG っぽい発光は使わない。全体に新聞紙のざらつきとインクの濃淡があり、古い挿絵の落ち着いた空気。キャラクターは public/assets/chars のスプライトと同じ衣装・色・持ち物のまま描く（白いはちまきと赤紺の和装の桃太郎、王冠と白マントと赤い水玉の下着の裸の王様、丸メガネと青いスニーカーのカメ、赤いとんがり帽子と糸車のルンペル、赤いコートと紫のベストに懐中時計の白ウサギ、灰色でふわふわのアヒルの子、赤いリボンで巻き毛の義姉、ロボットの天才児）。実在の人物・実在企業のロゴ・ブランドマークは描かない。"
  },
  "rows": [
   {
@@ -2596,11 +2597,809 @@
    "status": "done",
    "output": "public/assets/events/world-hell-invitation.webp",
    "generator": "chatgpt-web"
+  },
+  {
+   "eventId": "final-antitrust-breakup",
+   "priority": 1,
+   "style": "engraving",
+   "prompt": "赤いドレスのハートの女王が法廷の壇上で巨大な木槌を振り下ろし、赤い帽子の小人が積み木の都市模型を真っ二つに割っている。関税おじさんが分厚い法律書を抱えて横でうなずいている。",
+   "refs": [
+    "public/assets/chars/heart_queen.webp",
+    "public/assets/chars/dwarf.webp",
+    "public/assets/npcs/tariff_bulldog.webp"
+   ],
+   "sheet": "ev_37",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/final-antitrust-breakup.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "final-cinderella-midnight-bell",
+   "priority": 1,
+   "style": "engraving",
+   "prompt": "大きな時計台の下で、水色のドレスのシンデレラが金色に光るかぼちゃの馬車の扉を開け、黄色い花びらスカートの小さなおやゆび姫がきらきら光る切符を手渡している。時計の針は十二時直前を指している。",
+   "refs": [
+    "public/assets/chars/cinderella.webp",
+    "public/assets/chars/thumbelina.webp"
+   ],
+   "sheet": "ev_37",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/final-cinderella-midnight-bell.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "ai-datacenter-power-crunch",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "太い電源コードが何十本も刺さった巨大なサーバー棚の横で、ロボットの天才児が大きなコンセントを運んでおり、隣でかぐや姫が扇子で仰ぎながらチカチカ点滅する街灯を見つめている。",
+   "refs": [
+    "public/assets/npcs/tech_kid.webp",
+    "public/assets/chars/kaguya.webp"
+   ],
+   "sheet": "ev_37",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/ai-datacenter-power-crunch.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "argentina-peso-shock",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "両替所の前で、アリが手押し車いっぱいの紙幣を運んでいるが、隣のキリギリスが手にしているのは小さなパン一個だけ。値札がめくれ上がっている。",
+   "refs": [
+    "public/assets/chars/ant.webp",
+    "public/assets/chars/grasshopper.webp"
+   ],
+   "sheet": "ev_37",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/argentina-peso-shock.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "australia-rental-squeeze",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "シドニー風の青い港湾橋を背景に、一軒の小さなアパートの玄関前から白ウサギやアリスなど大勢が長い行列を作っている。大家風の大きすぎて潰せない銀行ブタが鍵を1本だけ掲げている。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/alice.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_38",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/australia-rental-squeeze.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "barcelona-short-term-rental-ban",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "ガウディ風のモザイクの街角で、スーツケースを引く観光客風のみにくいアヒルの子の目の前で、グレーテルが大きな鍵穴のついた木製ドアをパタンと閉めている。",
+   "refs": [
+    "public/assets/chars/ugly_duckling.webp",
+    "public/assets/chars/gretel.webp"
+   ],
+   "sheet": "ev_38",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/barcelona-short-term-rental-ban.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "climate-15c-insurance-shock",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "真っ赤な太陽の下で巨大な温度計が頂点まで上がり、カメが頑丈な傘をさして家を守り、横で大きすぎて潰せない銀行ブタが分厚い保険契約書を抱えて電卓を叩いている。",
+   "refs": [
+    "public/assets/chars/tortoise.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_38",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/climate-15c-insurance-shock.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "copper-ai-record-2024",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "アンデス山脈を背景に、ロボットの天才児がピカピカの銅ケーブルをぐるぐる巻きに抱え、小人がトロッコから銅鉱石を山積みにしている。",
+   "refs": [
+    "public/assets/npcs/tech_kid.webp",
+    "public/assets/chars/dwarf.webp"
+   ],
+   "sheet": "ev_38",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/copper-ai-record-2024.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "egypt-ras-el-hekma-deal",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "青い地中海の砂浜に、ランプの魔人とアラジンがミニチュアのホテルやヤシの木を並べており、空から大きな金色のパラシュート付きの宝箱が降りてくる。",
+   "refs": [
+    "public/assets/chars/lamp_genie.webp",
+    "public/assets/chars/aladdin.webp"
+   ],
+   "sheet": "ev_39",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/egypt-ras-el-hekma-deal.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "india-upi-cashless-surge",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "にぎやかなムンバイ風の路地裏で、アラジンがチャイの屋台の前で小さな携帯端末をかざして光の輪を飛ばし、店主と笑顔で取引している。",
+   "refs": [
+    "public/assets/chars/aladdin.webp"
+   ],
+   "sheet": "ev_39",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/india-upi-cashless-surge.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "kazakhstan-middle-corridor-uranium",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "草原と青い湖の港で、シンドバッドとバーバ・ヤーガが貨物列車からフェリーへ黄色いドラム缶とコンテナを忙しそうに積み替えている。",
+   "refs": [
+    "public/assets/chars/sinbad.webp",
+    "public/assets/chars/baba_yaga.webp"
+   ],
+   "sheet": "ev_39",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/kazakhstan-middle-corridor-uranium.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "nigeria-naira-float-2023",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "西アフリカの賑やかな給油所の前で、アナンシが自転車にペダルを付け直して自慢しており、その横でガソリンポンプのメーターがくるくる回っている。",
+   "refs": [
+    "public/assets/chars/anansi.webp"
+   ],
+   "sheet": "ev_39",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/nigeria-naira-float-2023.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "opec-supply-glut-2025",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "砂漠の油井の蛇口から黒い原油がドバドバ溢れて池になっており、豆の木の巨人が巨大なドラム缶を並べて必死に受け止めている。空にはプロペラ機が楽しそうに飛ぶ。",
+   "refs": [
+    "public/assets/chars/giant.webp"
+   ],
+   "sheet": "ev_40",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/opec-supply-glut-2025.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "turkey-rate-hike-50pct",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "モスクのシルエットが見える海峡の市場で、大きすぎて潰せない銀行ブタが大きな丸い分銅の載った天秤を持ち、対面のシンドバッドが山積みの絨毯と焼き串を抱えて目を丸くしている。",
+   "refs": [
+    "public/assets/npcs/banker_pig.webp",
+    "public/assets/chars/sinbad.webp"
+   ],
+   "sheet": "ev_40",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/turkey-rate-hike-50pct.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "africa-tortoise-baobab-patent",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "サバンナの巨大なバオバブの木の幹に金色の錠前が巻かれ、水玉パンツと白マントの裸の王様が王冠をかぶって得意げに鍵を掲げている。足元では丸メガネのカメと猿が木の実を手に呆れて見上げている。",
+   "refs": [
+    "public/assets/chars/naked_emperor.webp",
+    "public/assets/chars/tortoise.webp",
+    "public/assets/chars/momo_monkey.webp"
+   ],
+   "sheet": "ev_40",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/africa-tortoise-baobab-patent.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "argentina-corralito-2001",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "閉じた銀行の鉄柵の前で、シンデレラが鍋とお玉を叩いて抗議し、柵の向こうで大きすぎて潰せない銀行ブタが小さな貯金箱を抱えて困り顔をしている。",
+   "refs": [
+    "public/assets/chars/cinderella.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_40",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/argentina-corralito-2001.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "brazil-coffee-burning",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "港の波止場で、山積みのコーヒー豆の麻袋から香ばしい湯気と煙が立ち上り、おばあさんが慌てて大きなマグカップを差し出している。横で関税おじさんが腕組みしている。",
+   "refs": [
+    "public/assets/chars/granny.webp",
+    "public/assets/npcs/tariff_bulldog.webp"
+   ],
+   "sheet": "ev_41",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/brazil-coffee-burning.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "florence-royal-default",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "ルネサンス風の石造りの広場で、ピノキオが王冠の印章が押された巨大な空っぽの借用書を見つめて呆然とし、隣で長靴をはいた猫が羊毛の束を数えている。",
+   "refs": [
+    "public/assets/chars/pinocchio.webp",
+    "public/assets/chars/puss.webp"
+   ],
+   "sheet": "ev_41",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/florence-royal-default.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-dwarf-mine-boom-bust",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "赤い三角帽とランタンを持つ小人が世界地図のピンが刺さった場所をつるはしで叩くと金色の光が吹き出し、リンゴを手にした白雪姫とフクロウキャスターが驚きながら別の場所を指さしている。",
+   "refs": [
+    "public/assets/chars/dwarf.webp",
+    "public/assets/chars/snow_white.webp",
+    "public/assets/npcs/owl_anchor.webp"
+   ],
+   "sheet": "ev_41",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/gimmick-dwarf-mine-boom-bust.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-kintaro-bear-logistics-war",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "川に架かった太い丸太の上で金太郎が大きな丸太を軽々と担ぎ、茶釜のたぬきが赤い扇子で交通整理をしている。川の向こうからきゅうりを持った河童が通行税の籠を差し出している。",
+   "refs": [
+    "public/assets/chars/kintaro.webp",
+    "public/assets/chars/bunbuku.webp",
+    "public/assets/chars/kappa.webp"
+   ],
+   "sheet": "ev_41",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/gimmick-kintaro-bear-logistics-war.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-snow-white-poison-apple-swap",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "赤いカチューシャの白雪姫と紫マントの魔女のお妃が赤いリンゴの入った贈答用木箱に大きなリボンを結び、青いベストの小人が宛名札を首位のライバルの方向へ向けている。",
+   "refs": [
+    "public/assets/chars/snow_white.webp",
+    "public/assets/chars/evil_queen.webp",
+    "public/assets/chars/dwarf.webp"
+   ],
+   "sheet": "ev_42",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/gimmick-snow-white-poison-apple-swap.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-stepmother-inheritance-auction",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "シャンデリアのある薄暗い競売場で、紫ドレスの継母が扇子を振って競りを進行し、王冠と手鏡を持つ魔女のお妃がにやりと笑い、銀行ブタが木槌を打ち鳴らしている。",
+   "refs": [
+    "public/assets/chars/stepmother.webp",
+    "public/assets/chars/evil_queen.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_42",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/gimmick-stepmother-inheritance-auction.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "grimm-bremen-ai-musicians",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "ドイツ風の港町の広場で、ぶんぶく茶釜のたぬきの上に三色団子を持つ犬と蝶ネクタイのキジが乗って演奏しようとしているのに、横の大きな蓄音機ロボットが同じポーズで先に音符を飛ばしている。",
+   "refs": [
+    "public/assets/chars/bunbuku.webp",
+    "public/assets/chars/momo_dog.webp",
+    "public/assets/chars/momo_pheasant.webp"
+   ],
+   "sheet": "ev_42",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/grimm-bremen-ai-musicians.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hanseatic-salt-monopoly",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "中世北ドイツ風の赤いレンガ倉庫が並ぶ港で、シンドバッドとアリが塩の山を積んだ木造帆船コグのそばで帳簿を広げている。樽から塩と魚がこぼれている。",
+   "refs": [
+    "public/assets/chars/sinbad.webp",
+    "public/assets/chars/ant.webp"
+   ],
+   "sheet": "ev_42",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/hanseatic-salt-monopoly.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hollywood-ai-dual-strike",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "撮影スタジオのセットの前で、ピノキオがカチンコを隠してプラカードを掲げ、横でロボットの天才児がロボット型のカメラを回そうとして止められている。",
+   "refs": [
+    "public/assets/chars/pinocchio.webp",
+    "public/assets/npcs/tech_kid.webp"
+   ],
+   "sheet": "ev_43",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/hollywood-ai-dual-strike.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "iceland-bank-collapse-2008",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "オーロラと湯気の立つ温泉の前で、人魚姫が小さな島の模型の上に乗せた巨大な銀行ビルが傾くのを押さえており、観光客風のアリスがカメラを構えている。",
+   "refs": [
+    "public/assets/chars/mermaid.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "sheet": "ev_43",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/iceland-bank-collapse-2008.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "india-gold-airlift-1991",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "夜の滑走路で、アリババとミダス王が黄金の延べ棒を積んだ木箱をプロペラ貨物機へ慌てて積み込んでいる。トラックのタイヤが少しへこみ。",
+   "refs": [
+    "public/assets/chars/ali_baba.webp",
+    "public/assets/npcs/midas.webp"
+   ],
+   "sheet": "ev_43",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/india-gold-airlift-1991.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "indonesia-nickel-glut",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "熱帯の島で、小人が銀色のニッケルインゴットを工場から次々と押し出しているが、倉庫が満杯で屋根まで溢れている。隣でロボットの天才児が値札を下に付け替えている。",
+   "refs": [
+    "public/assets/chars/dwarf.webp",
+    "public/assets/npcs/tech_kid.webp"
+   ],
+   "sheet": "ev_43",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/indonesia-nickel-glut.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "klondike-gold-rush-1896",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "雪の峠道で、小人が自分の背丈より高い小麦粉袋や鍋を背負ってよろめき、隣でオオカミが暖かそうな毛皮コートを売ろうと手招きしている。",
+   "refs": [
+    "public/assets/chars/dwarf.webp",
+    "public/assets/chars/wolf.webp"
+   ],
+   "sheet": "ev_44",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/klondike-gold-rush-1896.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "latam-eldorado-degree",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "アンデス風の石造りの試験会場の前で、赤いとんがり帽子のルンペルが黄金の糸車から金色のリボン付き免状を量産し、紫縞のチェシャ猫が山積みの卒業証書の上で口を大きく開けて笑っている。",
+   "refs": [
+    "public/assets/chars/rumpel.webp",
+    "public/assets/chars/cheshire.webp"
+   ],
+   "sheet": "ev_44",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/latam-eldorado-degree.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "latin-america-debt-crisis-1982",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "銀行窓口で、大きすぎて潰せない銀行ブタが巨大な「変動金利」の電卓を叩きながらにっこり笑い、対面のアリが天まで積み上がった請求書の束を支えている。",
+   "refs": [
+    "public/assets/npcs/banker_pig.webp",
+    "public/assets/chars/ant.webp"
+   ],
+   "sheet": "ev_44",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/latin-america-debt-crisis-1982.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "lydia-first-coins",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "古代アナトリア風の工房で、アラジンとランプの魔人が巨大な木槌を振り上げて丸い金塊に獅子の紋章を打ち込んでいる。足元には無数のピカピカしたコインが転がり。",
+   "refs": [
+    "public/assets/chars/aladdin.webp",
+    "public/assets/chars/lamp_genie.webp"
+   ],
+   "sheet": "ev_44",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/lydia-first-coins.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "panchatantra-crocodile-contract",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "インド風の川辺で、赤いちゃんちゃんこの猿が大きなワニの背中に乗ったまま岸のマンゴーの木を指さし、頭の皿に水を乗せた河童が水に濡れた契約書を差し出して驚いている。",
+   "refs": [
+    "public/assets/chars/momo_monkey.webp",
+    "public/assets/chars/kappa.webp"
+   ],
+   "sheet": "ev_45",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/panchatantra-crocodile-contract.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "panic-of-1873-depression",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "クラシックなウィーン風のカフェの前で、帽子屋と大きすぎて潰せない銀行ブタが凍りついた鉄道模型の線路を見ている。空から落ち葉と株価の紙片が舞い。",
+   "refs": [
+    "public/assets/chars/mad_hatter.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_45",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/panic-of-1873-depression.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "peru-guano-boom",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "南米の白い海岸の崖の上で、金の卵のガチョウが鼻をつまみながらシャベルを持ち、豆の木の巨人が白い肥料袋の山を抱えている。",
+   "refs": [
+    "public/assets/chars/golden_goose.webp",
+    "public/assets/chars/giant.webp"
+   ],
+   "sheet": "ev_45",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/peru-guano-boom.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "roman-denarius-debasement",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "古代ローマ風の列柱の前で、裸の王様とカメが大きな銀貨の天秤を見比べている。王様の籠の銀貨は薄っぺらくて透けている。",
+   "refs": [
+    "public/assets/chars/naked_emperor.webp",
+    "public/assets/chars/tortoise.webp"
+   ],
+   "sheet": "ev_36",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/roman-denarius-debasement.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "russian-default-1998",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "雪の赤の広場風の背景で、バーバ・ヤーガが臼に乗りながら紙幣の束を薪にしてお湯を沸かし、隣で大きすぎて潰せない銀行ブタが凍りついた国債の紙片を呆然と見つめている。",
+   "refs": [
+    "public/assets/chars/baba_yaga.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_45",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/russian-default-1998.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "suez-canal-shares-1875",
+   "priority": 2,
+   "style": "engraving",
+   "prompt": "砂漠の運河のほとりで、白ウサギが懐中時計を見ながら電報を握りしめ、大きすぎて潰せない銀行ブタから巨大な金貨袋を受け取っている。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_46",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/suez-canal-shares-1875.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-rumpel-contract-part2",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "赤い帽子のルンペルが床まで届く巨大な請求書の端を持って飛び跳ね、黒いスーツのブラック取り立て屋が後ろで腕を組んでいる。赤いスカーフの犬が請求書を前にして名前を思い出そうと頭を抱えている。",
+   "refs": [
+    "public/assets/chars/rumpel.webp",
+    "public/assets/npcs/piper2.webp",
+    "public/assets/chars/momo_dog.webp"
+   ],
+   "sheet": "ev_46",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/gimmick-rumpel-contract-part2.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "andersen-red-shoes-subscription",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "花びらスカートの小さなおやゆび姫が自分の体ほど大きな光る赤い靴に引っ張られてくるくる踊り回り、紫ドレスの継母が扇子で口元を隠して迷路のような小さな解約扉を指さしている。",
+   "refs": [
+    "public/assets/chars/thumbelina.webp",
+    "public/assets/chars/stepmother.webp"
+   ],
+   "sheet": "ev_46",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/andersen-red-shoes-subscription.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "arabian-genie-ai-layoff",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "無人のオフィスで、赤いネクタイを締めた金色のランプの魔人が何本もの腕で書類を同時に宙へ投げ、ロボットとアラジンが机の下から山積みの請求書を見上げている。",
+   "refs": [
+    "public/assets/chars/lamp_genie.webp",
+    "public/assets/npcs/tech_kid.webp",
+    "public/assets/chars/aladdin.webp"
+   ],
+   "sheet": "ev_46",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/arabian-genie-ai-layoff.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "china-three-four-chestnuts",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "赤いちゃんちゃんこの猿が金のそろばんを持って三つと四つの栗の山を見比べて大喜びし、觔斗雲に乗った孫悟空とスーツ姿の銀行ブタが長い請求書の巻物を広げて笑っている。",
+   "refs": [
+    "public/assets/chars/momo_monkey.webp",
+    "public/assets/chars/wukong.webp",
+    "public/assets/npcs/banker_pig.webp"
+   ],
+   "sheet": "ev_47",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/china-three-four-chestnuts.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-cheshire-piper-shuffle",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "紫とピンクの縞模様のチェシャ猫が体半分だけ透明になりながら紙の請求書を紙飛行機に折り、赤鬼と笛吹きの頭上をくるくる飛ばして笑っている。",
+   "refs": [
+    "public/assets/chars/cheshire.webp",
+    "public/assets/chars/aka_oni.webp",
+    "public/assets/npcs/piper1.webp"
+   ],
+   "sheet": "ev_47",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/gimmick-cheshire-piper-shuffle.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-robin-wealth-tax",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "森の中の木の議場で、緑の帽子のロビン・フッドが弓を掲げて「課税」側の札を上げ、水玉パンツの裸の王様とスーツ姿の関税おじさんが反対側の札を掲げてにらみ合っている。",
+   "refs": [
+    "public/assets/chars/robin_hood.webp",
+    "public/assets/chars/naked_emperor.webp",
+    "public/assets/npcs/tariff_bulldog.webp"
+   ],
+   "sheet": "ev_47",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/gimmick-robin-wealth-tax.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "gimmick-rumpel-contract-part1",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "赤いとんがり帽子のルンペルが黄金の糸を紡ぐ糸車の横で巨大な金袋と長い巻物の契約書を差し出し、灰色のアヒルの子が巻物の端に顔を近づけて目を丸くしている。巻物の面は無地で、細かい罫線の陰影だけ。",
+   "refs": [
+    "public/assets/chars/rumpel.webp",
+    "public/assets/chars/ugly_duckling.webp"
+   ],
+   "sheet": "ev_36",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/gimmick-rumpel-contract-part1.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "heaven-cloud-karma-credit",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "雲の上の交換カウンターで、丸メガネのカメが長いレシートの束を抱えて目を丸くし、赤いネクタイのランプの魔人が丸めた空飛ぶじゅうたんを差し出している。ミダス王が後ろで金貨を数えている。",
+   "refs": [
+    "public/assets/chars/tortoise.webp",
+    "public/assets/chars/lamp_genie.webp",
+    "public/assets/npcs/midas.webp"
+   ],
+   "sheet": "ev_47",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/heaven-cloud-karma-credit.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hell-aka-oni-compliance",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "溶岩の湯気が立つ地獄の研修室で、虎柄パンツの赤鬼が丁寧にお辞儀しながら同意書とハンコを差し出し、水玉パンツに白いマントの裸の王様が暑そうにうちわを扇いでいる。黒服のブラック取り立て屋が後ろでメモを取っている。",
+   "refs": [
+    "public/assets/chars/aka_oni.webp",
+    "public/assets/chars/naked_emperor.webp",
+    "public/assets/npcs/piper2.webp"
+   ],
+   "sheet": "ev_48",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/hell-aka-oni-compliance.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "japan-shita-kiri-lootbox",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "和室の畳の上で、紫ドレスの継母がきらきら光る巨大なつづらと質素な小さいつづらを並べて笑い、蝶ネクタイのキジと針の刀を持つ一寸法師が虫眼鏡でつづらの隙間を覗いている。",
+   "refs": [
+    "public/assets/chars/stepmother.webp",
+    "public/assets/chars/momo_pheasant.webp",
+    "public/assets/chars/issun.webp"
+   ],
+   "sheet": "ev_48",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/japan-shita-kiri-lootbox.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "nordic-troll-bridge-toll",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "北欧の岩山に架かる木の橋のたもとで、虎柄パンツで札束を肩に担いだ赤鬼が大きな木の棒で道を塞ぎ、赤いお椀の舟に乗った一寸法師が下の海面をすいすい漕いで通り抜けていく。",
+   "refs": [
+    "public/assets/chars/aka_oni.webp",
+    "public/assets/chars/issun.webp"
+   ],
+   "sheet": "ev_48",
+   "slot": 3,
+   "status": "done",
+   "output": "public/assets/events/nordic-troll-bridge-toll.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "slavic-chicken-hut-taxhaven",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "鶏の二本の足が生えて走り出す木造の工場の前で、水玉頭巾のバーバ・ヤーガが臼の中から緑のペンキを塗り、紫マントの魔女のお妃が手鏡で工場の黒い煙を映してうっとりしている。",
+   "refs": [
+    "public/assets/chars/baba_yaga.webp",
+    "public/assets/chars/evil_queen.webp"
+   ],
+   "sheet": "ev_48",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/slavic-chicken-hut-taxhaven.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "tortoise-gig-delivery",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "丸メガネと青いスニーカー姿のカメが大きな宅配リュックを背負って横断歩道で汗をかき、頭上の時計を抱えた白ウサギとロボットが笑顔で減点カードをかざしている。街の道路を描き込んでいる。",
+   "refs": [
+    "public/assets/chars/tortoise.webp",
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/npcs/tech_kid.webp"
+   ],
+   "sheet": "ev_36",
+   "slot": 4,
+   "status": "done",
+   "output": "public/assets/events/tortoise-gig-delivery.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "ugly-duckling-rebranding",
+   "priority": 6,
+   "style": "engraving",
+   "prompt": "池のほとりの講座会場で、頭に小さな白鳥の冠イメージが浮かぶ灰色のアヒルの子が分厚い入会案内を抱えて首をかしげ、豪華なドレスの義姉がスマホ風の光る板を掲げて笑顔で勧誘している。背後のスクリーンには鳥のシルエットだけ。",
+   "refs": [
+    "public/assets/chars/ugly_duckling.webp",
+    "public/assets/chars/stepsister.webp"
+   ],
+   "sheet": "ev_36",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/ugly-duckling-rebranding.webp",
+   "generator": "codex"
   }
  ],
  "notes": {
   "target": "省略可。`_v2` 行で元イベントの画像を差し替えるとき、元の eventId を書く。",
   "status": "pending | done。done の行は生成も切り出しもスキップされる。",
   "generator": "codex | agy。生成元の記録用。"
+ },
+ "style_refs": {
+  "chibi": "public/assets/events/ai.webp",
+  "engraving": "tools/art/style/engraving_ref.png"
  }
 }

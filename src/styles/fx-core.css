@@ -1,0 +1,120 @@
+/* Presentation effects root and shared primitives.
+   Paper-and-ink only: no glow, no filters, no blur. Transform/opacity animations. */
+
+.fx-cue-root {
+  position: fixed;
+  inset: 0;
+  z-index: 94; /* above .modal-host (90), below .msgwin.is-over-modal (96) and toasts (120) */
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout style paint;
+}
+
+.fx-cue {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- particles */
+
+.fx-particle {
+  position: absolute;
+  pointer-events: none;
+  /* `both` keeps the 0% frame (opacity 0) during a delayed second wave. */
+  animation: fx-particle-fly var(--fx-dur, 500ms) cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+.fx-particle-paper {
+  width: var(--fx-size, 7px);
+  height: var(--fx-h, 10px);
+  background: var(--fx-color, var(--mustard, #d9a62e));
+  border: 1px solid rgba(43, 33, 24, 0.32);
+  border-radius: 1px;
+}
+
+.fx-particle-glyph {
+  font-size: var(--fx-size, 16px);
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(36, 26, 18, 0.22);
+}
+
+@keyframes fx-particle-fly {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.5) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  /* Hold visibility through the flight: with the shared easing, a 16%→100% fade was almost
+     transparent by the time the burst spread past the headline placard. */
+  66% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--fx-dx, 0), var(--fx-dy, 0)) scale(0.9)
+      rotate(var(--fx-rot, 120deg));
+    opacity: 0;
+  }
+}
+
+html[data-fx-intensity='calm'] .fx-particle {
+  display: none;
+}
+
+body.reduced-motion .fx-particle {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- dice landing (F16) */
+
+.fx-dice-ring {
+  position: absolute;
+  border: 3px solid var(--mustard, #d9a62e);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(217, 166, 46, 0.22);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: fx-dice-ring 420ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes fx-dice-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.74);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.16);
+    opacity: 0;
+  }
+}
+
+/* 「ゾロ目！」: a small vermilion paper tag stapled to the dice panel's corner. */
+.dice-overlay.is-zoro .dice-overlay-inner {
+  position: relative;
+}
+
+.dice-overlay.is-zoro .dice-overlay-inner::after {
+  content: 'ゾロ目！';
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  padding: 1px 7px 2px;
+  border: 2px solid var(--verm, #d2412f);
+  border-radius: 2px;
+  background: var(--paper-0, #f7efdd);
+  color: var(--verm, #d2412f);
+  font-family: var(--font-heading, serif);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  transform: rotate(-6deg);
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+html[data-fx-intensity='calm'] .fx-dice-ring,
+body.reduced-motion .fx-dice-ring {
+  display: none;
+}

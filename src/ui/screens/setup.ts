@@ -1,5 +1,6 @@
 import { Audio } from '../../audio/audio';
 import { ALLOWED_YEARS } from '../../core/engine';
+import { yearsLabel } from '../../core/years';
 import type { PlayerSetup } from '../../core/types';
 import type { LocalSetup } from '../../net/local-session';
 import { GAME_DATA } from '../../data/index';
@@ -8,8 +9,8 @@ import { characterSprite, charsById } from '../format';
 import { perkInfo } from '../perks';
 import { readSavedName, saveName } from '../settings';
 import { openCharacterPicker } from '../components/charPicker';
-import { assignDistinctIds, pickRandom } from '../randomPick';
-import { readSetupPrefs, saveSetupPrefs } from '../setupPrefs';
+import { assignDistinctChangedIds, assignDistinctIds, pickRandom } from '../randomPick';
+import { readSetupPrefs, saveSetupPrefs, type StartRandomMode } from '../setupPrefs';
 import type { ScreenHandle, SetupMode } from './types';
 
 type SeatKind = 'human' | 'cpu' | 'none';
@@ -38,7 +39,7 @@ export class SetupScreen implements ScreenHandle {
   private readonly mode: SetupMode;
   private readonly seats: SeatDraft[] = [];
   private years = 3;
-  private randomCpusOnStart = false;
+  private startRandom: StartRandomMode = 'none';
   private readonly seatsHost: HTMLElement;
   private readonly footerHint: HTMLElement;
   private readonly startButton: HTMLButtonElement;
@@ -48,7 +49,7 @@ export class SetupScreen implements ScreenHandle {
     this.onStart = options.onStart;
     this.mode = options.mode;
     const savedName = readSavedName();
-    this.randomCpusOnStart = readSetupPrefs().randomCpusOnStart;
+    this.startRandom = readSetupPrefs().startRandom;
 
     const seatIndexes = [0, 1, 2, 3];
     for (const index of seatIndexes) {
@@ -90,22 +91,33 @@ export class SetupScreen implements ScreenHandle {
       on: { click: () => this.startGame() },
     });
 
-    const yearsHost = h('div', { class: 'seg', attrs: { role: 'group', 'aria-label': 'ゲーム年数' } });
+    const yearsHost = h('div', {
+      class: 'seg setup-years-seg',
+      attrs: { role: 'group', 'aria-label': 'ゲーム年数' },
+    });
+    const yearButtons: HTMLButtonElement[] = [];
     for (const years of YEAR_CHOICES) {
+      const label = yearsLabel(years);
       const btn = h('button', {
         class: 'seg-btn',
-        text: `${years}年`,
-        attrs: { type: 'button', 'aria-pressed': String(this.years === years) },
+        text: label,
+        attrs: {
+          type: 'button',
+          'aria-pressed': String(this.years === years),
+          'data-years': String(years),
+          ...(years === 0 ? { title: '終わりを決めずに遊ぶ。メニューの「ゲームを終える」で決着をつける' } : {}),
+        },
         on: {
           click: () => {
             this.years = years;
-            yearsHost.querySelectorAll('button').forEach((node) => {
-              node.setAttribute('aria-pressed', String(node.textContent === `${years}年`));
-            });
+            yearButtons.forEach((node) =>
+              node.setAttribute('aria-pressed', String(Number(node.dataset.years) === years)),
+            );
             this.refreshFooter();
           },
         },
       });
+      yearButtons.push(btn);
       yearsHost.append(btn);
     }
 
@@ -115,23 +127,40 @@ export class SetupScreen implements ScreenHandle {
       attrs: { type: 'button' },
       on: { click: () => this.randomizeCpus() },
     });
-    const startRandomToggle = h('button', {
-      class: 'toggle',
-      attrs: {
-        type: 'button',
-        role: 'switch',
-        'aria-pressed': String(this.randomCpusOnStart),
-        'aria-label': 'ゲーム開始時にCPUを毎回ランダムにする',
-      },
-      on: {
-        click: () => {
-          this.randomCpusOnStart = !this.randomCpusOnStart;
-          startRandomToggle.setAttribute('aria-pressed', String(this.randomCpusOnStart));
-          saveSetupPrefs({ randomCpusOnStart: this.randomCpusOnStart });
-        },
-      },
+    const randomAllButton = h('button', {
+      class: 'btn btn-ghost btn-small setup-random-all',
+      text: '🎲 全員ランダム',
+      attrs: { type: 'button', title: '人間もCPUも全員のキャラクターを引き直す' },
+      on: { click: () => this.randomizeAll() },
     });
     this.randomCpuButton = randomCpuButton;
+    this.randomAllButton = randomAllButton;
+
+    const startRandomSeg = h('div', {
+      class: 'seg setup-start-random',
+      attrs: { role: 'group', 'aria-label': 'ゲーム開始時のランダム' },
+    });
+    const startRandomButtons: HTMLButtonElement[] = [];
+    for (const [mode, label] of [
+      ['none', 'しない'],
+      ['cpu', 'CPUだけ'],
+      ['all', '全員'],
+    ] as const) {
+      const button = h('button', {
+        class: 'seg-btn',
+        text: label,
+        attrs: { type: 'button', 'aria-pressed': String(this.startRandom === mode) },
+        on: {
+          click: () => {
+            this.startRandom = mode;
+            startRandomButtons.forEach((node) => node.setAttribute('aria-pressed', String(node === button)));
+            saveSetupPrefs({ startRandom: this.startRandom });
+          },
+        },
+      });
+      startRandomButtons.push(button);
+      startRandomSeg.append(button);
+    }
 
     const content = h(
       'div',
@@ -153,6 +182,7 @@ export class SetupScreen implements ScreenHandle {
           'div',
           { class: 'setup-seat-tools' },
           randomCpuButton,
+          randomAllButton,
           h('span', { class: 'muted setup-tools-note', text: '各席の 🎲 で 1 人ずつ引き直せます。' }),
         ),
       ),
@@ -172,10 +202,10 @@ export class SetupScreen implements ScreenHandle {
           ),
           h(
             'div',
-            { class: 'setup-option-row' },
-            h('span', { class: 'setup-option-label', text: 'CPU' }),
-            startRandomToggle,
-            h('span', { class: 'muted setup-option-note', text: 'ゲーム開始時に毎回ランダム（CPU のキャラを引き直す）' }),
+            { class: 'setup-option-row setup-option-row-random' },
+            h('span', { class: 'setup-option-label', text: '開始時' }),
+            startRandomSeg,
+            h('span', { class: 'muted setup-option-note', text: 'ゲーム開始時に引き直す（全員なら人間も）' }),
           ),
           h(
             'div',
@@ -233,6 +263,7 @@ export class SetupScreen implements ScreenHandle {
 
   private readonly mobileStart: HTMLButtonElement;
   private readonly randomCpuButton: HTMLButtonElement;
+  private readonly randomAllButton: HTMLButtonElement;
   private readonly cleanupFns: (() => void)[] = [];
 
   destroy(): void {
@@ -471,8 +502,27 @@ export class SetupScreen implements ScreenHandle {
     if (announce) Audio.sfx('stamp');
   }
 
+  /** Re-rolls every active seat (humans and CPUs), changing each one and keeping ids distinct. */
+  private randomizeAll(announce = true): void {
+    const active = this.seats.filter((seat) => seat.kind !== 'none');
+    if (active.length === 0) return;
+    const pool = GAME_DATA.characters.map((character) => character.id);
+    const picked = assignDistinctChangedIds(
+      pool,
+      active.map((seat) => seat.characterId),
+    );
+    if (picked.length < active.length) return;
+    active.forEach((seat, order) => {
+      seat.characterId = picked[order];
+    });
+    this.renderSeats();
+    this.refreshFooter();
+    if (announce) Audio.sfx('stamp');
+  }
+
   private startGame(): void {
-    if (this.randomCpusOnStart) this.randomizeCpus(false);
+    if (this.startRandom === 'cpu') this.randomizeCpus(false);
+    else if (this.startRandom === 'all') this.randomizeAll(false);
     const setup = this.buildSetup();
     if (!setup) return;
     saveName(this.seats.find((seat) => seat.kind === 'human')?.name.trim() ?? '');
@@ -521,15 +571,17 @@ export class SetupScreen implements ScreenHandle {
     const humans = active.filter((seat) => seat.kind === 'human').length;
     const cpus = active.length - humans;
     const valid = active.length >= 2 && humans >= 1;
+    const length = yearsLabel(this.years);
     this.startButton.disabled = !valid;
     this.startButton.textContent = valid
-      ? `▶ ${active.length}人で ${this.years}年 はじめる`
+      ? `▶ ${active.length}人で ${length} はじめる`
       : '2人以上で開始できます';
     this.mobileStart.disabled = !valid;
-    this.mobileStart.textContent = valid ? `▶ ${active.length}人で ${this.years}年 はじめる` : '2人以上で開始できます';
+    this.mobileStart.textContent = valid ? `▶ ${active.length}人で ${length} はじめる` : '2人以上で開始できます';
     this.footerHint.textContent = valid
-      ? `人間 ${humans} 人 + CPU ${cpus} 人 ・ ${this.years} 年 ・ 全員 100 億円スタート`
+      ? `人間 ${humans} 人 + CPU ${cpus} 人 ・ ${length} ・ 全員 100 億円スタート`
       : '「なし」の席を減らすか、CPU を追加してください。';
     this.randomCpuButton.disabled = cpus === 0;
+    this.randomAllButton.disabled = active.length === 0;
   }
 }

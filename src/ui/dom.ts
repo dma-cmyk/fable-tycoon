@@ -86,9 +86,18 @@ export function button(
 }
 
 import { UI_ICON_FILES } from './assetManifest';
+import { inkIconId, inkSvg } from './inkIcons';
 
-/** Renders a generated glossy UI icon when available, otherwise the emoji fallback. */
+/**
+ * Renders an icon: the ink-line set for the newsprint theme, then the generated webp art,
+ * then the emoji fallback. Names and emoji both resolve through `inkIconId`, which is how
+ * `uiIcon('skill', '✨')` picks the ink sparkle without editing the call site.
+ */
 export function uiIcon(name: string, emoji: string, className = 'ui-icon'): HTMLElement {
+  const ink = inkIconId(name) ?? inkIconId(emoji);
+  if (ink) {
+    return h('span', { class: `${className} ink-icon` }, inkSvg(ink));
+  }
   if (UI_ICON_FILES.has(name)) {
     return h('span', { class: className }, h('img', {
       attrs: {

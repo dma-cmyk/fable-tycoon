@@ -1,9 +1,12 @@
 import type { PublicState } from '../../core/engine';
 import type {YearReport} from '../../core/types';
 import { avatar, h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
-import { animateCounter, confettiBurst, motionReduced } from '../motion';
+import { Audio } from '../../audio/audio';
+import { confettiBurst } from '../motion';
+import { revealYearEnd, type YearEndRevealHandle } from '../fx/fxYearEnd';
 import { characterSprite, charsById, displayPlayerName, formatDelta, formatOku, playerColor } from '../format';
 import { resolvePlayerChartColors } from '../playerChartColors';
+import { plannedFinalYear, yearsLabel } from '../../core/years';
 import { assetLegend, drawAssetChart } from './assetChart';
 
 export interface YearEndOptions {
@@ -24,6 +27,8 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
   let state = options.state;
   let canAct = options.canAct;
   let acked = false;
+  let revealedOnce = false;
+  let reveal: YearEndRevealHandle | null = null;
   const body = h('div', { class: 'yearend' });
   let modalHandle: ModalHandle | null = null;
   let resizeObserver: ResizeObserver | null = null;
@@ -36,11 +41,14 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
     resizeObserver?.disconnect();
     const rows = [...report.assets].sort((a, b) => b.total - a.total);
     const incomeById = new Map(report.income.map((entry) => [entry.playerId, entry.amount]));
-    const finalYear = report.year >= state.config.years;
+    const finalYearValue = plannedFinalYear(state);
+    const finalYear = finalYearValue !== null && report.year >= finalYearValue;
 
     const maxAssets = Math.max(1, ...report.assets.map((asset) => asset.total));
     const chartColors = resolvePlayerChartColors(state.players);
     const raceHost = h('div', { class: 'yearend-bars' });
+    // F12: the reveal animates the same nodes afterwards (bottom rank → 1位, 0.12 s apart).
+    const revealNodes = new Map<number, { fill: HTMLElement; value: HTMLElement; row: HTMLElement }>();
     rows.forEach((asset, index) => {
       const player = state.players[asset.playerId];
       if (!player) return;
@@ -49,34 +57,31 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
       const fill = h('span');
       const valueEl = h('strong', { class: 'yearend-bar-value', text: '' });
       const width = Math.max(2, Math.round((asset.total / maxAssets) * 100));
-      raceHost.append(
+      // The track fill keeps its final width; F12 scales it from 0 (composited, no layout).
+      fill.style.width = `${width}%`;
+      fill.style.transformOrigin = '0 50%';
+      const row = h(
+        'div',
+        {
+          class: `yearend-bar-row ${index === 0 ? 'is-top' : ''}`.trim(),
+          attrs: { style: `--bar-color:${barColor}`, 'data-fx-d': 'yearend-row' },
+        },
+        h('span', { class: 'yearend-bar-rank', text: String(index + 1), attrs: { 'aria-label': `${index + 1}位` } }),
+        h('span', { class: 'yearend-bar-avatar' }, avatar(characterSprite(character), barColor, 30)),
+        h('span', { class: 'yearend-bar-name', text: displayPlayerName(player) }),
+        h('span', { class: 'yearend-bar-track' }, fill),
         h(
-          'div',
-          {
-            class: `yearend-bar-row ${index === 0 ? 'is-top' : ''}`.trim(),
-            attrs: { style: `--bar-color:${barColor}` },
-          },
-          h('span', { class: 'yearend-bar-rank', text: String(index + 1), attrs: { 'aria-label': `${index + 1}位` } }),
-          h('span', { class: 'yearend-bar-avatar' }, avatar(characterSprite(character), barColor, 30)),
-          h('span', { class: 'yearend-bar-name', text: displayPlayerName(player) }),
-          h('span', { class: 'yearend-bar-track' }, fill),
-          h(
-            'span',
-            { class: 'yearend-bar-values' },
-            valueEl,
-            h('span', { class: 'yearend-bar-meta', text: `収益 ${formatDelta(incomeById.get(asset.playerId) ?? 0)}` }),
-          ),
+          'span',
+          { class: 'yearend-bar-values' },
+          valueEl,
+          h('span', { class: 'yearend-bar-meta', text: `収益 ${formatDelta(incomeById.get(asset.playerId) ?? 0)}` }),
         ),
       );
-      requestAnimationFrame(() => {
-        fill.style.width = `${width}%`;
-      });
-      if (motionReduced()) valueEl.textContent = formatOku(asset.total);
-      else animateCounter(valueEl, 0, asset.total, formatOku, 900);
+      revealNodes.set(asset.playerId, { fill, value: valueEl, row });
+      raceHost.append(row);
     });
 
     const confettiHost = h('div', { class: 'yearend-confetti', attrs: { 'aria-hidden': 'true' } });
-    requestAnimationFrame(() => confettiBurst(confettiHost, 22));
 
     const canvas = h('canvas', { class: 'asset-chart', attrs: { 'aria-label': '資産推移グラフ' } });
     const chartCard = h(
@@ -114,7 +119,7 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
         { class: 'yearend-head' },
         h('div', { class: 'yearend-year', text: `第 ${report.year} 年` }),
         h('div', { class: 'yearend-year-label', text: '決 算' }),
-        h('span', { class: 'badge badge-gold', text: finalYear ? '最終決算' : `全 ${state.config.years} 年` }),
+        h('span', { class: 'badge badge-gold', text: finalYear ? '最終決算' : `全 ${yearsLabel(state.config.years)}` }),
       ),
       h('p', { class: 'yearend-headline', text: report.headline }),
       h(
@@ -145,6 +150,25 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
         ),
       ),
     );
+
+    // F12: bars from last place to 1位, 0.12 s apart. Re-renders from a peer's ack settle
+    // instantly (`revealedOnce`), and the ack button stays live from the first frame.
+    reveal?.finish();
+    reveal = revealYearEnd({
+      report,
+      instant: revealedOnce,
+      speed: 1,
+      previousTotals: state.assetHistory.length > 1 ? state.assetHistory[state.assetHistory.length - 2] : null,
+      fillOf: (playerId) => revealNodes.get(playerId)?.fill ?? null,
+      valueOf: (playerId) => revealNodes.get(playerId)?.value ?? null,
+      rowOf: (playerId) => revealNodes.get(playerId)?.row ?? null,
+      sfx: (name) => Audio.sfx(name),
+      format: formatOku,
+      onDone: () => {
+        revealedOnce = true;
+        confettiBurst(confettiHost, 22);
+      },
+    });
 
     requestAnimationFrame(() => {
       drawAssetChart({
@@ -183,6 +207,8 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
       else modalHandle?.close();
     },
     close() {
+      reveal?.finish();
+      reveal = null;
       resizeObserver?.disconnect();
       modalHandle?.close();
     },

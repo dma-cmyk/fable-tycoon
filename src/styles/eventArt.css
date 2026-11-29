@@ -891,3 +891,64 @@
     z-index: 60;
   }
 }
+
+/* ---------------------------------------------------------------- CPU の手番 */
+
+/* CPU が考えている間、絵の上に「誰が決めているか」を出す（絵だけの静止画にしない）。 */
+.event-panel .event-hero .event-cpu-cue {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  background: rgba(4, 12, 30, 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  animation: event-cpu-breathe 1.6s ease-in-out infinite;
+}
+
+.event-panel .event-hero .event-cpu-cue[hidden] {
+  display: none;
+}
+
+/* 末尾に 3 点の点滅（CSS だけで「動いている」ことを示す）。 */
+.event-panel .event-hero .event-cpu-cue::after {
+  content: '…';
+  display: inline-block;
+  width: 1.1em;
+  overflow: hidden;
+  vertical-align: bottom;
+  animation: event-cpu-dots 1.2s steps(4, end) infinite;
+}
+
+@keyframes event-cpu-breathe {
+  50% { box-shadow: 0 0 0 4px rgba(255, 210, 63, 0.18); }
+}
+
+@keyframes event-cpu-dots {
+  from { width: 0; }
+  to { width: 1.1em; }
+}
+
+/* CPU が選んだ選択肢（結果の台詞が来る直前に約 1 秒だけ光る）。 */
+.event-panel .event-choice.is-picked {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(255, 210, 63, 0.55), 0 0 18px rgba(255, 210, 63, 0.35);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-panel .event-hero .event-cpu-cue,
+  .event-panel .event-hero .event-cpu-cue::after {
+    animation: none;
+  }
+}

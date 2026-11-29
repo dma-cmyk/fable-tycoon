@@ -15,7 +15,8 @@ import {
   type CharacterFilterState,
 } from '../charFilter';
 import { pickRandom, randomIndex } from '../randomPick';
-import { ensureTier, preloadedImage, tierProgress } from '../assetPreload';
+import { ensureTier, imageFailed, preloadedImage, tierProgress } from '../assetPreload';
+import { IMAGE_FALLBACK_SRC } from '../imageFallback';
 
 export interface CharacterPickerOptions {
   modal: ModalHost;
@@ -47,7 +48,7 @@ function gridReady(): boolean {
   return total > 0 && loaded >= total;
 }
 
-/** 48-character picker with filters, preview-only cards and an explicit confirm. */
+/** Character picker with filters, preview-only cards and an explicit confirm. */
 export function openCharacterPicker(options: CharacterPickerOptions): void {
   const exclude = options.exclude ?? new Set<string>();
   let filters: CharacterFilterState = { ...rememberedFilters };
@@ -516,7 +517,7 @@ export function openCharacterPicker(options: CharacterPickerOptions): void {
 
   handle = options.modal.open(body, {
     title: options.title ?? 'キャラクターを選ぶ',
-    subtitle: options.subtitle ?? '48 人の中から 1 人。まずは候補を絞り、紹介文を読んで決めよう。',
+    subtitle: options.subtitle ?? `${GAME_DATA.characters.length} 人の中から 1 人。まずは候補を絞り、紹介文を読んで決めよう。`,
     className: 'modal-wide char-picker-modal',
     onClose: () => window.clearTimeout(shuffleTimer),
   });
@@ -541,9 +542,11 @@ function characterCard(
 ): HTMLButtonElement {
   const perk = perkInfo(character.perk);
   const spriteUrl = characterSprite(character);
-  // Only request a portrait we already hold. Otherwise the card shows the silhouette slot
-  // until the preload tier lands and re-renders, so the picker never opens on blank faces.
+  // Only request a portrait we already hold. If loading failed (e.g. sprite not generated yet),
+  // render the neutral fallback instead of leaving a perpetual loading shimmer.
   const ready = !!preloadedImage(spriteUrl);
+  const failed = !ready && imageFailed(spriteUrl);
+  const portraitSrc = ready ? spriteUrl : failed ? IMAGE_FALLBACK_SRC : null;
   return h(
     'button',
     {
@@ -559,11 +562,11 @@ function characterCard(
     },
     h(
       'span',
-      { class: `char-card-art ${ready ? '' : 'is-loading'}`.trim(), attrs: { style: `--char-color:${character.color}` } },
-      ready
+      { class: `char-card-art ${portraitSrc ? '' : 'is-loading'}`.trim(), attrs: { style: `--char-color:${character.color}` } },
+      portraitSrc
         ? h('img', {
             attrs: {
-              src: spriteUrl,
+              src: portraitSrc,
               alt: character.nameJa,
               // Fixed box so the card never reflows when the portrait lands (CSS sets 78px).
               width: '78',

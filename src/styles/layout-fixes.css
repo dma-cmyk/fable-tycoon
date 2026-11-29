@@ -1169,6 +1169,15 @@
     gap: 4px;
   }
 
+  /* 横持ちは依頼チップを潰さない（賞金を切らない）。足りない幅は目的地チップが先に譲る。
+     errand.css（後から読み込まれる）の flex を上書きするため .game-topbar を付ける。 */
+  .game-screen .game-topbar .errand-chip {
+    flex: 0 0 auto;
+    padding-left: 6px;
+    padding-right: 6px;
+    gap: 3px;
+  }
+
   .player-plate {
     order: 0;
     flex: 0 1 180px;
@@ -4272,6 +4281,23 @@
     text-overflow: ellipsis;
   }
 
+  /* 目的地名は常に 1 行（report 111 差し戻し）。狭いときは「あとNマス」側が先に縮み、
+     名前は 4 文字ぶんを確保してから省略記号にする。section 7 の 2 行折り返しより優先する。 */
+  .game-screen .game-topbar .player-plate-dest-name {
+    flex: 0 1 auto;
+    min-width: 4.2em;
+    white-space: nowrap;
+    word-break: keep-all;
+    text-overflow: ellipsis;
+  }
+
+  .game-screen .game-topbar .player-plate-dest-steps {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .game-screen .player-plate-dest-name ruby rt {
     font-size: 9px;
     color: #cde3ff;
@@ -4455,8 +4481,10 @@
   /* 広いモニタ（1875px以上。1600pxは zoom 1.25 で実効 1280px なので含めない）では
      順位カードに名前も1行添える。タイマー分の幅を空けるため、内側の余白を少し詰める。 */
   @media (min-width: 1875px) {
+    /* 長い駅名でも 1 行のまま（report 111 差し戻し）。最長名 17 文字を 190px で見せると
+       順位カードの 4 桁金額が画面外へ出るため、5.6 文字ぶんに抑えて省略記号にする。 */
     .game-screen .player-plate-dest-name {
-      max-width: 190px;
+      max-width: 5.6em;
     }
 
     .game-screen .game-topbar .game-year-chip,
@@ -4518,7 +4546,7 @@
     }
 
     .game-screen .game-topbar .errand-name {
-      max-width: 96px;
+      max-width: 80px;
     }
   }
 
@@ -4585,7 +4613,7 @@
 
     /* 依頼チップは「都市名（4〜5 文字で省略）＋あとN」を残す。全文は title で読める。 */
     .game-screen .game-topbar .errand-name {
-      max-width: 4.9em;
+      max-width: 4.3em;
     }
 
     .game-screen .game-topbar .errand-steps {
@@ -4642,12 +4670,14 @@
       height: 30px;
     }
 
+    /* 目的地名は 1 行・5 文字ぶん。長い駅名（ペトロパブロフスク・カムチャツキー）でも
+       順位カードの 4 桁金額を押し出さない幅に抑える。全文は aria-label / マップで読める。 */
     .game-screen .player-plate-dest-name {
-      max-width: 96px;
+      max-width: 5em;
     }
 
     .game-screen .player-plate-dest-steps {
-      font-size: 11px;
+      font-size: 10.5px;
       padding: 1px 4px;
     }
 

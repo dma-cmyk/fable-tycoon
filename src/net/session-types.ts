@@ -3,6 +3,7 @@
 // (OnlineSession: WebSocket to the authoritative server) share one UI code path.
 import type { ClientMsg, LobbyView, ServerMsg } from './protocol';
 import type { NetDebugSnapshot } from './debug';
+import type { LocalSnapshot } from './saveStore';
 
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -35,6 +36,10 @@ export interface Session {
   requestResync?(): void;
   /** Read-only network/controller state snapshot for `?debug=net` and tests. */
   debugSnapshot?(): NetDebugSnapshot;
+  /** Local/solo only: current room snapshot for the save-slot UI. */
+  captureLocal?(): LocalSnapshot | null;
+  /** Local/solo only: write the live game into a manual save slot. */
+  saveToSlot?(slot: number, label: string): { ok: boolean; error?: string };
   /** Leave permanently (online: sends 'leave' then closes). */
   close(): void;
 }

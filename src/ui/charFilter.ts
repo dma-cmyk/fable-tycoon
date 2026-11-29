@@ -1,7 +1,7 @@
 import type { Character, CharacterRole, PerkId } from '../core/types';
 import { PERKS } from './perks';
 
-export type RegionGroup = 'japan' | 'europe' | 'asia_me_africa';
+export type RegionGroup = 'japan' | 'europe' | 'asia_middle_east' | 'africa_latam';
 export type PerkGroup = 'property_income' | 'luck_defense' | 'movement_attack' | 'shopping_cards';
 export type RegionFilter = RegionGroup | 'all';
 export type RoleFilter = CharacterRole | 'all';
@@ -18,7 +18,8 @@ export interface CharacterFilterState {
 export const REGION_GROUPS: ReadonlyArray<{ id: RegionGroup; label: string }> = [
   { id: 'japan', label: '日本' },
   { id: 'europe', label: 'ヨーロッパ' },
-  { id: 'asia_me_africa', label: 'アジア・中東・アフリカ' },
+  { id: 'asia_middle_east', label: 'アジア・中東' },
+  { id: 'africa_latam', label: 'アフリカ・中南米' },
 ];
 
 export const PERK_GROUPS: ReadonlyArray<{ id: PerkGroup; label: string }> = [
@@ -28,7 +29,19 @@ export const PERK_GROUPS: ReadonlyArray<{ id: PerkGroup; label: string }> = [
   { id: 'shopping_cards', label: '買い物とカード' },
 ];
 
-const EUROPE_REGIONS = new Set(['イギリス', 'イタリア', 'ギリシャ', 'デンマーク', 'ドイツ', 'フランス', 'ロシア']);
+const EUROPE_REGIONS = new Set([
+  'イギリス',
+  'イタリア',
+  'ギリシャ',
+  'デンマーク',
+  'ドイツ',
+  'フランス',
+  'ロシア',
+  '北欧',
+  'アイルランド',
+]);
+
+const AFRICA_LATAM_REGIONS = new Set(['西アフリカ', '東アフリカ', 'ブラジル', 'ペルー']);
 
 const PERK_GROUP_MAP: Partial<Record<PerkId, PerkGroup>> = {
   agri_boost: 'property_income',
@@ -47,7 +60,8 @@ const PERK_GROUP_MAP: Partial<Record<PerkId, PerkGroup>> = {
 export function regionGroupOf(originRegion: string): RegionGroup {
   if (originRegion === '日本') return 'japan';
   if (EUROPE_REGIONS.has(originRegion)) return 'europe';
-  return 'asia_me_africa';
+  if (AFRICA_LATAM_REGIONS.has(originRegion)) return 'africa_latam';
+  return 'asia_middle_east';
 }
 
 export function perkGroupOf(perk: PerkId): PerkGroup | null {

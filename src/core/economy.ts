@@ -8,9 +8,15 @@ export const SELL_RATE = 0.7;
 export const HAND_LIMIT = 8;
 export const CARD_SHARK_BONUS = 2;
 
-/** 1 + 0.35 × (year − 1) */
+/**
+ * 1 + 0.35 × (year − 1), 上限 YEAR_SCALE_MAX (2026-11-29)。
+ * 長いゲーム（30/50/99年・無制限）でも金額と表示が破綻しないよう、第 33 年以降は据え置く。
+ * 99年・200年でも全金額は安全整数の遥か内側に収まる。
+ */
+export const YEAR_SCALE_MAX = 12;
+
 export function yearScale(state: Pick<GameState, 'year'>): number {
-  return 1 + 0.35 * (state.year - 1);
+  return Math.min(YEAR_SCALE_MAX, 1 + 0.35 * (state.year - 1));
 }
 
 export interface PropertyRef {
@@ -49,8 +55,16 @@ export function findProperty(data: GameData, propertyId: string): PropertyRef | 
   return null;
 }
 
+/**
+ * 恒久 price_mod の積み上げ上限・下限（2026-11-29）。イベントの price_mod は恒久なので、
+ * 200年遊ぶと 1.2 倍が何十回も積もって価格・総資産が指数的に膨らむ。都市 mod と同じ考えで
+ * クランプし、長いゲームでも金額を表示できる範囲に保つ。
+ */
+export const PRICE_MOD_MIN = 0.25;
+export const PRICE_MOD_MAX = 6;
+
 export function industryPriceMult(state: StateView, industry: Industry): number {
-  return state.priceMod[industry] ?? 1;
+  return Math.min(PRICE_MOD_MAX, Math.max(PRICE_MOD_MIN, state.priceMod[industry] ?? 1));
 }
 
 /** Asset value (and base purchase value before perk discounts). */
@@ -145,6 +159,12 @@ export function perkIndustryMultiplier(perk: PerkId, industry: Industry): number
   }
 }
 
+/**
+ * 同時に有効な industry_mod の積み上げ上限（2026-11-29）。イベントは毎月抽選されるため、
+ * 長いゲームでは 2 倍が何本も重なり得る。収益が指数的に膨らまないよう積をここで止める。
+ */
+export const INCOME_MOD_MAX = 6;
+
 /** Active `industry_mod` product for one industry and one player's perk. */
 export function incomeMultiplier(
   data: GameData,
@@ -156,7 +176,10 @@ export function incomeMultiplier(
   for (const mod of state.industryMods) {
     if (mod.industry === industry && mod.yearsLeft > 0) mult *= mod.mult;
   }
-  return mult * perkIndustryMultiplier(characterPerk(data, state, playerId), industry);
+  return (
+    Math.min(INCOME_MOD_MAX, Math.max(1 / INCOME_MOD_MAX, mult)) *
+    perkIndustryMultiplier(characterPerk(data, state, playerId), industry)
+  );
 }
 
 export function propertyAnnualIncome(

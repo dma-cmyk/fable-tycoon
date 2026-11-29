@@ -1,5 +1,6 @@
 import { Audio } from '../../audio/audio';
 import { ALLOWED_YEARS } from '../../core/engine';
+import { yearsLabel } from '../../core/years';
 import type { EmoteEvent, LobbyView, RoomSettings, SeatInfo, ServerMsg } from '../../net/protocol';
 import { hostKeyFingerprintForSession, inviteUrl as inviteUrlForSession } from '../../net/online-session';
 import type { ConnectionState, Session } from '../../net/session-types';
@@ -374,7 +375,7 @@ export class LobbyScreen implements ScreenHandle {
         h('span', { class: 'lobby-setting-label', text: '年数' }),
         segmented(
           ALLOWED_YEARS.map((years) => ({
-            label: `${years}年`,
+            label: yearsLabel(years),
             pressed: lobby.settings.years === years,
             disabled: !isHost,
             onClick: () => this.sendSettings({ years }),

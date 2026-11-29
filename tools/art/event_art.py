@@ -35,10 +35,32 @@ RAW = ROOT / "art/raw"
 OUT = ROOT / "public/assets/events"
 JOBS = ROOT / "art/event_jobs.json"
 EVENTS_JSON = ROOT / "src/data/events.json"
+DATA_DIR = ROOT / "src/data"
+NAME_CACHE: dict = {}
+
+
+def load_game_data() -> dict:
+    if "data" in NAME_CACHE:
+        return NAME_CACHE["data"]
+    out: dict = {}
+    for key, filename in (("characters", "characters.json"), ("npcs", "npcs.json")):
+        try:
+            raw = json.loads((DATA_DIR / filename).read_text())
+        except FileNotFoundError:
+            raw = []
+        out[key] = raw if isinstance(raw, list) else raw.get(key, [])
+    NAME_CACHE["data"] = out
+    return out
+
+
+GAME_DATA = load_game_data()
 
 PANEL_W, PANEL_H = 800, 450
-STYLE_REF = "public/assets/events/ai.webp"   # painted chibi reference (style only)
-PHOTO_REF = ""                                # photoreal sheets use no style ref
+# 絵柄の参照画像は manifest の "style_refs" に持つ（style 名 -> public 相対 or プロジェクト相対）。
+DEFAULT_STYLE_REFS = {
+    "chibi": "public/assets/events/ai.webp",
+    "engraving": "tools/art/style/engraving_ref.png",
+}
 SLOTS = ["1", "2", "3", "4"]  # top-left, top-right, bottom-left, bottom-right
 SHEET_GRID = (
     "画像は 16:9 の横長 1 枚。中央に縦横の白い余白（ガター）を入れて、独立した 16:9 の絵を "
@@ -59,27 +81,87 @@ def save(data: dict) -> None:
     MANIFEST.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
 
-def panel_brief(row: dict, data: dict) -> str:
-    return f"【パネル {row['slot']}】{data['styles'][row['style']]}\n{row['prompt']}"
+def style_ref(data: dict, style: str) -> str | None:
+    refs = data.get("style_refs") or DEFAULT_STYLE_REFS
+    return refs.get(style) or None
+
+
+def panel_brief(row: dict, data: dict, ref_no: dict[str, int] | None = None) -> str:
+    """One panel's scene only; the shared style is stated once per sheet.
+
+    When a sheet is being built, append which reference image each character in the panel
+    corresponds to, so the model cannot swap costumes between panels.
+    """
+    extra = ""
+    if ref_no:
+        used = [r for r in row.get("refs", []) if r in ref_no]
+        if used:
+            extra = "\n（" + "、".join(f"{char_name(r)} = 参照画像 {ref_no[r]}" for r in used) + "）"
+    return f"【パネル {row['slot']}】{row['prompt']}{extra}"
 
 
 # ---------------------------------------------------------------- sheets
+MAX_SHEET_REFS = 9   # 絵柄 1 + キャラクター 8
+
+
+def char_name(path: str) -> str:
+    stem = Path(path).stem
+    names = NAME_CACHE.get("map")
+    if names is None:
+        names = {}
+        for folder, key in (("chars", "characters"), ("npcs", "npcs")):
+            for item in GAME_DATA.get(key, []):
+                names[f"public/assets/{folder}/{item['id']}.webp"] = item["nameJa"]
+        NAME_CACHE["map"] = names
+    return names.get(path, stem.replace("_", " "))
+
+
+def char_frequency(rows: list[dict]) -> dict[str, int]:
+    """How many pending events use each character sprite (rare characters get ref priority)."""
+    freq: dict[str, int] = {}
+    for row in rows:
+        if row.get("status") == "done":
+            continue
+        for ref in {r for r in row.get("refs", []) if "/chars/" in r or "/npcs/" in r}:
+            freq[ref] = freq.get(ref, 0) + 1
+    return freq
+
+
 def _sheet_job(sheet_id: str, style: str, sheet_rows: list[dict], data: dict) -> dict:
-    panels = [panel_brief(r, data) for r in sheet_rows]
-    refs = [STYLE_REF] if style == "chibi" else ([PHOTO_REF] if PHOTO_REF else [])
-    seen = set(refs)
-    # Character sprites help identity; keep the total small so the style ref stays dominant.
-    if style == "chibi":
-        for row in sheet_rows:
-            for ref in row.get("refs", []):
-                if ref in seen or len(refs) >= 3:
-                    continue
-                seen.add(ref)
-                refs.append(ref)
+    """Build one 2x2 job. Every character in the sheet gets its own sprite reference,
+    rare characters first when the cap bites, and each panel names its references."""
+    refs: list[str] = []
+    ref = style_ref(data, style)
+    if ref:
+        refs.append(ref)
+    chars: list[str] = []
+    for row in sheet_rows:
+        for r in row.get("refs", []):
+            if ("/chars/" in r or "/npcs/" in r) and r not in chars:
+                chars.append(r)
+    freq = char_frequency(data["rows"])
+    order = {r: i for i, r in enumerate(chars)}
+    chars.sort(key=lambda r: (freq.get(r, 99), order[r]))
+    for r in chars:
+        if len(refs) >= MAX_SHEET_REFS:
+            break
+        refs.append(r)
+    ref_no = {r: i + 2 for i, r in enumerate(refs[1:])}  # 1 = 絵柄の参照
+    panels = [panel_brief(r, data, ref_no) for r in sheet_rows]
+    legend = []
+    if refs:
+        legend.append("参照画像 1 = 絵柄（銅版画のタッチ・紙・配色）の見本。")
+    for r in refs[1:]:
+        legend.append(f"参照画像 {ref_no[r]} = {char_name(r)}（このキャラクターはこの見た目のまま描く）。")
+    prompt = (
+        f"# 参照画像の割り当て\n" + "\n".join(legend) + "\n\n"
+        f"# 共通の絵柄（4 枚すべてに適用）\n{data['styles'][style]}\n\n"
+        "# 各パネル\n" + "\n\n".join(panels)
+    )
     return {
         "id": sheet_id,
         "style": SHEET_GRID,
-        "prompt": "\n\n".join(panels),
+        "prompt": prompt,
         "refs": refs,
         "style_kind": style,
         "events": [r["eventId"] for r in sheet_rows],
@@ -241,36 +323,94 @@ def trim_borders(panel: Image.Image) -> Image.Image:
     return panel.crop((left, top, right + 1, bottom + 1))
 
 
-def _save_panel(panel: Image.Image, dst: Path) -> None:
+PAPER = (243, 233, 210)  # #f3e9d2
+
+
+def grade(img: Image.Image) -> Image.Image:
+    """Warm paper grade so new art sits on the cream UI without looking digital.
+
+    Mild on purpose: +3% red / -4% blue, 6% less saturation, 4% more contrast and a 4%
+    blend toward the paper cream. No filters, no glossy lift.
+    """
+    from PIL import ImageEnhance
+
+    arr = np.asarray(img.convert("RGB")).astype(np.float32)
+    arr[..., 0] *= 1.03
+    arr[..., 2] *= 0.96
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    out = ImageEnhance.Color(out).enhance(0.94)
+    out = ImageEnhance.Contrast(out).enhance(1.04)
+    return Image.blend(out, Image.new("RGB", out.size, PAPER), 0.04)
+
+
+def normalize_paper(img: Image.Image, target: tuple[int, int, int] = PAPER) -> Image.Image:
+    """Map each panel's own paper tone onto the shared cream, so the set matches.
+
+    Estimates the paper as the mean of the brightest ~8% of pixels per channel, then scales
+    each channel toward the target. The scale is clamped to 0.8..1.25 so a panel with a large
+    bright object cannot wreck the colours. This is a white-point/paper match, not a grade.
+    """
+    arr = np.asarray(img.convert("RGB")).astype(np.float32)
+    lum = arr.mean(axis=2)
+    thresh = np.percentile(lum, 92)
+    mask = lum >= thresh
+    if mask.sum() < 80:
+        return img
+    current = arr[mask].mean(axis=0)
+    scale = np.array(target, dtype=np.float32) / np.clip(current, 1.0, 255.0)
+    scale = np.clip(scale, 0.8, 1.25)
+    out = np.clip(arr * scale, 0, 255).astype(np.uint8)
+    return Image.fromarray(out)
+
+
+def _save_panel(panel: Image.Image, dst: Path, do_grade: bool = False,
+                style: str | None = None) -> None:
     panel = crop_169(panel)
     panel = panel.resize((PANEL_W, PANEL_H), Image.LANCZOS)
+    if style == "engraving":
+        # Already on palette: match the paper only, never ArtHarmonize's grade.
+        panel = normalize_paper(panel)
+    elif do_grade:
+        panel = grade(panel)
     dst.parent.mkdir(parents=True, exist_ok=True)
     panel.save(dst, "WEBP", quality=82, method=6)
 
 
-def cmd_cut(only: list[str], force: bool = False) -> None:
-    """Cut 2x2 Codex sheets and single images (agy, ChatGPT web) into public/assets/events/<id>.webp."""
+def cmd_cut(only: list[str], force: bool = False, out_dir: Path | None = None,
+            do_grade: bool = False, mark_done: bool | None = None,
+            ids: list[str] | None = None) -> None:
+    """Cut 2x2 Codex sheets and single images (agy, ChatGPT web) into <out>/<id>.webp.
+
+    Defaults to public/assets/events and marks rows done. A staging out_dir (pilot review)
+    leaves the manifest status alone so the same rows are cut into public later.
+    """
     data = load()
     rows = data["rows"]
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = out_dir or OUT
+    if mark_done is None:
+        mark_done = out_dir is None
+    out.mkdir(parents=True, exist_ok=True)
     cut = 0
 
     # (b) singles: art/agy/<eventId>.png (agy) or art/web/<eventId>.png (ChatGPT web, added by hand)
     #     -> 800x450 webp
     for row in rows:
+        if ids and row["eventId"] not in ids:
+            continue
         for single_dir, generator in (("art/agy", "agy"), ("art/web", "chatgpt-web")):
             src = ROOT / single_dir / f"{row['eventId']}.png"
             if src.exists():
                 break
         else:
             continue
-        dst = OUT / f"{row.get('target') or row['eventId']}.webp"
+        dst = out / f"{row.get('target') or row['eventId']}.webp"
         if dst.exists() and not force and dst.stat().st_mtime >= src.stat().st_mtime:
             continue
-        _save_panel(trim_borders(Image.open(src).convert("RGB")), dst)
-        row["status"] = "done"
-        row["output"] = str(dst.relative_to(ROOT))
-        row.setdefault("generator", generator)
+        _save_panel(trim_borders(Image.open(src).convert("RGB")), dst, do_grade, row.get("style"))
+        if mark_done:
+            row["status"] = "done"
+            row["output"] = str(dst.relative_to(ROOT))
+            row.setdefault("generator", generator)
         print(f"cut single {row['eventId']} <- {single_dir}/{src.name}")
         cut += 1
     save(data)
@@ -282,8 +422,9 @@ def cmd_cut(only: list[str], force: bool = False) -> None:
         src = RAW / f"{sheet_id}.png"
         if not src.exists():
             continue
-        sheet_rows = sorted([r for r in rows if r["sheet"] == sheet_id], key=lambda r: r["slot"])
-        pending = [r for r in sheet_rows if force or not (OUT / f"{r['eventId']}.webp").exists()]
+        sheet_rows = sorted([r for r in rows if r["sheet"] == sheet_id and (not ids or r["eventId"] in ids)],
+                            key=lambda r: r["slot"])
+        pending = [r for r in sheet_rows if force or not (out / f"{r.get('target') or r['eventId']}.webp").exists()]
         if not pending:
             continue
         img = Image.open(src).convert("RGB")
@@ -295,17 +436,19 @@ def cmd_cut(only: list[str], force: bool = False) -> None:
             4: (x, y, img.size[0], img.size[1]),
         }
         for row in sheet_rows:
-            dst = OUT / f"{row.get('target') or row['eventId']}.webp"
+            dst = out / f"{row.get('target') or row['eventId']}.webp"
             # Keep an existing panel, except that a _v2 redo replaces its target with a newer sheet.
             redo_newer = bool(row.get("target")) and dst.exists() and dst.stat().st_mtime < src.stat().st_mtime
             if dst.exists() and not force and not redo_newer:
+                if mark_done:
+                    row["status"] = "done"
+                    row["output"] = str(dst.relative_to(ROOT))
+                continue
+            _save_panel(trim_borders(img.crop(boxes[row["slot"]])), dst, do_grade, row.get("style"))
+            if mark_done:
                 row["status"] = "done"
                 row["output"] = str(dst.relative_to(ROOT))
-                continue
-            _save_panel(trim_borders(img.crop(boxes[row["slot"]])), dst)
-            row["status"] = "done"
-            row["output"] = str(dst.relative_to(ROOT))
-            row.setdefault("generator", "codex")
+                row.setdefault("generator", "codex")
             print(f"cut {row['eventId']} <- {sheet_id} slot {row['slot']}")
             cut += 1
     save(data)
@@ -422,22 +565,129 @@ def cmd_apply() -> None:
                 wrote += 1
                 break
 
-    EVENTS_JSON.write_text("\n".join(line for block in blocks for line in block))
+    before = text
+    updated = "\n".join(line for block in blocks for line in block)
+    try:
+        json.loads(updated)
+    except json.JSONDecodeError as exc:
+        # Never leave a shared data file invalid; report and keep the previous bytes.
+        EVENTS_JSON.write_text(before)
+        sys.exit(f"apply aborted: events.json would be invalid ({exc})")
+    EVENTS_JSON.write_text(updated)
     update_asset_manifest()
     print(f"applied {wrote} images into src/data/events.json")
+
+
+# ---------------------------------------------------------------- compare
+def _sprite_paths(row: dict) -> list[str]:
+    """Sprites for the characters an event uses (manifest refs first, then its lines)."""
+    out: list[str] = []
+    for ref in row.get("refs", []):
+        if "/chars/" in ref or "/npcs/" in ref:
+            if ref not in out:
+                out.append(ref)
+    if not out:
+        events = {e["id"]: e for e in json.loads(EVENTS_JSON.read_text())}
+        event = events.get(row.get("target") or row["eventId"])
+        for line in (event or {}).get("lines", []):
+            speaker = line.get("speaker", "")
+            if speaker.startswith("char:"):
+                ref = f"public/assets/chars/{speaker[5:]}.webp"
+                if ref not in out:
+                    out.append(ref)
+            elif speaker.startswith("npc:"):
+                ref = f"public/assets/npcs/{speaker[4:]}.webp"
+                if ref not in out:
+                    out.append(ref)
+    return out
+
+
+def cmd_compare(src_dir: Path, dst: Path, ids: list[str]) -> None:
+    """Review sheet: each panel beside the sprites of the characters it contains, on #f3e9d2."""
+    from PIL import ImageDraw
+
+    data = load()
+    rows = {r["eventId"]: r for r in data["rows"]}
+    if not ids:
+        ids = sorted(p.stem for p in src_dir.glob("*.webp"))
+    rows_h = 240
+    panel_w = 400
+    sprite_w = 110
+    max_sprites = 4
+    width = panel_w + sprite_w * max_sprites + 40
+    height = rows_h * len(ids) + 40
+    sheet = Image.new("RGB", (width, height), PAPER)
+    draw = ImageDraw.Draw(sheet)
+    y = 20
+    for eid in ids:
+        path = src_dir / f"{eid}.webp"
+        if not path.exists():
+            path = OUT / f"{eid}.webp"
+        if not path.exists():
+            print(f"skip {eid}: no image")
+            continue
+        panel = Image.open(path).convert("RGB").resize((panel_w, 225), Image.LANCZOS)
+        sheet.paste(panel, (20, y))
+        # thin ink rule around the panel
+        draw.rectangle([20, y, 20 + panel_w - 1, y + 224], outline=(43, 33, 24), width=2)
+        row = rows.get(eid) or rows.get(f"{eid}_v2") or {}
+        x = 20 + panel_w + 20
+        for ref in _sprite_paths(row)[:max_sprites]:
+            p = ROOT / ref
+            if not p.exists():
+                continue
+            sp = Image.open(p).convert("RGBA")
+            sp.thumbnail((sprite_w - 10, sprite_w + 30))
+            sheet.paste(sp, (x, y + 20), sp)
+            x += sprite_w
+        draw.text((20, y + 228), eid, fill=(43, 33, 24))
+        y += rows_h
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(dst, "JPEG", quality=88)
+    print(f"{dst} ({sheet.size[0]}x{sheet.size[1]}, {len(ids)} panels)")
 
 
 def main() -> None:
     args = sys.argv[1:]
     cmd = args[0] if args else "status"
+    rest = args[1:]
     if cmd == "sheets":
-        cmd_sheets()
+        cmd_sheets("--remake" in rest)
     elif cmd == "status":
         cmd_status()
     elif cmd == "cut":
-        cmd_cut(args[1:])
+        out_dir = None
+        if "--out" in rest:
+            i = rest.index("--out")
+            out_dir = ROOT / rest[i + 1]
+            del rest[i:i + 2]
+        force = "--force" in rest
+        do_grade = "--grade" in rest
+        ids = None
+        if "--ids" in rest:
+            i = rest.index("--ids")
+            ids = rest[i + 1].split(",")
+            del rest[i:i + 2]
+        sheets = [a for a in rest if not a.startswith("--")]
+        cmd_cut(sheets, force=force, out_dir=out_dir, do_grade=do_grade, ids=ids)
     elif cmd == "contact":
-        cmd_contact(*(args[1:2] or ["contact"]))
+        cmd_contact(*(rest[:1] or ["contact"]))
+    elif cmd == "compare":
+        src = OUT
+        dst = ROOT / ".tmp/fun/eventart/compare.jpg"
+        ids: list[str] = []
+        i = 0
+        while i < len(rest):
+            if rest[i] == "--dir":
+                src = ROOT / rest[i + 1]
+                i += 2
+            elif rest[i] == "--out":
+                dst = ROOT / rest[i + 1]
+                i += 2
+            else:
+                ids.append(rest[i])
+                i += 1
+        cmd_compare(src, dst, ids)
     elif cmd == "apply":
         cmd_apply()
     else:

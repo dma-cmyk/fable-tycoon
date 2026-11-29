@@ -132,6 +132,8 @@ const VOICE_QUEUE_MAX_WAIT_MS = 30_000;
 const VOICE_MAX_QUEUE = 4;
 const voiceCache = new Map<string, AudioBuffer>();
 const voiceFailed = new Set<string>();
+/** In-flight clip decodes, so a prefetch and the line that plays it share one fetch. */
+const voiceLoading = new Map<string, Promise<AudioBuffer | null>>();
 
 let manifestPromise: Promise<Record<string, string>> | null = null;
 
@@ -385,14 +387,25 @@ async function playVoice(voiceKey: string, text: string, options?: PlayVoiceOpti
       rememberVoice(hash, buffer);
     } else {
       if (voiceFailed.has(hash)) return;
-      try {
-        buffer = await loadBuffer(`${ASSET_BASE}${relPath}`);
-      } catch {
-        voiceFailed.add(hash);
-        return;
+      // A prefetch may already be downloading this clip: share it instead of fetching twice.
+      let pending = voiceLoading.get(hash);
+      if (!pending) {
+        pending = loadBuffer(`${ASSET_BASE}${relPath}`).then(
+          (loaded) => {
+            if (ready) rememberVoice(hash, loaded);
+            return loaded;
+          },
+          () => {
+            voiceFailed.add(hash);
+            return null;
+          },
+        );
+        voiceLoading.set(hash, pending);
+        void pending.finally(() => voiceLoading.delete(hash));
       }
+      buffer = (await pending) ?? undefined;
+      if (!buffer) return;
       if (epoch !== voiceEpoch) return;
-      rememberVoice(hash, buffer);
     }
 
     if (epoch !== voiceEpoch || !ready || !ctx) return;
@@ -628,6 +641,7 @@ function getVolume(kind: VolumeKind): number {
 
 export const Audio = {
   unlock,
+  prefetchVoice,
   playVoice,
   playChatter,
   stopVoice,
@@ -760,6 +774,41 @@ async function loadBuffer(url: string): Promise<AudioBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`audio fetch failed (${response.status}): ${url}`);
   return context.decodeAudioData(await response.arrayBuffer());
+}
+
+/**
+ * Downloads and caches a line's clip without playing it.
+ *
+ * An event stage calls this for every line the moment it opens, so the first line does not have
+ * to fetch its clip while the player stares at the art on a slow phone link.
+ */
+function prefetchVoice(voiceKey: string, text: string): void {
+  if (!ready || !ctx) return;
+  const hash = voiceHash(voiceKey, text);
+  if (voiceCache.has(hash) || voiceFailed.has(hash) || voiceLoading.has(hash)) return;
+  void (async () => {
+    const manifest = await loadManifest();
+    if (!ready) return;
+    const relPath = manifest[hash];
+    if (typeof relPath !== 'string' || relPath.length === 0) return;
+    if (voiceCache.has(hash)) return;
+    const pending = loadBuffer(`${ASSET_BASE}${relPath}`).then(
+      (buffer) => {
+        if (ready) rememberVoice(hash, buffer);
+        return buffer;
+      },
+      () => {
+        voiceFailed.add(hash);
+        return null;
+      },
+    );
+    voiceLoading.set(hash, pending);
+    try {
+      await pending;
+    } finally {
+      voiceLoading.delete(hash);
+    }
+  })();
 }
 
 function rememberVoice(hash: string, buffer: AudioBuffer): void {

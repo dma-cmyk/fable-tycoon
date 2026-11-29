@@ -1,0 +1,316 @@
+/* Save slots (report 116): in-game picker and title save list.
+   Sized for 360 x 748 touch first; PC stays a single readable column inside the modal. */
+
+.save-manager,
+.save-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.save-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.save-section-title {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #5d4a1f;
+  letter-spacing: 0.02em;
+}
+
+.save-section-title:first-child {
+  margin-top: 0;
+}
+
+.save-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid #ded3b8;
+  border-radius: 14px;
+  background: #fffdf5;
+  color: var(--ink);
+  text-align: left;
+}
+
+.save-card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.save-card-slot {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.save-card-date {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: #6b6350;
+  white-space: nowrap;
+}
+
+.save-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.save-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #efe6cf;
+  color: #5d4a1f;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.save-chip.is-phase {
+  background: #ffe6a3;
+  color: #7a5200;
+}
+
+.save-card-label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a4a08;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-card-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.save-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: 10px;
+}
+
+.save-player.is-leader {
+  background: #fff3cd;
+}
+
+.save-player-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.save-player-name {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.save-player-worth {
+  overflow: hidden;
+  color: #6b6350;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.save-player-cpu {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: #e5e9f0;
+  color: #3d4b60;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.save-crown {
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
+.save-card-leader {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: #5d4a1f;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.save-card-leader-worth {
+  color: #7a5200;
+  font-weight: 700;
+}
+
+.save-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-action {
+  flex: 1 1 88px;
+  min-height: 42px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.save-action-wide {
+  flex-basis: 100%;
+}
+
+.save-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 2px dashed #c9bd9f;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.45);
+  color: #6b6350;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.save-empty.is-tappable {
+  width: 100%;
+  cursor: pointer;
+}
+
+.save-empty.is-tappable:hover {
+  border-color: #d99a00;
+  color: #5d4a1f;
+}
+
+.save-empty-note {
+  color: #9b9380;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.save-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #6b6350;
+}
+
+.save-feedback {
+  min-height: 1.2em;
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b6350;
+}
+
+.save-warning {
+  margin: 0;
+  color: #b5162a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.save-warning-box {
+  padding: 8px 10px;
+  border: 2px solid #e8c0c0;
+  border-radius: 12px;
+  background: #fff0f0;
+}
+
+.save-warning-box p {
+  margin: 2px 0;
+  font-size: 13px;
+}
+
+.save-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+}
+
+.save-field-label {
+  color: #6b6350;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.save-label-input {
+  width: 100%;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.save-now {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f3ecd8;
+}
+
+.save-now-title {
+  margin: 0;
+  color: #6b6350;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.save-now-detail {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.save-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #d6c9a9;
+}
+
+.save-footer .btn {
+  flex: 1 1 150px;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.save-file-input {
+  display: none;
+}
+
+@media (min-width: 700px) {
+  .save-card-players {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

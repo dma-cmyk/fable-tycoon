@@ -2,7 +2,7 @@
 //
 // Tiers run in the order the player meets them:
 //   title  -> blocks the title screen (UI icons, logo, key art)
-//   picker -> the 48 base portraits used by the character picker and the setup seats
+//   picker -> the 60 base portraits used by the character picker and the setup seats
 //   map    -> everything the first board frame needs (map JSON, terrain, square/city tiles)
 //   idle   -> the rest (emotion variants, events, realms, npcs, landmarks, stamps, city tiles)
 //
@@ -14,7 +14,6 @@
 import { GAME_DATA } from '../data/index';
 import { REALMS } from '../core/realm';
 import type { RealmId } from '../core/types';
-import { UI_ICON_FILES } from './assetManifest';
 import { rememberWarmedUrl } from './serviceWorker';
 import {
   CITY_TILE_IDS,
@@ -43,7 +42,8 @@ const failed = new Set<string>();
 const jsonCache = new Map<string, Promise<unknown>>();
 
 export function assetUrl(path: string): string {
-  return new URL(path, document.baseURI).href;
+  const base = typeof document !== 'undefined' && document.baseURI ? document.baseURI : 'http://localhost/';
+  return new URL(path, base).href;
 }
 
 /** 800×450 event art: 147 of them decoded is ~200 MB of bitmaps on a 4 GB phone. */
@@ -92,12 +92,11 @@ export function loadImageShared(url: string): Promise<HTMLImageElement | null> {
 export function preloadedImage(url: string): HTMLImageElement | undefined {
   const hit = images.get(url);
   if (hit) return hit;
-  const absolute = new URL(url, document.baseURI).href;
-  return images.get(absolute);
+  return images.get(assetUrl(url));
 }
 
 export function imageFailed(url: string): boolean {
-  return failed.has(url);
+  return failed.has(url) || failed.has(assetUrl(url));
 }
 
 /** Fetch a JSON asset once and share it (the map loader reuses the same promise). */
@@ -252,24 +251,15 @@ function enqueue(tier: AssetTier, paths: readonly string[]): void {
 
 // ---------------------------------------------------------------- asset lists
 
-export function uiPaths(): string[] {
-  return [...UI_ICON_FILES].map((name) => `assets/ui/${name}.webp`);
-}
-
-/** Icons the title screen actually paints (3 menu buttons + 4 small buttons). */
-const TITLE_ICONS = ['coins', 'chat', 'globe', 'hourglass', 'help', 'gear', 'trophy'];
-
-/** Icons, logo and key art: exactly what the title paints before it is interactive. */
+/**
+ * The title paints only its key art now: menu and HUD icons are inline ink SVGs
+ * (src/ui/inkIcons.ts), so the 18 glossy webp icons are no longer fetched at all.
+ */
 function titlePaths(): string[] {
-  return [...TITLE_ICONS.map((name) => `assets/ui/${name}.webp`), 'assets/ui/logo.webp', 'assets/ui/keyart.webp'];
+  return ['assets/ui/keyart.webp'];
 }
 
-/** The remaining HUD icons are needed one tap later, so they ride with the first game tier. */
-function hudIconPaths(): string[] {
-  return uiPaths().filter((path) => !TITLE_ICONS.some((name) => path.endsWith(`/${name}.webp`)));
-}
-
-/** The 48 base portraits the picker and the setup seat cards draw. */
+/** The base portraits the picker and the setup seat cards draw. */
 function pickerPaths(): string[] {
   const urls: string[] = [];
   for (const character of GAME_DATA.characters) urls.push(character.sprite);
@@ -286,7 +276,7 @@ const MAP_JSON = [
 
 /** Everything `loadMapAssets` needs for the first board frame. */
 function mapImagePaths(): string[] {
-  const urls = ['assets/map/terrain.webp', 'assets/map/terrain_lo.webp', ...hudIconPaths()];
+  const urls = ['assets/map/terrain.webp', 'assets/map/terrain_lo.webp'];
   for (const kind of SQUARE_TILE_KINDS) {
     urls.push(`assets/${squareTileAssetPath(kind, false)}`);
     urls.push(`assets/${squareTileAssetPath(kind, true)}`);
@@ -408,7 +398,7 @@ export function loadingLine(ratio: number, tier: AssetTier): string {
     '国境線に定規を当てています',
     '王冠を磨いています',
   ] : tier === 'picker' ? [
-    '48 人分の顔写真を並べています',
+    `${GAME_DATA.characters.length} 人分の顔写真を並べています`,
     '桃太郎にきびだんごを渡しています',
     'キャラの名札を書き直しています',
   ] : tier === 'map' ? [

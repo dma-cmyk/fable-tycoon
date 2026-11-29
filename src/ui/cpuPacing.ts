@@ -47,6 +47,7 @@ export {
   SAY_MIN_HOLD_MS,
   SAY_VOICE_TAIL_MS,
   sayHoldMs,
+  shouldTapWait,
   DEFAULT_TEMPO_LEVEL,
   type CompactDramaKind,
   type DramaRepeatKind,

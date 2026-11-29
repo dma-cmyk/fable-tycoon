@@ -1,6 +1,7 @@
 /** Client-only preferences: presentation speed, chat visibility, per-seat mute. */
 
 import { DEFAULT_TEMPO_LEVEL, type FxTempoLevel } from '../core/fxPacing';
+import type { FxIntensity } from './fx/fxTypes';
 
 export type FxSpeed = 1 | 2 | 4 | 8;
 
@@ -16,6 +17,13 @@ export interface UiSettings {
    * Absent = 標準.
    */
   pacing?: FxTempoLevel;
+  /**
+   * 「演出：派手 / 標準 / 控えめ」. Client presentation only; OS reduced-motion and 4x/8x
+   * can lower the effective value without changing this preference. Absent = 派手.
+   */
+  fxIntensity?: FxIntensity;
+  /** 全画面表示. Re-applied on the first gesture of the next visit; any exit clears it. */
+  fullscreen?: boolean;
 }
 
 export interface MuteFlags {
@@ -34,6 +42,7 @@ const DEFAULT_SETTINGS: UiSettings = {
   showChat: true,
   reducedMotion: false,
   pacing: DEFAULT_TEMPO_LEVEL,
+  fxIntensity: 'flashy',
 };
 
 function readJson(key: string): unknown {
@@ -59,6 +68,10 @@ export function readUiSettings(): UiSettings {
     if (record.pacing === 'calm' || record.pacing === 'standard' || record.pacing === 'brisk') {
       out.pacing = record.pacing;
     }
+    if (record.fxIntensity === 'flashy' || record.fxIntensity === 'standard' || record.fxIntensity === 'calm') {
+      out.fxIntensity = record.fxIntensity;
+    }
+    if (typeof record.fullscreen === 'boolean') out.fullscreen = record.fullscreen;
   }
   return out;
 }

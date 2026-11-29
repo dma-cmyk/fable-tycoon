@@ -23,6 +23,8 @@ import {
   currentPrice,
   netWorth,
   ownedProperties,
+  PRICE_MOD_MAX,
+  PRICE_MOD_MIN,
   sellPrice,
   yearScale,
 } from './economy';
@@ -46,6 +48,11 @@ export const FINAL_YEAR_WEIGHT_BOOST = 3;
 export const RECENT_EVENT_WINDOW = 12;
 /** 最終月に、そのゲームで初めて出るイベントへ掛ける重み。 */
 export const FINAL_MONTH_FRESH_BOOST = 2;
+/**
+ * recentEvents に残す件数の上限（2026-11-29）。判定は直近 RECENT_EVENT_WINDOW 件だけを見るので、
+ * 長いゲームでも state とオンラインの状態メッセージが膨らまないよう、その 2 倍で切り詰める。
+ */
+export const RECENT_EVENT_HISTORY_CAP = RECENT_EVENT_WINDOW * 2;
 
 function monthAllowed(event: GameEventDef, month: number): boolean {
   return !event.months || event.months.includes(month);
@@ -59,6 +66,11 @@ function realmAllowed(event: GameEventDef, realm: RealmId | 'world'): boolean {
 /** 最終年イベントは最終年だけ、それ以外は通年。 */
 function yearAllowed(event: GameEventDef, state: GameState): boolean {
   return !event.finalYear || isFinalYearActive(state);
+}
+
+/** 2段構えイベントの前提フラグ判定（古いセーブで eventFlags が無い場合も安全に false 扱い）。 */
+function flagAllowed(event: GameEventDef, state: GameState): boolean {
+  return !event.requiresFlag || Boolean(state.eventFlags?.[event.requiresFlag]);
 }
 
 /** 直近に出たイベント。候補が尽きたときは全候補へ戻す（乱数の回数は変えない）。 */
@@ -78,7 +90,7 @@ function eventWeight(event: GameEventDef, state: GameState): number {
   return weight;
 }
 
-/** Picks a weighted, year-, month-, realm- and once-eligible news event. */
+/** Picks a weighted, year-, month-, realm-, flag- and once-eligible news event. */
 export function pickEvent(
   data: GameData,
   state: GameState,
@@ -92,6 +104,7 @@ export function pickEvent(
       yearAllowed(e, state) &&
       monthAllowed(e, state.month) &&
       realmAllowed(e, realm) &&
+      flagAllowed(e, state) &&
       (!e.once || !state.usedOnceEvents.includes(e.id)),
   );
   return weightedPick(state, withoutRecent(state, eligible), (e) => eventWeight(e, state));
@@ -110,6 +123,7 @@ export function pickMonthlyEvent(
       state.year >= (e.minYear ?? 1) &&
       yearAllowed(e, state) &&
       monthAllowed(e, month) &&
+      flagAllowed(e, state) &&
       (!e.once || !state.usedOnceEvents.includes(e.id)),
   );
   return weightedPick(state, withoutRecent(state, eligible), (e) => eventWeight(e, state));
@@ -119,8 +133,12 @@ export function markEventUsed(state: GameState, event: GameEventDef): void {
   if (event.once && !state.usedOnceEvents.includes(event.id)) {
     state.usedOnceEvents.push(event.id);
   }
-  // 全履歴を残す（直近12件の再登場回避と、最終月の「初出」判定の両方に使う）。
-  (state.recentEvents ??= []).push(event.id);
+  // 直近12件の再登場回避と最終月の「初出」判定に使う。長いゲームでも増え続けないよう上限で切る。
+  const recent = (state.recentEvents ??= []);
+  recent.push(event.id);
+  if (recent.length > RECENT_EVENT_HISTORY_CAP) {
+    recent.splice(0, recent.length - RECENT_EVENT_HISTORY_CAP);
+  }
 }
 
 /** Emits the opening dialogue, then closes the event window. */
@@ -267,10 +285,14 @@ function applyEffect(
     }
     case 'price_mod': {
       const prev = state.priceMod[effect.industry] ?? 1;
-      state.priceMod[effect.industry] = prev * effect.mult;
+      const next = Math.min(
+        PRICE_MOD_MAX,
+        Math.max(PRICE_MOD_MIN, prev * effect.mult),
+      );
+      state.priceMod[effect.industry] = next;
       fx.push({
         t: 'toast',
-        text: `${industryLabel(effect.industry)}の物件価格が ${Math.round((prev * effect.mult - 1) * 100)}% 変動した。`,
+        text: `${industryLabel(effect.industry)}の物件価格が ${Math.round((next - 1) * 100)}% 変動した。`,
       });
       return;
     }
@@ -346,6 +368,10 @@ function applyEffect(
     }
     case 'city_mod': {
       applyCityMod(data, state, fx, effect, actor);
+      return;
+    }
+    case 'set_flag': {
+      (state.eventFlags ??= {})[effect.flag] = effect.value;
       return;
     }
     default: {

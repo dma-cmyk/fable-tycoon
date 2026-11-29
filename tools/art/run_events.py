@@ -91,7 +91,7 @@ def main() -> None:
             if sid:
                 rc = run([PY, "tools/art/gen_codex.py", "--jobs", "art/event_jobs.json", sid])
                 if rc == 0:
-                    run([PY, "tools/art/event_art.py", "cut", sid])
+                    run([PY, "tools/art/event_art.py", "cut", sid, "--grade"])
                     run([PY, "tools/art/event_art.py", "apply"])
                     done += 4
                     refresh_sheets()
@@ -107,10 +107,10 @@ def main() -> None:
         rc = run([PY, "tools/art/gen_agy.py", "--event", row["eventId"]], env={"AGY_LIMIT": "1"})
         if rc != 0:
             print(f"agy stopped rc={rc}; remaining {len(pending(prio))} rows", flush=True)
-            run([PY, "tools/art/event_art.py", "cut"])
+            run([PY, "tools/art/event_art.py", "cut", "--grade"])
             run([PY, "tools/art/event_art.py", "apply"])
             return
-        run([PY, "tools/art/event_art.py", "cut"])
+        run([PY, "tools/art/event_art.py", "cut", "--grade"])
         run([PY, "tools/art/event_art.py", "apply"])
         done += 1
 

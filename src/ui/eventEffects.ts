@@ -63,6 +63,8 @@ export function describeEffect(effect: Effect): string {
       return `${WHO_JA[effect.who]} を${effect.realm === 'world' ? '地上' : '異世界'}へ`;
     case 'gamble':
       return `確率 ${Math.round(effect.chance * 100)}% で分岐`;
+    case 'set_flag':
+      return '後の展開に影響';
     default:
       return '効果';
   }

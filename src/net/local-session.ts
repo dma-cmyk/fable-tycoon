@@ -14,8 +14,19 @@ import type { FxTempoLevel } from '../core/fxPacing';
 import type { NetDebugSnapshot } from './debug';
 import { CPU_MOVE_DELAY_MS, RoomController } from './room';
 import type { RoomDeps, TimerHandle } from './room';
+import type { LocalSnapshot, SaveMode } from './saveStore';
+import {
+  LEGACY_SAVE_KEY,
+  makeGameId,
+  migrateLegacySave,
+  newestSave,
+  readSave,
+  reportSaveIssue,
+  saveById,
+  writeAutoSave,
+  writeManualSave,
+} from './saveStore';
 
-export const LOCAL_SAVE_KEY = 'fable.local';
 const LOCAL_ROOM_ID = 'LOCAL';
 
 export interface LocalSetup {
@@ -54,32 +65,6 @@ function seededRandom(seed: number): (n: number) => number {
   };
 }
 
-function readLocal(key: string): string | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeLocal(key: string, value: string): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // quota / privacy mode: local saves are best-effort
-  }
-}
-
-function removeLocal(key: string): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // ignore
-  }
-}
-
 function localTimers(): Pick<RoomDeps, 'setTimer' | 'clearTimer'> {
   return {
     setTimer: (ms, fn) => setTimeout(fn, ms),
@@ -93,40 +78,22 @@ interface ParsedSave {
   chat?: ChatLine[];
 }
 
-interface LocalSaveEnvelope {
-  v: 1;
-  boardVersion: string;
-  room: string;
+interface SaveIdentity {
+  gameId: string;
+  createdAt: number;
+  mode: SaveMode;
+  years: number;
 }
 
 let saveIssue: string | null = null;
 
-function decodeSave(raw: string): string | null {
-  let parsed: unknown;
+/** The legacy single-save key is still consulted so an un-migrated game stays reachable. */
+function legacySavePresent(): boolean {
   try {
-    parsed = JSON.parse(raw);
+    return typeof localStorage !== 'undefined' && localStorage.getItem(LEGACY_SAVE_KEY) !== null;
   } catch {
-    saveIssue = 'セーブデータを読み込めませんでした。新しいゲームを始めてください。';
-    return null;
+    return false;
   }
-  if (!parsed || typeof parsed !== 'object') {
-    saveIssue = 'セーブデータを読み込めませんでした。新しいゲームを始めてください。';
-    return null;
-  }
-  if (!('boardVersion' in parsed) || typeof parsed.boardVersion !== 'string') {
-    saveIssue = '古いバージョンのセーブデータです。新しいゲームを始めてください。';
-    return null;
-  }
-  if (parsed.boardVersion !== BOARD_VERSION) {
-    saveIssue = 'ゲームの盤面が更新されました。古いセーブは読み込めません。新しいゲームを始めてください。';
-    return null;
-  }
-  if (!('room' in parsed) || typeof parsed.room !== 'string') {
-    saveIssue = 'セーブデータが壊れています。新しいゲームを始めてください。';
-    return null;
-  }
-  saveIssue = null;
-  return parsed.room;
 }
 
 /** Narrow the persisted JSON just enough to rebuild the synthetic welcome; RoomController.restore validates the rest. */
@@ -170,11 +137,19 @@ export class LocalSession implements Session {
   private lastLobby: LobbyView | null = null;
   private lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null = null;
   private lastUpdate: Extract<ServerMsg, { t: 'update' }> | null = null;
+  private readonly gameId: string;
+  private readonly saveCreatedAt: number;
+  private readonly saveMode: SaveMode;
+  private readonly saveYears: number;
 
-  private constructor(controller: RoomController, humanSeats: number[]) {
+  private constructor(controller: RoomController, humanSeats: number[], identity: SaveIdentity) {
     this.controller = controller;
     this.roomId = controller.roomId;
     this.humanSeatList = [...humanSeats];
+    this.gameId = identity.gameId;
+    this.saveCreatedAt = identity.createdAt;
+    this.saveMode = identity.mode;
+    this.saveYears = identity.years;
     for (const seat of humanSeats) {
       const conn = controller.connectionIds().find((entry) => entry.seat === seat)?.connId;
       if (conn) this.connBySeat.set(seat, conn);
@@ -213,6 +188,8 @@ export class LocalSession implements Session {
       tempoLevel: () => setup.getTempoLevel?.() ?? 'standard',
       // Local matches wait for human confirmation on year-end settlement even at 4x/8x fast-forward.
       yearEndAckMs: 0,
+      // 無制限ゲームの「ゲームを終える」は、同じ端末のどの人間でも押せる。
+      endGamePolicy: 'any-human',
       ...localTimers(),
       randomInt: setup.seed === undefined ? randomIntFromCrypto : seededRandom(setup.seed),
       data: GAME_DATA,
@@ -225,7 +202,12 @@ export class LocalSession implements Session {
     setup.players.forEach((player, index) => {
       if (!player.isCpu) humanSeats.push(index);
     });
-    const session = new LocalSession(controller, humanSeats);
+    const session = new LocalSession(controller, humanSeats, {
+      gameId: makeGameId(),
+      createdAt: Date.now(),
+      mode: humanSeats.length > 1 ? 'hotseat' : 'solo',
+      years: setup.years,
+    });
     sessionSink = (msg, connId) => {
       if (msg.t === 'welcome' && connId !== session.connBySeat.get(humanSeats[0] ?? 0)) return;
       session.onMessage(msg);
@@ -280,6 +262,7 @@ export class LocalSession implements Session {
     raw: string,
     getSpeed?: () => number,
     getTempoLevel?: () => FxTempoLevel,
+    identity?: SaveIdentity,
   ): LocalSession | null {
     const parsed = parseSave(raw);
     if (!parsed) return null;
@@ -297,6 +280,7 @@ export class LocalSession implements Session {
           cpuDelayMs: () => Math.round(CPU_MOVE_DELAY_MS / readSpeed()),
           tempoLevel: () => getTempoLevel?.() ?? 'standard',
           yearEndAckMs: 0,
+          endGamePolicy: 'any-human',
           ...localTimers(),
           randomInt: randomIntFromCrypto,
           data: GAME_DATA,
@@ -312,7 +296,16 @@ export class LocalSession implements Session {
     const lobby = controller.lobbyView();
     const humans = lobby.seats.filter((seat) => seat.kind === 'human').map((seat) => seat.index);
     if (humans.length === 0) return null;
-    session = new LocalSession(controller, humans);
+    session = new LocalSession(
+      controller,
+      humans,
+      identity ?? {
+        gameId: makeGameId(),
+        createdAt: Date.now(),
+        mode: humans.length > 1 ? 'hotseat' : 'solo',
+        years: lobby.settings.years,
+      },
+    );
 
     session.record({
       t: 'welcome',
@@ -485,12 +478,45 @@ export class LocalSession implements Session {
 
   private persist(): void {
     if (this.disposed) return;
-    const envelope: LocalSaveEnvelope = {
-      v: 1,
-      boardVersion: BOARD_VERSION,
+    const state = this.controller.publicState();
+    // Before the host starts, a lobby has no state worth resuming.
+    if (!state) return;
+    const result = writeAutoSave({
+      gameId: this.gameId,
       room: this.controller.serialize(),
+      state,
+      context: { mode: this.saveMode, years: this.saveYears, label: '' },
+      createdAt: this.saveCreatedAt,
+    });
+    if (!result.ok && result.error) reportSaveIssue(result.error.message);
+  }
+
+  /** Current room snapshot for the in-game save-slot picker. */
+  captureLocal(): LocalSnapshot | null {
+    if (this.disposed) return null;
+    return {
+      room: this.controller.serialize(),
+      state: this.controller.publicState(),
+      gameId: this.gameId,
+      createdAt: this.saveCreatedAt,
+      mode: this.saveMode,
+      years: this.lastLobby?.settings.years ?? this.saveYears,
+      label: '',
     };
-    writeLocal(LOCAL_SAVE_KEY, JSON.stringify(envelope));
+  }
+
+  /** Write the live game into manual slot 1..5. */
+  saveToSlot(slot: number, label: string): { ok: boolean; error?: string } {
+    if (this.disposed) return { ok: false, error: 'ゲームが終了しています。' };
+    const result = writeManualSave({
+      slot,
+      gameId: this.gameId,
+      room: this.controller.serialize(),
+      state: this.controller.publicState(),
+      context: { mode: this.saveMode, years: this.lastLobby?.settings.years ?? this.saveYears, label },
+    });
+    if (!result.ok) return { ok: false, error: result.error?.message ?? 'セーブに失敗しました。' };
+    return { ok: true };
   }
 
   private replay(listener: (msg: ServerMsg) => void): void {
@@ -513,8 +539,10 @@ export function createLocal(setup: LocalSetup): LocalSession {
   return LocalSession.create(setup);
 }
 
+/** True when any solo/local save can be resumed (a slot, or the pre-slot legacy key). */
 export function hasLocalSave(): boolean {
-  return readLocal(LOCAL_SAVE_KEY) !== null;
+  if (newestSave() !== null) return true;
+  return legacySavePresent();
 }
 
 /** Why the stored local game could not be restored (null when there is no issue). */
@@ -522,17 +550,42 @@ export function localSaveIssue(): string | null {
   return saveIssue;
 }
 
-export function resumeLocal(
-  getSpeed?: () => number,
-  getTempoLevel?: () => FxTempoLevel,
-): LocalSession | null {
-  const raw = readLocal(LOCAL_SAVE_KEY);
-  if (!raw) return null;
-  const room = decodeSave(raw);
-  return room ? LocalSession.resume(room, getSpeed, getTempoLevel) : null;
+export interface ResumeTarget {
+  /** Save slot id; omit to resume the newest one. */
+  saveId?: string;
+  getSpeed?: () => number;
+  getTempoLevel?: () => FxTempoLevel;
 }
 
-export function clearLocalSave(): void {
+/**
+ * Resume a local game from a save slot. Without `saveId` the newest save wins, which is what
+ * 「つづきから」 does. A legacy `fable.local` game is migrated into a slot first.
+ */
+export function resumeLocal(target: ResumeTarget = {}): LocalSession | null {
   saveIssue = null;
-  removeLocal(LOCAL_SAVE_KEY);
+  const migration = migrateLegacySave();
+  const summary = target.saveId ? saveById(target.saveId) : newestSave();
+  if (!summary) {
+    saveIssue = migration.error?.message ?? 'セーブデータが見つかりませんでした。';
+    return null;
+  }
+  const read = readSave(summary.id);
+  if (!read.ok) {
+    saveIssue = read.error.message;
+    return null;
+  }
+  const payload = read.payload;
+  const session = LocalSession.resume(
+    payload.room,
+    target.getSpeed,
+    target.getTempoLevel,
+    {
+      gameId: payload.summary.gameId,
+      createdAt: payload.summary.createdAt,
+      mode: payload.summary.mode,
+      years: payload.summary.years,
+    },
+  );
+  if (!session) saveIssue = 'セーブデータを復元できませんでした。新しいゲームを始めてください。';
+  return session;
 }

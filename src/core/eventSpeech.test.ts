@@ -7,11 +7,13 @@ import {
   EVENT_RESULT_LINES,
   GAMBLE_LOSE_TOAST,
   GAMBLE_WIN_TOAST,
+  PIPER_MESSAGE_NARRATION,
   allEventSpeechTexts,
   choiceMadeSpeech,
   eventOpeningSpeech,
   eventOpeningTail,
   eventResultSpeech,
+  piperMessageNarration,
   withFactSpeech,
 } from './eventSpeech';
 
@@ -169,6 +171,41 @@ describe('event speech: result', () => {
   it('has a speakable line for every result', () => {
     for (const text of Object.values(EVENT_RESULT_LINES)) {
       expect(text).not.toMatch(/[A-Za-z0-9]/);
+    }
+  });
+});
+
+describe('event speech: piper messages', () => {
+  it('drops player names from the spoken line and keeps the specific lines verbatim', () => {
+    // 名前入りのメッセージ（実際に piper.ts / engine.ts / events.ts が出す形）。
+    expect(piperMessageNarration('目的地から最も遠い 赤ずきん に取り立て屋が憑いた！')).toBe(
+      PIPER_MESSAGE_NARRATION.farthest,
+    );
+    expect(piperMessageNarration('桃太郎 が通過した アリス に取り立て屋を押し付けた！')).toBe(
+      PIPER_MESSAGE_NARRATION.passedOn,
+    );
+    expect(piperMessageNarration('桃太郎 は取り立て屋を アリス に押し付けた！')).toBe(
+      PIPER_MESSAGE_NARRATION.passedOn,
+    );
+    expect(piperMessageNarration('イベントの力で アリス に取り立て屋が移った！')).toBe(
+      PIPER_MESSAGE_NARRATION.byEvent,
+    );
+    // 名前を含まないメッセージは字幕と声が一致する。
+    expect(piperMessageNarration('ブラック取り立て屋が目を覚ました。')).toBe(
+      PIPER_MESSAGE_NARRATION.wokeUp,
+    );
+    expect(piperMessageNarration('キング取り立て屋は満足して、どこかへ去っていった。')).toBe(
+      PIPER_MESSAGE_NARRATION.left,
+    );
+  });
+
+  it('never returns latin letters or digits, and every narration is in the voice set', () => {
+    for (const text of Object.values(PIPER_MESSAGE_NARRATION)) {
+      expect(text).not.toMatch(/[A-Za-z0-9]/);
+      expect([...text].length).toBeLessThanOrEqual(90);
+    }
+    for (const text of Object.values(PIPER_MESSAGE_NARRATION)) {
+      expect(allEventSpeechTexts(GAME_DATA.events)).toContain(text);
     }
   });
 });

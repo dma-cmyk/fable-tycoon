@@ -5,8 +5,12 @@ import type { GameEventDef } from '../core/types';
 import { GAME_DATA } from '../data/index';
 import type { ModalHandle, ModalHost } from './dom';
 import { EventPanel } from './components/eventPanel';
+import { openCharacterPicker } from './components/charPicker';
 import { MessageWindow } from './components/messageWindow';
 import { openShopDialog } from './components/shopDialog';
+import * as assetPreload from './assetPreload';
+import { IMAGE_FALLBACK_SRC } from './imageFallback';
+import { EVENT_IMAGE_IDS } from './assetManifest';
 import { ResultScreen } from './screens/result';
 
 class FakeClassList {
@@ -69,10 +73,14 @@ class FakeElement extends FakeNode {
   };
   readonly classList: FakeClassList;
   _className = '';
+  /** Raw markup assigned by SVG builders. The stub does not render, so it is only kept. */
+  innerHTML = '';
   id = '';
   title = '';
   hidden = false;
   disabled = false;
+  value = '';
+  isConnected = true;
   scrollTop = 0;
   scrollLeft = 0;
   clientWidth = 420;
@@ -110,6 +118,11 @@ class FakeElement extends FakeNode {
     this.attrs.set(key, value);
     if (key === 'hidden') this.hidden = true;
     if (key === 'disabled') this.disabled = true;
+  }
+  removeAttribute(key: string): void {
+    this.attrs.delete(key);
+    if (key === 'hidden') this.hidden = false;
+    if (key === 'disabled') this.disabled = false;
   }
   getAttribute(key: string): string | null {
     return this.attrs.get(key) ?? null;
@@ -200,6 +213,8 @@ function installFakeDom() {
   const fakeDoc = {
     body,
     createElement: (tag: string) => new FakeElement(tag),
+    // `inkIcons.ts` builds real SVG nodes; the stub only needs the node structure.
+    createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
     createTextNode: (text: string) => new FakeText(text),
     querySelectorAll: () => [],
   };
@@ -389,6 +404,42 @@ describe('UI component regression tests', () => {
     expect(onChoose).toHaveBeenCalledWith(0);
   });
 
+  it('EventPanel shows the placeholder hero without breaking when an event image is not yet generated', () => {
+    const panel = new EventPanel({ onChoose: () => undefined });
+    // Synthetic event: the id must stay out of the generated art manifest, otherwise the panel
+    // would try to load a real file as soon as that art lands.
+    const newEvent: GameEventDef = {
+      id: 'synthetic-placeholder-event',
+      title: 'まだ絵がないイベント',
+      kind: 'fable',
+      image: 'assets/events/synthetic-placeholder-event.webp',
+      satireNote: 'テスト用の合成イベント。',
+      weight: 1,
+      lines: [{ speaker: 'narrator', text: 'テスト用のイベントです。' }],
+    };
+    expect(EVENT_IMAGE_IDS.has('synthetic-placeholder-event')).toBe(false);
+    const created = createGame(GAME_DATA, {
+      years: 1,
+      seed: 12,
+      players: [
+        { name: 'あなた', characterId: 'momotaro', isCpu: false },
+        { name: 'CPU', characterId: 'aladdin', isCpu: true, cpuLevel: 1 },
+      ],
+    });
+    const eventState = {
+      ...created.state,
+      phase: { t: 'event', eventId: newEvent.id },
+      activeEventId: newEvent.id,
+    } as unknown as PublicState;
+
+    panel.show(newEvent, eventState, 'あなた');
+    const root = panel.el as unknown as FakeElement;
+    const hero = root.querySelector('.event-hero')!;
+    const img = root.querySelector('.event-image')!;
+    expect(hero.classList.contains('no-image')).toBe(true);
+    expect(img.hidden).toBe(true);
+  });
+
   it('ResultScreen displays aligned turn count (#6) and invokes onTitle / onRematch callbacks', () => {
     const created = createGame(GAME_DATA, {
       years: 1,
@@ -408,8 +459,6 @@ describe('UI component regression tests', () => {
     const screen = new ResultScreen({
       state: finalState,
       mode: 'local',
-      isVoiceMuted: () => true,
-      skipEndingVoice: true,
       onTitle,
       onRematch,
     });
@@ -428,5 +477,66 @@ describe('UI component regression tests', () => {
     expect(onTitle).toHaveBeenCalledTimes(1);
     screen.destroy();
     void fakeModalHost;
+  });
+
+  it('CharacterPicker renders all 60 characters, 4 region filters, and fallback portraits when sprites are missing', () => {
+    vi.spyOn(assetPreload, 'tierProgress').mockReturnValue({ loaded: 60, total: 60, tier: 'picker' });
+    vi.spyOn(assetPreload, 'preloadedImage').mockImplementation((url) =>
+      url.includes('panchatantra_croc') ? undefined : ({} as HTMLImageElement),
+    );
+    vi.spyOn(assetPreload, 'imageFailed').mockImplementation((url) => url.includes('panchatantra_croc'));
+
+    let rootBody!: FakeElement;
+    let subtitleText = '';
+    const onPick = vi.fn();
+    const modal = {
+      open(content: HTMLElement, opts?: { subtitle?: string }): ModalHandle {
+        rootBody = content as unknown as FakeElement;
+        subtitleText = opts?.subtitle ?? '';
+        return {
+          root: content,
+          panel: content,
+          body: content,
+          close: () => undefined,
+          setCloseEnabled: () => undefined,
+        };
+      },
+    } as unknown as ModalHost;
+
+    openCharacterPicker({ modal, onPick });
+
+    expect(subtitleText).toContain('60 人の中から 1 人');
+    expect(rootBody.querySelector('.char-count')?.textContent).toBe('60 / 60 人');
+    const cards = rootBody.querySelectorAll('.char-card');
+    expect(cards).toHaveLength(60);
+
+    // Missing sprite renders neutral fallback instead of staying stuck on is-loading.
+    const crocCard = cards.find((c) => c.dataset.character === 'panchatantra_croc');
+    expect(crocCard).toBeDefined();
+    const crocArt = crocCard?.querySelector('.char-card-art');
+    expect(crocArt?.classList.contains('is-loading')).toBe(false);
+    expect(crocArt?.querySelector('img')?.getAttribute('src')).toBe(IMAGE_FALLBACK_SRC);
+
+    // Region filter chips include the 4 groups + all.
+    const chips = rootBody.querySelectorAll('.char-filter-chip');
+    const labels = chips.map((chip) => chip.textContent);
+    expect(labels.some((t) => t.includes('日本11'))).toBe(true);
+    expect(labels.some((t) => t.includes('ヨーロッパ36'))).toBe(true);
+    expect(labels.some((t) => t.includes('アジア・中東9'))).toBe(true);
+    expect(labels.some((t) => t.includes('アフリカ・中南米4'))).toBe(true);
+
+    // Clicking Africa/LatAm filter narrows cards to 4.
+    const africaChip = chips.find((chip) => chip.textContent.includes('アフリカ・中南米'));
+    africaChip?.click();
+    expect(rootBody.querySelectorAll('.char-card')).toHaveLength(4);
+    expect(rootBody.querySelector('.char-count')?.textContent).toBe('4 / 60 人');
+
+    // Selecting a new character and confirming invokes onPick.
+    const saciCard = rootBody.querySelectorAll('.char-card').find((c) => c.dataset.character === 'saci');
+    saciCard?.click();
+    rootBody.querySelector('.char-confirm')?.click();
+    expect(onPick).toHaveBeenCalledWith('saci');
+
+    vi.restoreAllMocks();
   });
 });

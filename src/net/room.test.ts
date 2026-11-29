@@ -228,7 +228,7 @@ describe('RoomController lobby', () => {
     expect(welcome?.lobby.seats[0].isHost).toBe(true);
 
     harness.room.connect('b');
-    harness.room.message('b', { t: 'hello', v: 1, roomId: 'ROOM01', name: 'B' });
+    harness.room.message('b', { t: 'hello', v: PROTOCOL_VERSION, roomId: 'ROOM01', name: 'B' });
     harness.room.message('b', { t: 'take_seat', index: 1 });
     harness.room.message('b', { t: 'pick_character', characterId: 'momotaro' });
     expect(errorsOf(harness, 'b')).toContain('character_taken');
@@ -259,7 +259,7 @@ describe('RoomController lobby', () => {
     const harness = makeHarness();
     join(harness, 'a', 0, 'momotaro');
     harness.room.connect('b');
-    harness.room.message('b', { t: 'hello', v: 1, roomId: 'ROOM01', name: 'B' });
+    harness.room.message('b', { t: 'hello', v: PROTOCOL_VERSION, roomId: 'ROOM01', name: 'B' });
     harness.room.message('b', { t: 'take_seat', index: 1 });
     harness.room.message('b', { t: 'settings', settings: { years: 5 } });
     expect(errorsOf(harness, 'b')).toContain('not_host');
@@ -345,7 +345,7 @@ describe('RoomController reconnect and replacement', () => {
     harness.room.connect('a2');
     harness.room.message('a2', {
       t: 'hello',
-      v: 1,
+      v: PROTOCOL_VERSION,
       roomId: 'ROOM01',
       name: 'A',
       token: started.tokenA,
@@ -366,7 +366,7 @@ describe('RoomController reconnect and replacement', () => {
     harness.room.connect('a2');
     harness.room.message('a2', {
       t: 'hello',
-      v: 1,
+      v: PROTOCOL_VERSION,
       roomId: 'ROOM01',
       name: 'A',
       token: started.tokenA,
@@ -393,7 +393,7 @@ describe('RoomController reconnect and replacement', () => {
     const harness = makeHarness();
     startTwoHumans(harness);
     harness.room.connect('x');
-    harness.room.message('x', { t: 'hello', v: 1, roomId: 'ROOM01', name: 'X', token: 'NOPE' });
+    harness.room.message('x', { t: 'hello', v: PROTOCOL_VERSION, roomId: 'ROOM01', name: 'X', token: 'NOPE' });
     const welcome = sentOf(harness, 'x', 'welcome');
     expect(welcome?.seat).toBeNull();
     expect(welcome?.token).toBe('NOPE'); // becomes this connection's token for a future seat claim
@@ -509,7 +509,7 @@ describe('RoomController communication', () => {
     harness.room.connect('c2');
     harness.room.message('c2', {
       t: 'hello',
-      v: 1,
+      v: PROTOCOL_VERSION,
       roomId: 'ROOM01',
       name: 'C',
       token: tokenC,
@@ -1074,6 +1074,54 @@ describe('RoomController timer coalescing', () => {
     // Explicit human ack advances to game_over.
     const acked = act(harness, 'a', seq, { t: 'ack' });
     expect(acked.state.phase.t).toBe('game_over');
+  });
+});
+
+describe('unlimited years and the end-game table action', () => {
+  it('refuses a v1 client with a clear version-mismatch message', () => {
+    const harness = makeHarness();
+    harness.room.connect('old');
+    harness.room.message('old', { t: 'hello', v: PROTOCOL_VERSION - 1, roomId: 'ROOM01', name: 'old' });
+    const error = sentOf(harness, 'old', 'error');
+    expect(error?.code).toBe('bad_version');
+    expect(error?.message).toContain(`v${PROTOCOL_VERSION - 1}`);
+    expect(error?.message).toContain(`v${PROTOCOL_VERSION}`);
+    expect(sentOf(harness, 'old', 'welcome')).toBeUndefined();
+  });
+
+  it('accepts years=0 in the lobby and lets only the host declare the final year out of turn', () => {
+    const harness = makeHarness();
+    const started = startTwoHumans(harness, { years: 0, turnSeconds: 0 });
+    expect(started.state.config.years).toBe(0);
+    expect(errorsOf(harness, 'a')).not.toContain('bad_request');
+
+    // Move the turn away from the host seat (seat 0 -> player 0) without ending the game.
+    let state = started.state;
+    let seq = started.seq;
+    for (let i = 0; i < 400 && actorOf(state) === 0; i += 1) {
+      const update = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = update.state;
+      seq = update.seq;
+    }
+    expect(actorOf(state)).toBe(1);
+
+    // A guest can never end the room.
+    harness.room.message('b', { t: 'action', seq, action: { t: 'end_game', mode: 'final_year' } });
+    expect(errorsOf(harness, 'b')).toContain('not_host');
+
+    // The host may, even though it is not the host's turn.
+    const ended = act(harness, 'a', seq, { t: 'end_game', mode: 'final_year' });
+    expect(ended.state.finalYear).toBe(ended.state.year);
+    expect(ended.fx.some((fx) => fx.t === 'final_year')).toBe(true);
+    expect(harness.room.publicState()?.finalYear).toBe(ended.state.year);
+  });
+
+  it('lets any human end a local-policy game immediately', () => {
+    const harness = makeHarness({ endGamePolicy: 'any-human' });
+    const started = startTwoHumans(harness, { years: 0, turnSeconds: 0 });
+    const update = act(harness, 'b', started.seq, { t: 'end_game', mode: 'now' });
+    expect(update.state.phase.t).toBe('game_over');
+    expect(update.fx.some((fx) => fx.t === 'game_over')).toBe(true);
   });
 });
 

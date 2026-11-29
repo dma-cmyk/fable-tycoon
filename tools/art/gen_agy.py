@@ -55,8 +55,29 @@ def newest_brain_image(before: set[Path], since: float) -> Path | None:
     return max(fresh, key=lambda p: p.stat().st_mtime)
 
 
+def style_ref(data: dict, style: str) -> str | None:
+    refs = data.get("style_refs") or {}
+    ref = refs.get(style)
+    if ref and (ROOT / ref).exists():
+        return ref
+    return None
+
+
 def prompt_for(row: dict, data: dict, dst: Path) -> str:
-    refs = [str(ROOT / r) for r in row.get("refs", []) if (ROOT / r).exists()][:3]
+    candidates: list[str] = []
+    ref = style_ref(data, row["style"])
+    if ref:
+        candidates.append(ref)
+    candidates.extend(row.get("refs", []))
+    seen: set[str] = set()
+    refs = []
+    for r in candidates:
+        if r in seen or not (ROOT / r).exists():
+            continue
+        seen.add(r)
+        refs.append(str(ROOT / r))
+        if len(refs) >= 4:
+            break
     ref_text = ""
     if refs:
         ref_text = (
