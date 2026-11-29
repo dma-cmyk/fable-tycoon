@@ -295,6 +295,19 @@ export class LocalSession implements Session {
       return null;
     }
 
+    // The room only accepts non-hello messages from a connection that completed a hello at this
+    // wire version, and a restored connection carries no proof. Local seats are the same device,
+    // so they re-hello immediately; this is not a network trust boundary but keeps one rule.
+    const restoredLobby = controller.lobbyView();
+    for (const { seat, connId } of controller.connectionIds()) {
+      controller.message(connId, {
+        t: 'hello',
+        v: PROTOCOL_VERSION,
+        roomId: controller.roomId,
+        name: restoredLobby.seats[seat]?.name ?? '',
+      });
+    }
+
     const lobby = controller.lobbyView();
     const humans = lobby.seats.filter((seat) => seat.kind === 'human').map((seat) => seat.index);
     if (humans.length === 0) return null;

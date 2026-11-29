@@ -8,6 +8,7 @@ import { yearsLabel } from '../../core/years';
 import {
   AUTO_SLOT_COUNT,
   MANUAL_SLOT_COUNT,
+  SAVE_IMPORT_MAX_BYTES,
   SAVE_LABEL_MAX,
   buildSummary,
   compatibilityError,
@@ -15,6 +16,7 @@ import {
   exportSaves,
   formatSavedAt,
   importSaves,
+  listBrokenSaves,
   listSaves,
   renameSave,
   type SaveSummary,
@@ -454,6 +456,42 @@ export function openSaveManager(options: SaveManagerOptions): void {
         }),
       );
     }
+    const broken = listBrokenSaves();
+    if (broken.length > 0) {
+      list.append(h('h3', { class: 'save-section-title', text: '読み込めないセーブ' }));
+      for (const entry of broken) {
+        list.append(
+          h(
+            'article',
+            { class: 'save-card save-card-broken' },
+            h(
+              'div',
+              { class: 'save-card-head' },
+              h('span', { class: 'save-card-slot', text: '壊れたセーブ' }),
+              h('span', { class: 'save-card-date', text: '読み込み不可' }),
+            ),
+            h('p', { class: 'save-warning', text: entry.reason }),
+            h(
+              'div',
+              { class: 'save-card-actions' },
+              h('button', {
+                class: 'btn btn-red save-action',
+                text: '削除',
+                attrs: { type: 'button' },
+                on: {
+                  click: () => {
+                    deleteSave(entry.id);
+                    markChanged();
+                    toasts.show('壊れたセーブを削除しました', 'info', 2500);
+                    render();
+                  },
+                },
+              }),
+            ),
+          ),
+        );
+      }
+    }
   };
 
   const load = (summary: SaveSummary): void => {
@@ -491,6 +529,13 @@ export function openSaveManager(options: SaveManagerOptions): void {
       change: () => {
         const file = fileInput.files?.[0];
         if (!file) return;
+        if (file.size > SAVE_IMPORT_MAX_BYTES) {
+          fileInput.value = '';
+          const why = `ファイルが大きすぎます（上限 ${Math.round(SAVE_IMPORT_MAX_BYTES / 1024 / 1024)}MB）。`;
+          feedback.textContent = why;
+          toasts.show(why, 'bad', 6000);
+          return;
+        }
         void file.text().then((text) => {
           const result = importSaves(text);
           fileInput.value = '';

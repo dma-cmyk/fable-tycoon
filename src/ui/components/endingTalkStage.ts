@@ -78,6 +78,7 @@ export class EndingTalkStage {
   private readonly done = Promise.withResolvers<void>();
   private finished = false;
   private destroyed = false;
+  private skippedEarly = false;
   private playing: Promise<void> | null = null;
   /**
    * Seats whose final rank has been announced (their `rank` / `winner` line has played). Ranks
@@ -346,8 +347,14 @@ export class EndingTalkStage {
     return this.done.promise;
   }
 
+  /** True when the talk ended early (スキップ / resync), not at its closing line. */
+  get wasSkipped(): boolean {
+    return this.skippedEarly;
+  }
+
   skip(): void {
     if (this.finished) return;
+    this.skippedEarly = true;
     this.finish();
   }
 

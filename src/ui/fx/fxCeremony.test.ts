@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isFinalYearOpening, isFinalStretch } from '../../core/years';
-import { coronationPlan, coronationStage, finalYearExtras } from './fxCeremony';
+import { coronationAfterTalk, coronationPlan, coronationStage, GAME_OVER_OPENING, finalYearExtras } from './fxCeremony';
 import type { FxRect } from './fxTypes';
 
 const box = (left: number, top: number, width: number, height: number): FxRect => ({
@@ -35,6 +35,35 @@ describe('F11 coronation plan', () => {
   it('labels the cue with the authoritative winner', () => {
     expect(coronationPlan([3, 1, 2, 0], [0])?.cue.winnerId).toBe(3);
     expect(coronationPlan([3, 1, 2, 0], [0])?.cue.isLocalWinner).toBe(false);
+  });
+});
+
+describe('F11 sequencing (report 145 M1)', () => {
+  const ranking = [2, 0, 1, 3];
+
+  it('never crowns a winner before the ending conversation has revealed one', () => {
+    // A skipped (or otherwise unfinished) talk goes straight to the result board: no crown,
+    // no winner portrait, and none of the win/lose/fanfare SE before the reveal.
+    expect(coronationAfterTalk(false, ranking, [2])).toBeNull();
+    expect(coronationAfterTalk(false, ranking, [3])).toBeNull();
+    expect(coronationAfterTalk(false, ranking, [])).toBeNull();
+  });
+
+  it('crowns after a completed conversation, with the same plan and SE', () => {
+    const after = coronationAfterTalk(true, ranking, [2]);
+    const plan = coronationPlan(ranking, [2]);
+    expect(after).toEqual(plan);
+    expect(after?.cue.winnerId).toBe(2);
+    expect(after?.sfx).toBe('win');
+  });
+
+  it('opens the game_over flow with a neutral curtain, never a win/lose cue', () => {
+    // The opening must not name anybody: the talk owns the last→first reveal. Pinning the exact
+    // banner and SE makes an accidental name / win / lose stinger in the pre-show fail here.
+    expect(GAME_OVER_OPENING.banner).toBe('📜 決算発表');
+    expect(GAME_OVER_OPENING.sfx).toBe('stamp');
+    expect(GAME_OVER_OPENING.sfx).not.toBe('win');
+    expect(GAME_OVER_OPENING.sfx).not.toBe('lose');
   });
 });
 

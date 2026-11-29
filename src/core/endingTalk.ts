@@ -392,7 +392,6 @@ export function buildEndingTalk(
   if (open.length > 0) lines.push(narrator(open[variantIndex(open.length, seed, 'open')], 'open'));
 
   // 2. 最下位 → 3位 → 2位
-  const rankLines: { rank: number; playerId: number; kind: 'rank' }[] = [];
   for (let rank = playerCount; rank >= 2; rank -= 1) {
     const playerId = ranking[rank - 1];
     if (playerId === undefined) continue;
@@ -400,7 +399,6 @@ export function buildEndingTalk(
     if (!key) continue;
     const text = linesFor(ctx, playerId, key);
     if (!text) continue;
-    rankLines.push({ rank, playerId, kind: 'rank' });
     lines.push(characterLine(state.players[playerId].characterId, playerId, text, 'rank', { rank }));
   }
 

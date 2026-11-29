@@ -6,13 +6,28 @@
 //     harness runs four independent contexts against one preview server, and a shared worker
 //     cache would leak state between them. This is the test-safe choice and costs nothing in
 //     production.
-//   - Production: register at the app's base path, versioned by the emitted bundle hash.
+//   - Production: register at the app's base path, versioned by the emitted bundle hash,
+//     before the first art request.
 //
 // Updates: the new worker takes over as soon as it installs (`skipWaiting` + `clients.claim`)
 // and the page shows a one-line notice instead of reloading under a running game. The new
 // shell is used on the next navigation, so a deploy rolls out without interrupting play.
+//
+// The first revisit after a deploy is special: the *old* worker is still in control when the
+// new HTML and JS arrive, and it answers art/manifests cache-first by pathname (its
+// `ignoreSearch` match cannot be escaped with a `?v=` URL). Chromium may also keep that old
+// worker active for a while if one of its clients is still busy fetching. So before the new
+// bundle loads a single asset, `prepareServiceWorker` deletes this app's caches from previous
+// deploys. The old worker then has nothing stale to return, every URL the new bundle asks for
+// is versioned, and the new worker installs/activates/claims in the background. Nothing is
+// reloaded: the same page keeps running, now against fresh caches.
+
+import { deployVersion } from './assetVersion';
 
 const NOTICE_TEXT = '新しい世界地図が届きました。次の読み込みで最新になります。';
+/** Art and media are the stale-content risk during a hand-over. Shell caches stay: they are
+ *  network-first and are the offline fallback until the new worker activates. */
+const STALE_ASSET_CACHE = /^fable-(?:art|media)-/;
 
 /** Art the current visit has decoded; handed to the worker so visit #2 is already cached. */
 const warmed: string[] = [];
@@ -34,48 +49,108 @@ export function setServiceWorkerNotice(fn: (text: string) => void): void {
   notice = fn;
 }
 
-/**
- * Build id taken from the hashed entry bundle (`assets/index-Cg8E1cJb.js`), which is the
- * deploy identity Vite already produces. Falls back to `dev` when unbundled.
- */
-function buildId(): string {
-  for (const script of document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')) {
-    const match = /-([A-Za-z0-9_-]{8})\.m?js(?:\?|$)/.exec(script.src);
-    if (match) return match[1];
+/** Worker version from a `sw.js?v=` URL; null when absent or unparseable. */
+function workerVersion(scriptUrl: string | null | undefined): string | null {
+  if (!scriptUrl) return null;
+  try {
+    return new URL(scriptUrl).searchParams.get('v');
+  } catch {
+    return null;
   }
-  return 'dev';
 }
 
-export function registerServiceWorker(): void {
+/**
+ * True when this page is controlled by a worker from an older deploy. A page with no controller
+ * is a first visit: there is no old cache to get past and registering immediately is safe.
+ */
+export function isUpdateTakeoverNeeded(
+  controllerUrl: string | null | undefined,
+  version: string,
+): boolean {
+  if (!controllerUrl) return false;
+  return workerVersion(controllerUrl) !== version;
+}
+
+/**
+ * Drop this app's art and voice caches. Their names carry either the old build id or an older
+ * media revision; the old worker would keep answering from them until the new worker activates.
+ * Shell caches are kept: documents are network-first, and the previous shell is the offline
+ * fallback for the short (occasionally longer) window before activation.
+ */
+async function flushPreviousCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const names = await caches.keys();
+    await Promise.all(
+      names.filter((name) => STALE_ASSET_CACHE.test(name)).map((name) => caches.delete(name)),
+    );
+  } catch {
+    // Cache Storage can be unavailable (private mode, a torn-down profile). The versioned URLs
+    // and the incoming worker are still the primary defence; this flush is the second one.
+  }
+}
+
+let preparation: Promise<void> | null = null;
+
+/**
+ * Registers the worker and resolves once the new bundle may load art: after this deploy's
+ * previous caches are gone. It never rejects and never waits for the worker to activate — a
+ * busy old tab can delay `skipWaiting` activation, but with its caches already flushed that
+ * delay no longer matters.
+ */
+export function prepareServiceWorker(): Promise<void> {
+  preparation ??= startServiceWorker();
+  return preparation;
+}
+
+async function startServiceWorker(): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   if (import.meta.env.DEV || navigator.webdriver) return;
 
+  const sw = navigator.serviceWorker;
+  const version = deployVersion();
   const base = new URL(import.meta.env.BASE_URL, location.href);
   const swUrl = new URL('sw.js', base);
-  swUrl.searchParams.set('v', buildId());
+  swUrl.searchParams.set('v', version);
 
-  void navigator.serviceWorker
-    .register(swUrl.href, { scope: base.pathname })
-    .then((registration) => {
-      // The art decoded before the worker took control is only in the HTTP cache. Push the
-      // list so visit #2 reads it from the service worker cache instead of revalidating.
-      const warm = (): void => {
-        if (warmed.length > 0) registration.active?.postMessage({ type: 'warm', urls: [...warmed] });
-      };
-      if (registration.active) warm();
-      else {
-        navigator.serviceWorker.addEventListener('controllerchange', warm, { once: true });
-      }
-    })
-    .catch(() => undefined);
-
-  // Fires for a first install too (because of clients.claim); only an update matters here.
-  let controlled = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!controlled) {
-      controlled = true;
-      return;
-    }
-    notice(NOTICE_TEXT);
+  // A worker from a newer deploy that lands while the game runs: announce it, never reload.
+  // Our own install/update has the same version, so its controllerchange stays quiet.
+  sw.addEventListener('controllerchange', () => {
+    if (workerVersion(sw.controller?.scriptURL) !== version) notice(NOTICE_TEXT);
   });
+
+  // Start the install in parallel with the cache flush. Whichever finishes first, no previous
+  // deploy's response can be served to this bundle.
+  const registration = sw.register(swUrl.href, { scope: base.pathname }).catch(() => null);
+  if (isUpdateTakeoverNeeded(sw.controller?.scriptURL, version)) {
+    await flushPreviousCaches();
+  }
+  await registration;
+}
+
+/** Hands this visit's decoded art URLs to the active worker (first-visit warm-up). */
+export function warmServiceWorkerCache(): void {
+  if (warmed.length === 0) return;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (import.meta.env.DEV || navigator.webdriver) return;
+  const sw = navigator.serviceWorker;
+  const version = deployVersion();
+  const post = (): boolean => {
+    if (workerVersion(sw.controller?.scriptURL) !== version) return false;
+    const urls = [...warmed];
+    void sw.ready
+      .then((registration) => {
+        registration.active?.postMessage({ type: 'warm', urls });
+      })
+      .catch(() => undefined);
+    return true;
+  };
+  // The art may have finished while the old worker was still in charge. Post to the new worker
+  // as soon as it claims this page, or the old worker's cache would be the only copy.
+  if (!post()) {
+    const onChange = (): void => {
+      if (post()) sw.removeEventListener('controllerchange', onChange);
+    };
+    sw.addEventListener('controllerchange', onChange);
+  }
 }

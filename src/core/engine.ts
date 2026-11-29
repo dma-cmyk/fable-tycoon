@@ -341,9 +341,15 @@ export function step(
   // 無制限ゲームを終える操作はテーブル全体の操作で、手番を持たないホストも実行できる。
   // （オンラインでは RoomController がホストの接続だけに許可する）
   if (action.t === 'end_game') {
+    // The wire supplies `mode`; only the two documented values are accepted. An unknown/missing
+    // value must be a no-op with `illegal` (state and seq unchanged), never a silent 'final_year'.
+    const mode: unknown = action.mode;
+    if (mode !== 'final_year' && mode !== 'now') {
+      throw new EngineError('illegal', 'ゲームの終え方が不正です');
+    }
     const next = structuredClone(state);
     const fx: Fx[] = [];
-    endGame(data, next, fx, playerId, action.mode);
+    endGame(data, next, fx, playerId, mode);
     return { state: next, fx };
   }
   const actor = actorOf(state);

@@ -469,7 +469,7 @@ async function composeReport() {
     '',
     '```bash',
     'cd ~/プロジェクト/fable-tycoon',
-    'npx vite build --outDir .tmp/fxd-dist --emptyOutDir',
+    'npx vite build --mode qa --outDir .tmp/fxd-dist --emptyOutDir',
     'npx vite preview --outDir .tmp/fxd-dist --host 127.0.0.1 --port 5184 --strictPort',
     'flock -w 3600 /tmp/fable-browser.lock \\',
     '  node tests/e2e/event-tone-preview.mjs --views=phone,pc --label=eventtone',

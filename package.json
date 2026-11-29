@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5180",
     "build": "tsc --noEmit && vite build",
+    "build:qa": "tsc --noEmit && vite build --mode qa",
     "preview": "vite preview --host 127.0.0.1 --port 5181",
     "test": "vitest run",
+    "check:dist": "node tools/check-qa-hooks.mjs",
     "e2e:online": "node tests/e2e/online.e2e.mjs",
     "typecheck": "tsc --noEmit",
     "board": "node tools/build-board.mjs",

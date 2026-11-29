@@ -14,6 +14,7 @@
 import { GAME_DATA } from '../data/index';
 import { REALMS } from '../core/realm';
 import type { RealmId } from '../core/types';
+import { withDeployVersion } from './assetVersion';
 import { rememberWarmedUrl } from './serviceWorker';
 import {
   CITY_TILE_IDS,
@@ -43,7 +44,7 @@ const jsonCache = new Map<string, Promise<unknown>>();
 
 export function assetUrl(path: string): string {
   const base = typeof document !== 'undefined' && document.baseURI ? document.baseURI : 'http://localhost/';
-  return new URL(path, base).href;
+  return withDeployVersion(new URL(path, base).href);
 }
 
 /** 800×450 event art: 147 of them decoded is ~200 MB of bitmaps on a 4 GB phone. */

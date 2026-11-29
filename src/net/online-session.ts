@@ -65,6 +65,16 @@ const DEFAULT_MAX_ACTION_RESYNCS = 2;
 const DEFAULT_HOST_STALL_EXTRA_MS = 10_000;
 const DEFAULT_MAX_HOST_STALL_REARMS = 3;
 
+/**
+ * Host-side controls that revive a seat, serve a snapshot, or mutate the room's generation.
+ * They carry no version field, so the host only serves them after that peer's v2 hello.
+ */
+const PROTOCOL_GATED_CONTROLS: Partial<Record<P2PControl['k'], true>> = {
+  presence: true,
+  resync: true,
+  gen_bump: true,
+};
+
 const data: GameData = GAME_DATA;
 
 export interface NetworkConfig {
@@ -583,6 +593,15 @@ export class OnlineSession implements Session {
   private expectedHostFingerprint: string | null = null;
   private hostBroker: string | null = null;
   private peerKeys = new Map<string, string>();
+  /**
+   * Wire version each peer PROVED with a hello on this session (peerId -> version). Only a host
+   * records this: presence/resync, seat revival and pre-hello ClientMsgs all require the value to
+   * equal PROTOCOL_VERSION, so a v1 tab cannot rejoin a v2 room (or a restored v1 room) by any path,
+   * including when its old seat key is still stored in the snapshot.
+   */
+  private peerVersions = new Map<string, number>();
+  /** PeerId -> last bad_version notice, so a rejected tab is told to reload without a message per packet. */
+  private versionNoticesAt = new Map<string, number>();
   private seatJwks = new Map<string, JsonWebKey>();
   /** Seat index -> fingerprint agreed before any timeout CPU replacement (used on partition heal). */
   private agreedSeatKeys: Record<string, string> = {};
@@ -1183,6 +1202,15 @@ export class OnlineSession implements Session {
     this.resetHostStallWatch(this.controller.currentSeq);
     this.startTimers();
     this.sendHeartbeat();
+    // A restored host keeps the seats from the snapshot but has no live version proof for them.
+    // Ask every peer that trusts this authority for a fresh hello; v1 tabs ignore it and stay out,
+    // while v2 tabs re-authenticate their seat instead of hanging on a silent room.
+    void this.transport.broadcast({
+      k: 'rehello',
+      hostPeerId: this.clientId,
+      hostFp: this.identity.fingerprint,
+      at: Date.now(),
+    });
     this.persistHostNow();
   }
 
@@ -1327,20 +1355,65 @@ export class OnlineSession implements Session {
     this.peerSeen.set(from, Date.now());
     const knownKey = this.peerKeys.get(from);
     if (knownKey !== undefined && knownKey !== fingerprint) return;
-    if (knownKey === undefined) this.peerKeys.set(from, fingerprint);
     if (isP2PControl(message)) {
+      if (
+        this.role === 'host' &&
+        PROTOCOL_GATED_CONTROLS[message.k] === true &&
+        !this.isVersionNegotiated(from)
+      ) {
+        // Controls carry no version field. Until this peer proves v2 with a hello, never revive a
+        // seat, serve a snapshot or bump the generation on its behalf (and never proxy-hello).
+        this.refusePeerVersion(from, this.peerVersions.get(from), `control ${message.k}`);
+        return;
+      }
+      if (knownKey === undefined) this.peerKeys.set(from, fingerprint);
       this.handleControl(from, message, fingerprint);
       return;
     }
     if (this.role === 'host') {
       if (!this.controller || !isClientMsg(message)) return;
-      if (message.t === 'hello' && message.boardVersion !== BOARD_VERSION) {
-        void this.transport?.send(from, {
-          t: 'error',
-          code: 'bad_version',
-          message: 'ゲームのバージョンが違います。ページを再読み込みしてください',
-        });
-        return;
+      if (message.t === 'hello') {
+        if (message.v !== PROTOCOL_VERSION) {
+          this.peerVersions.set(from, message.v);
+          this.refusePeerVersion(from, message.v, 'hello');
+          return;
+        }
+        if (message.boardVersion !== BOARD_VERSION) {
+          this.peerVersions.delete(from);
+          this.dropRejectedPeer(from);
+          void this.transport?.send(from, {
+            t: 'error',
+            code: 'bad_version',
+            message: 'ゲームのバージョンが違います。ページを再読み込みしてください',
+          });
+          return;
+        }
+        if (message.token && message.token !== fingerprint) {
+          this.log(`drop hello from ${from}: token is not the public-key fingerprint`);
+          return;
+        }
+        this.peerVersions.set(from, PROTOCOL_VERSION);
+        this.peerKeys.set(from, fingerprint);
+        if (message.pub) {
+          void publicJwkFromString(message.pub).then((jwk) => {
+            if (!jwk) return;
+            this.seatJwks.set(fingerprint, jwk);
+            void this.maybeRefreshRosterCert();
+          });
+        }
+        // Immediately deliver transferProof (if any) to a guest rejoining from an older invite URL.
+        if (this.transferProof) this.sendHeartbeatTo(from);
+      } else {
+        if (!this.isVersionNegotiated(from)) {
+          // A v2 peer always hellos before acting. Its hello may still be in flight, so stay
+          // silent for an unknown peer and only tell a peer we know is old to reload.
+          this.refusePeerVersion(from, this.peerVersions.get(from), `pre-hello ${message.t}`);
+          return;
+        }
+        if (knownKey === undefined || knownKey !== fingerprint) {
+          this.log(`drop ClientMsg from ${from}: hello (public key) missing`);
+          return;
+        }
       }
       if (message.t === 'action' && message.gen !== this.generation) {
         this.guestSeen.set(from, Date.now());
@@ -1357,26 +1430,7 @@ export class OnlineSession implements Session {
         return;
       }
       const pinned = this.peerKeys.get(from);
-      if (pinned !== undefined && pinned !== fingerprint) {
-        this.log(`drop ClientMsg from ${from}: signing key does not match pinned key`);
-        return;
-      }
-      if (message.t === 'hello') {
-        if (message.token && message.token !== fingerprint) {
-          this.log(`drop hello from ${from}: token is not the public-key fingerprint`);
-          return;
-        }
-        this.peerKeys.set(from, fingerprint);
-        if (message.pub) {
-          void publicJwkFromString(message.pub).then((jwk) => {
-            if (!jwk) return;
-            this.seatJwks.set(fingerprint, jwk);
-            void this.maybeRefreshRosterCert();
-          });
-        }
-        // Immediately deliver transferProof (if any) to a guest rejoining from an older invite URL.
-        if (this.transferProof) this.sendHeartbeatTo(from);
-      } else if (pinned === undefined) {
+      if (pinned === undefined || pinned !== fingerprint) {
         this.log(`drop ClientMsg from ${from}: hello (public key) missing`);
         return;
       }
@@ -1436,6 +1490,16 @@ export class OnlineSession implements Session {
     // Authenticate the sender BEFORE acting on any content: an unsigned/hostile peer must not be
     // able to force this client to close the room by claiming a version mismatch.
     if (!this.acceptHostSender(from, fingerprint)) return;
+    // The authenticated host refused OUR version (it speaks a newer wire protocol or board).
+    // Treat it like the welcome/snapshot mismatch below: show the reason and stop the session,
+    // instead of leaving a half-working tab that keeps retrying into a room it can never join.
+    if (message.t === 'error' && message.code === 'bad_version') {
+      this.log(`host ${from} rejected this client's protocol version`);
+      this.onServerMsg(message);
+      this.setState('closed');
+      void this.transport?.close();
+      return;
+    }
     // Check generation BEFORE board-version mismatch so a stale-generation message from a catching-up
     // authority cannot tear down the session.
     const incomingGen = genOf(message);
@@ -1483,6 +1547,37 @@ export class OnlineSession implements Session {
     }
     this.onServerMsg(message);
     if (message.t === 'welcome' || message.t === 'snapshot') this.broadcastPresence();
+  }
+
+  private isVersionNegotiated(from: string): boolean {
+    return this.peerVersions.get(from) === PROTOCOL_VERSION;
+  }
+
+  /** Forget room-side state for a peer that did not prove this wire version on this session. */
+  private dropRejectedPeer(from: string): void {
+    this.controller?.disconnect(from);
+    this.guestSeen.delete(from);
+    this.hostFollowers.delete(from);
+    this.peerWelcomedInGen.delete(from);
+  }
+
+  /**
+   * Refuse a path that needs a version the peer has not proven, and tell a peer we KNOW is old
+   * (a v1 hello was observed) to reload. Unknown peers get no error: their hello may still be in
+   * flight, and a v2 client closes itself on `bad_version`.
+   */
+  private refusePeerVersion(from: string, version: number | undefined, what: string): void {
+    this.dropRejectedPeer(from);
+    if (version === undefined) return;
+    const now = Date.now();
+    if (now - (this.versionNoticesAt.get(from) ?? 0) < 5_000) return;
+    this.versionNoticesAt.set(from, now);
+    this.log(`reject ${what} from ${from}: v${String(version)} != v${PROTOCOL_VERSION}`);
+    void this.transport?.send(from, {
+      t: 'error',
+      code: 'bad_version',
+      message: `ゲームのバージョンが一致しません（あなた v${String(version)} / ルーム v${PROTOCOL_VERSION}）。ページを再読み込みして最新のゲームにしてください。`,
+    });
   }
 
   private acceptHostSender(from: string, fingerprint: string): boolean {
@@ -1648,8 +1743,20 @@ export class OnlineSession implements Session {
         else this.switchHost(control, fingerprint);
         return;
       }
+      case 'rehello':
+        // A (re)started host has no live proof of this client's wire version. Answer with a fresh
+        // hello so the seat can be re-authenticated under the current version.
+        if (this.role !== 'guest') return;
+        if (from !== this.hostPeerId || control.hostPeerId !== from || control.hostFp !== fingerprint) {
+          return;
+        }
+        this.lastHostReplyAt = Date.now();
+        this.sendHello();
+        return;
       case 'bye':
         if (this.role === 'host') {
+          this.peerVersions.delete(from);
+          this.versionNoticesAt.delete(from);
           this.guestSeen.delete(from);
           this.hostFollowers.delete(from);
           this.controller?.disconnect(from);
@@ -1771,6 +1878,12 @@ export class OnlineSession implements Session {
    */
   private reviveSeatFromPeer(from: string, fingerprint: string): void {
     if (this.role !== 'host' || !this.controller) return;
+    // The host speaks its own version when it proxies the hello. Only do that for a peer that
+    // already proved the same version: otherwise this path is exactly how a v1 tab comes back.
+    if (!this.isVersionNegotiated(from)) {
+      this.log(`skip seat revive for ${from}: no v${PROTOCOL_VERSION} hello`);
+      return;
+    }
     const snap = this.controller.publicSnapshot();
     const seatIndex =
       Object.entries(snap.seatKeys).find(([, key]) => key === fingerprint)?.[0] ??
@@ -3197,6 +3310,10 @@ export class OnlineSession implements Session {
       this.promotedAt = Date.now();
       this.hostFollowers.clear();
       this.peerWelcomedInGen.clear();
+      // New authority: no peer has proved its version to THIS controller yet. Guests re-hello
+      // after adopting the host claim; until then no revive/snapshot is served.
+      this.peerVersions.clear();
+      this.versionNoticesAt.clear();
       this.pendingAction = null;
       this.lastCompeting = null;
       this.probeStartedAt = 0;

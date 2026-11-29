@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Action, Fx, GameState } from '../core/types';
 import { actorOf, cpuDecide } from '../core/engine';
 import { GAME_DATA } from '../data/index';
-import type { AllowedYears, ChatLine, PublicState, Report, ServerMsg } from './protocol';
+import type { AllowedYears, ChatLine, ClientMsg, PublicState, Report, ServerMsg } from './protocol';
 import { COMM, PROTOCOL_VERSION } from './protocol';
 import { fxDuration, RoomController } from './room';
 import { routineFxDuration } from '../core/fxPacing';
@@ -189,6 +189,56 @@ function act(harness: Harness, conn: string, seq: number, action: Action): Extra
   const update = latest(harness.broadcasts, 'update');
   if (!update) throw new Error('update missing');
   return update;
+}
+
+/** Two human clients (a, b) plus a CPU on seat 2: a CPU decision can run while both are connected. */
+function startTwoHumansAndCpu(harness: Harness): Started {
+  const tokenA = join(harness, 'a', 0, 'momotaro', 'あリス');
+  const tokenB = join(harness, 'b', 1, 'alice', 'ぼリス');
+  harness.room.message('a', { t: 'set_seat', index: 2, kind: 'cpu', cpuLevel: 2 });
+  harness.room.message('a', { t: 'pick_character', characterId: 'kaguya', seat: 2 });
+  harness.room.message('a', { t: 'settings', settings: { years: 1 as AllowedYears, turnSeconds: 0 } });
+  harness.room.message('a', { t: 'start' });
+  const snapshot = latest(harness.broadcasts, 'snapshot');
+  if (!snapshot) throw new Error('game did not start');
+  const initial = latest(harness.broadcasts, 'update');
+  return {
+    snapshot,
+    state: initial?.state ?? snapshot.state,
+    seq: initial?.seq ?? snapshot.seq,
+    tokenA,
+    tokenB,
+  };
+}
+
+/**
+ * Plays until seat 2 (CPU) gets the turn. `report` lists the clients that report every update as
+ * presented; only those count as caught up for the early release. Returns the handover update and
+ * the CPU task as scheduled at that moment.
+ */
+function playUntilCpuTurn(
+  harness: Harness,
+  started: Started,
+  report: readonly string[],
+): { update: Extract<ServerMsg, { t: 'update' }>; seq: number; fxMs: number; cpuAt: number } {
+  let state = started.state;
+  let seq = started.seq;
+  for (let guard = 0; guard < 500; guard += 1) {
+    for (const conn of report) harness.room.message(conn, { t: 'progress', seq });
+    if (actorOf(state) === 2) {
+      const update = latest(harness.broadcasts, 'update');
+      if (!update) throw new Error('update missing');
+      const task = harness.room.debugSnapshot().tasks.find((entry) => entry.key === 'cpu');
+      if (!task) throw new Error('cpu task missing');
+      return { update, seq, fxMs: harness.room.turnFxBudgetMs, cpuAt: task.at };
+    }
+    const actor = actorOf(state);
+    if (actor !== 0 && actor !== 1) throw new Error(`unexpected actor ${String(actor)}`);
+    const update = act(harness, actor === 0 ? 'a' : 'b', seq, cpuDecide(GAME_DATA, state as GameState));
+    state = update.state;
+    seq = update.seq;
+  }
+  throw new Error('CPU seat never became the actor');
 }
 
 function drive(
@@ -689,6 +739,52 @@ describe('RoomController full game', () => {
     harness.clock.advance(401);
     expect(latest(harness.broadcasts, 'update')).toBe(handover);
   });
+
+  it('withdraws an early CPU release when a seat reconnects behind the current decision', () => {
+    const harness = makeHarness();
+    const started = startTwoHumansAndCpu(harness);
+    const handover = playUntilCpuTurn(harness, started, ['a', 'b']);
+    // Both clients presented the handover: the CPU task was released to now + 400 ms, well before
+    // the decision's own (longer) estimate.
+    expect(handover.fxMs).toBeGreaterThan(1);
+    expect(handover.cpuAt).toBe(harness.clock.nowMs + 400);
+
+    // Seat 1 opens a new connection and rebinds its seat while the old socket is still alive
+    // (bindReconnect, same as a reload). Its client starts again from the snapshot
+    // (`playedSeq === null`), so it has not presented the decision: the CPU must not move on the
+    // shortened deadline. This path does not re-arm the turn, so only the fire-time check saves it.
+    harness.room.connect('b2');
+    harness.room.message('b2', {
+      t: 'hello',
+      v: PROTOCOL_VERSION,
+      roomId: 'ROOM01',
+      name: 'B',
+      token: started.tokenB,
+    });
+    expect(sentOf(harness, 'b2', 'welcome')?.seat).toBe(1);
+
+    harness.clock.advance(401);
+    expect(latest(harness.broadcasts, 'update')?.seq).toBe(handover.seq);
+    // The original budget is restored: the CPU acts there, not earlier.
+    harness.clock.advance(handover.fxMs - 1);
+    expect(latest(harness.broadcasts, 'update')?.by).toBe(2);
+  });
+
+  it('releases the CPU as soon as the last unreported human disconnects', () => {
+    const harness = makeHarness();
+    const started = startTwoHumansAndCpu(harness);
+    // Only seat 0 reports: seat 1 is behind, so the handover keeps the full budget.
+    const handover = playUntilCpuTurn(harness, started, ['a']);
+    expect(handover.fxMs).toBeGreaterThan(1);
+    expect(handover.cpuAt).toBe(harness.clock.nowMs + handover.fxMs + 400);
+
+    // The unreported seat disconnects; every remaining connected human (seat 0) has played, so
+    // the CPU must act after its normal thinking delay, not after the full fx estimate.
+    harness.room.disconnect('b');
+    harness.clock.advance(401);
+    expect(latest(harness.broadcasts, 'update')?.by).toBe(2);
+  });
+
 it('adopts a public snapshot, reseeds rng and marks the old host disconnected', () => {
     const harness = makeHarness();
     const started = startTwoHumans(harness);
@@ -1156,6 +1252,141 @@ describe('unlimited years and the end-game table action', () => {
     expect(error?.message).toContain(`v${PROTOCOL_VERSION - 1}`);
     expect(error?.message).toContain(`v${PROTOCOL_VERSION}`);
     expect(sentOf(harness, 'old', 'welcome')).toBeUndefined();
+  });
+
+  it('refuses every later path for a v1 connection, even with a live seat token', () => {
+    const harness = makeHarness();
+    const started = startTwoHumans(harness, { years: 1, turnSeconds: 0 });
+    const seqBefore = harness.room.currentSeq;
+    const stateBefore = harness.room.publicState();
+
+    harness.room.connect('old');
+    harness.room.message('old', {
+      t: 'hello',
+      v: PROTOCOL_VERSION - 1,
+      roomId: 'ROOM01',
+      name: 'old',
+      token: started.tokenB,
+    });
+    expect(errorsOf(harness, 'old')).toContain('bad_version');
+    expect(sentOf(harness, 'old', 'welcome')).toBeUndefined();
+
+    // Every non-hello message is refused on the same connection: seat claim, action, chat,
+    // progress, host commands and even ping. None of them may touch the room.
+    const paths: ClientMsg[] = [
+      { t: 'take_seat', index: 1 },
+      { t: 'action', seq: seqBefore, action: { t: 'roll' } },
+      { t: 'chat', text: 'v1' },
+      { t: 'progress', seq: seqBefore },
+      { t: 'settings', settings: { years: 5 } },
+      { t: 'start' },
+      { t: 'ping', at: 1 },
+      { t: 'leave' },
+    ];
+    const badBefore = errorsOf(harness, 'old').filter((code) => code === 'bad_version').length;
+    for (const message of paths) harness.room.message('old', message);
+    const badAfter = errorsOf(harness, 'old').filter((code) => code === 'bad_version').length;
+    expect(badAfter - badBefore).toBe(paths.length);
+    expect(sentOf(harness, 'old', 'welcome')).toBeUndefined();
+    expect(sentOf(harness, 'old', 'snapshot')).toBeUndefined();
+    expect(harness.room.currentSeq).toBe(seqBefore);
+    expect(harness.room.publicState()).toEqual(stateBefore);
+    expect(harness.room.lobbyView().seats[1].connected).toBe(true); // untouched seat 1 of 'b'
+
+    // The gate is version-based, not a permanent ban: a fresh v2 hello on the same connection
+    // re-authenticates the stored seat.
+    harness.room.message('old', {
+      t: 'hello',
+      v: PROTOCOL_VERSION,
+      roomId: 'ROOM01',
+      name: 'old-now-current',
+      token: started.tokenB,
+    });
+    expect(sentOf(harness, 'old', 'welcome')?.seat).toBe(1);
+    expect(sentOf(harness, 'old', 'snapshot')?.seq).toBe(seqBefore);
+  });
+
+  it('requires a fresh v2 hello even when a restored room still stores an old guest key', () => {
+    const harnessA = makeHarness();
+    const started = startTwoHumans(harnessA, { years: 1, turnSeconds: 0 });
+    const json = harnessA.room.serialize();
+
+    const harnessB = makeHarness();
+    harnessB.room = RoomController.restore(json, harnessB.deps, { connections: false });
+    expect(harnessB.room.lobbyView().seats[1].connected).toBe(false);
+
+    // The v1 owner still knows the seat token, but that is not a way back in.
+    harnessB.room.connect('old');
+    harnessB.room.message('old', {
+      t: 'hello',
+      v: PROTOCOL_VERSION - 1,
+      roomId: 'ROOM01',
+      name: 'b-old',
+      token: started.tokenB,
+    });
+    expect(errorsOf(harnessB, 'old')).toContain('bad_version');
+    expect(sentOf(harnessB, 'old', 'welcome')).toBeUndefined();
+    expect(sentOf(harnessB, 'old', 'snapshot')).toBeUndefined();
+    const badBefore = errorsOf(harnessB, 'old').filter((code) => code === 'bad_version').length;
+    harnessB.room.message('old', { t: 'take_seat', index: 1 });
+    expect(errorsOf(harnessB, 'old').filter((code) => code === 'bad_version').length).toBe(badBefore + 1);
+    expect(harnessB.room.lobbyView().seats[1].connected).toBe(false);
+
+    // A current build proves the same key with a fresh v2 hello and gets the seat back.
+    harnessB.room.message('old', {
+      t: 'hello',
+      v: PROTOCOL_VERSION,
+      roomId: 'ROOM01',
+      name: 'b-now-current',
+      token: started.tokenB,
+    });
+    expect(sentOf(harnessB, 'old', 'welcome')?.seat).toBe(1);
+    expect(sentOf(harnessB, 'old', 'snapshot')?.seq).toBe(started.seq);
+    expect(harnessB.room.lobbyView().seats[1].connected).toBe(true);
+  });
+
+  it('treats connections saved by an old build as unversioned until they re-hello', () => {
+    const harnessA = makeHarness();
+    const started = startTwoHumans(harnessA, { years: 1, turnSeconds: 0 });
+    // An old save recorded helloSent but had no per-connection wire version.
+    const legacy = JSON.parse(harnessA.room.serialize()) as {
+      connections: { protocolVersion?: number; helloSent?: boolean }[];
+    };
+    for (const conn of legacy.connections) {
+      delete conn.protocolVersion;
+      conn.helloSent = true;
+    }
+
+    const harnessB = makeHarness();
+    harnessB.room = RoomController.restore(JSON.stringify(legacy), harnessB.deps, { connections: true });
+    const badBefore = errorsOf(harnessB, 'b').filter((code) => code === 'bad_version').length;
+    harnessB.room.message('b', { t: 'take_seat', index: 1 });
+    expect(errorsOf(harnessB, 'b').filter((code) => code === 'bad_version').length).toBe(badBefore + 1);
+
+    harnessB.room.message('b', {
+      t: 'hello',
+      v: PROTOCOL_VERSION,
+      roomId: 'ROOM01',
+      name: 'ぼリス',
+      token: started.tokenB,
+    });
+    expect(sentOf(harnessB, 'b', 'welcome')?.seat).toBe(1);
+  });
+
+  it('rejects an unknown end_game mode without changing state or seq', () => {
+    const harness = makeHarness();
+    const started = startTwoHumans(harness, { years: 0, turnSeconds: 0 });
+    const before = harness.room.publicState();
+    harness.room.message('a', {
+      t: 'action',
+      seq: started.seq,
+      action: { t: 'end_game', mode: 'bogus' } as unknown as Action,
+    });
+    expect(errorsOf(harness, 'a')).toContain('illegal');
+    expect(harness.room.currentSeq).toBe(started.seq);
+    expect(harness.room.publicState()).toEqual(before);
+    expect(harness.room.publicState()?.phase.t).not.toBe('game_over');
+    expect(harness.room.publicState()?.finalYear ?? null).toBeNull();
   });
 
   it('accepts years=0 in the lobby and lets only the host declare the final year out of turn', () => {

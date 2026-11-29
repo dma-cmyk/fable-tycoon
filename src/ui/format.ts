@@ -11,6 +11,7 @@ import type {
   SquareKind,
 } from '../core/types';
 import { GAME_DATA } from '../data/index';
+import { withDeployVersion } from './assetVersion';
 
 export const charsById = new Map<string, Character>(GAME_DATA.characters.map((c) => [c.id, c]));
 export const citiesById = new Map<string, City>(GAME_DATA.cities.map((c) => [c.id, c]));
@@ -99,7 +100,7 @@ export const SQUARE_ICON: Record<SquareKind, string> = {
 
 export function assetUrl(path: string): string {
   const rel = path.replace(/^\/+/, '').replace(/\.png$/i, '.webp');
-  return `${import.meta.env.BASE_URL}${rel}`;
+  return withDeployVersion(`${import.meta.env.BASE_URL}${rel}`);
 }
 
 export function characterSprite(character: Character | undefined): string {

@@ -73,7 +73,7 @@ PC（横長 ≥ 900px）:
   - 控えめは動きを出さず最終フレームだけを出し、文字（判子・金額）は読める時間だけ残す。
 - 粒子は `.fx-particle` 1 個 = 1 ノード。`src/ui/fx/fxParticles.ts` がシーン全体の生存数を見て、上限を超える分はキューに積まず捨てる。
 - 新しい演出は `registerFxCue(kind, renderer)`（`src/ui/fx/fxDirector.ts`）で追加する。レンダラは `ctx.el` に DOM を足し、`ctx.after()` / `ctx.onClose()` / `ctx.close()` で寿命を管理する。アンカーは `ctx.anchors`（トークン・ノード・safeRect・字幕矩形）。
-- QA: `?debug` のとき `globalThis.__fableFx.play(cue)` / `.freeze(ms)` / `.clear()` / `.nodes()` / `.particles()` / `.lastCostMs()` が使える。
+- QA: dev サーバーまたは QA ビルド（`npm run build:qa`）で `globalThis.__fableFx.play(cue)` / `.freeze(ms)` / `.clear()` / `.nodes()` / `.particles()` / `.lastCostMs()` が使える。Pages 配布ビルドはフック自体を含まない。
 
 ## 5. モジュール API
 

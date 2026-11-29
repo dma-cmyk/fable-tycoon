@@ -129,8 +129,8 @@ export function applySpeakerMood(
 }
 
 /**
- * QA seam (`?debug`), mirroring `__fableFx.freeze` for this non-cue effect: the showcase opens
- * a message window, calls `__fableMood.use('joy', charId)`, then `__fableMood.freeze(120)`.
+ * QA seam (dev / `build:qa`), mirroring `__fableFx.freeze` for this non-cue effect: the showcase
+ * opens a message window, calls `__fableMood.use('joy', charId)`, then `__fableMood.freeze(120)`.
  */
 export interface SpeakerMoodSeam {
   use(mood: SpeakerMood, characterId?: string): boolean;
@@ -138,7 +138,7 @@ export interface SpeakerMoodSeam {
 }
 
 declare global {
-  /** `?debug` / dev only; see `installSpeakerMoodSeam`. */
+  /** Dev / QA-build only; see `installSpeakerMoodSeam`. */
   // eslint-disable-next-line no-var
   var __fableMood: SpeakerMoodSeam | undefined;
 }
@@ -158,6 +158,7 @@ export function installSpeakerMoodSeam(): SpeakerMoodSeam {
   return seam;
 }
 
-if (typeof document !== 'undefined' && (import.meta.env.DEV || new URLSearchParams(location.search).has('debug'))) {
+// QA seam: only dev and `build:qa` bundles expose it; the Pages build drops the call.
+if (typeof document !== 'undefined' && __QA_HOOKS__) {
   installSpeakerMoodSeam();
 }

@@ -304,9 +304,11 @@ export class App {
   private adoptSession(session: Session): void {
     if (this.session && this.session !== session) this.session.close();
     this.session = session;
-    if (typeof window !== 'undefined') {
-      (window as unknown as { __fableNetDebug?: () => unknown }).__fableNetDebug = () =>
-        this.session?.debugSnapshot?.() ?? null;
+    // QA seam for the online E2E harness: dev and `build:qa` bundles only. The Pages build drops
+    // this block, so the distributed app exposes no handle to the live session.
+    if (typeof window !== 'undefined' && __QA_HOOKS__) {
+      const debugWindow = window as unknown as { __fableNetDebug?: () => unknown };
+      debugWindow.__fableNetDebug = () => this.session?.debugSnapshot?.() ?? null;
     }
   }
 

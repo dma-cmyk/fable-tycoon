@@ -4,7 +4,7 @@
 // multi-year game is fast and independent of generated JSON.
 
 import { describe, expect, it } from 'vitest';
-import type { GameConfig, GameEventDef, GameState } from './types';
+import type { Action, GameConfig, GameEventDef, GameState } from './types';
 import { fixtureData } from './test-fixture';
 import { ALLOWED_YEARS, EngineError, createGame, step } from './engine';
 import {
@@ -207,6 +207,24 @@ describe('end_game action', () => {
     expect(() => step(data, unlimited, 1, { t: 'end_game', mode: 'now' })).toThrowError(EngineError);
     const fixed = fresh(3);
     expect(() => step(data, fixed, 0, { t: 'end_game', mode: 'now' })).toThrowError(EngineError);
+  });
+
+  it('rejects an unknown or missing mode at runtime without touching the state', () => {
+    // Wire data is not type-checked: anything other than the two documented values must be an
+    // `illegal` no-op, not an implicit 'final_year' and not a partially mutated state.
+    for (const mode of [undefined, null, '', 'final-year', 'NOW', 0, true, {}]) {
+      const state = fresh(0);
+      const before = structuredClone(state);
+      const action = { t: 'end_game', mode } as unknown as Action;
+      let caught: unknown;
+      try {
+        step(data, state, 0, action);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toMatchObject({ name: 'EngineError', code: 'illegal' });
+      expect(state).toEqual(before);
+    }
   });
 
   it('keeps playing forever until the declared final year, then ends at its settlement', () => {

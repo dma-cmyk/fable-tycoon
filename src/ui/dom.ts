@@ -1,3 +1,5 @@
+import { withDeployVersion } from './assetVersion';
+
 /** Tiny DOM builder + modal/toast hosts. No framework, no virtual DOM. */
 
 type EventHandlers = {
@@ -101,7 +103,7 @@ export function uiIcon(name: string, emoji: string, className = 'ui-icon'): HTML
   if (UI_ICON_FILES.has(name)) {
     return h('span', { class: className }, h('img', {
       attrs: {
-        src: `${import.meta.env.BASE_URL}assets/ui/${name}.webp`,
+        src: withDeployVersion(`${import.meta.env.BASE_URL}assets/ui/${name}.webp`),
         alt: '',
         draggable: 'false',
       },

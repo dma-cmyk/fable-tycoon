@@ -12,18 +12,35 @@
 // Every save records the board and protocol version. A save from a different build is refused with
 // an explanation instead of reaching RoomController.restore, which would throw.
 
+import { isCardId } from '../core/cards';
 import { netWorth } from '../core/economy';
 import type { PublicState } from '../core/engine';
-import { isUnlimitedYears } from '../core/years';
+import { ALLOWED_YEARS, isUnlimitedYears } from '../core/years';
 import { GAME_DATA } from '../data/index';
 import { BOARD_VERSION } from './board-version';
-import { PROTOCOL_VERSION } from './protocol';
+import { COMM, MAX_SEATS, PROTOCOL_VERSION, type RoomSettings } from './protocol';
 
 export const SAVE_FORMAT_VERSION = 2;
 export const AUTO_SLOT_COUNT = 5;
 export const MANUAL_SLOT_COUNT = 5;
 /** One-line memo the player can type; short enough for a 360 px card. */
 export const SAVE_LABEL_MAX = 24;
+
+/**
+ * Bounds for imported / stored files. A 20-year late game serializes to ~25 KB, so these leave a
+ * wide margin for hand-made or future saves while keeping a hostile file from filling the quota
+ * or turning one JSON.parse into a multi-second freeze.
+ */
+export const SAVE_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+export const SAVE_IMPORT_MAX_CHARS = 2 * 1024 * 1024;
+export const SAVE_IMPORT_MAX_SAVES = 50;
+/** One slot's room snapshot. Above this a file is rejected before any storage is touched. */
+export const SAVE_ROOM_MAX_CHARS = 512 * 1024;
+const SAVE_PAYLOAD_MAX_CHARS = SAVE_ROOM_MAX_CHARS + 64 * 1024;
+const SAVE_INDEX_MAX_ENTRIES = 64;
+const SAVE_ID_MAX = 128;
+const SAVE_PLAYER_NAME_MAX = 24;
+const SAVE_PHASE_MAX = 48;
 
 export const LEGACY_SAVE_KEY = 'fable.local';
 const INDEX_KEY = 'fable.save.v2.index';
@@ -169,35 +186,68 @@ function saveKey(id: string): string {
   return `${SAVE_KEY_PREFIX}${id}`;
 }
 
-function isSummary(value: unknown): value is SaveSummary {
-  if (!value || typeof value !== 'object') return false;
-  const s = value as Partial<SaveSummary>;
+/** JSON shape at the persistence boundary; callers still check every field they use. */
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isIntegerIn(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function isBoundedString(value: unknown, max: number, min = 0): value is string {
+  return typeof value === 'string' && value.length >= min && value.length <= max;
+}
+
+const ALLOWED_YEAR_SET: ReadonlySet<number> = new Set(ALLOWED_YEARS);
+const CHARACTER_IDS = new Set(GAME_DATA.characters.map((character) => character.id));
+
+function isPlayerSummary(value: unknown): value is SavePlayerSummary {
   return (
-    typeof s.id === 'string' &&
-    s.id.length > 0 &&
-    (s.kind === 'auto' || s.kind === 'manual') &&
-    typeof s.gameId === 'string' &&
-    s.gameId.length > 0 &&
-    (s.slot === null || typeof s.slot === 'number') &&
-    typeof s.label === 'string' &&
-    (s.mode === 'solo' || s.mode === 'hotseat') &&
-    typeof s.phase === 'string' &&
-    typeof s.savedAt === 'number' &&
-    Number.isFinite(s.savedAt) &&
-    typeof s.createdAt === 'number' &&
-    typeof s.formatVersion === 'number' &&
-    typeof s.boardVersion === 'string' &&
-    typeof s.protocolVersion === 'number' &&
-    typeof s.years === 'number' &&
-    typeof s.unlimited === 'boolean' &&
-    (s.finalYear === null || typeof s.finalYear === 'number') &&
-    typeof s.year === 'number' &&
-    typeof s.month === 'number' &&
-    typeof s.round === 'number' &&
-    Array.isArray(s.players) &&
-    (s.leaderId === null || typeof s.leaderId === 'number') &&
-    typeof s.size === 'number'
+    isJsonObject(value) &&
+    isBoundedString(value.name, SAVE_PLAYER_NAME_MAX) &&
+    isBoundedString(value.characterId, 64, 1) &&
+    CHARACTER_IDS.has(value.characterId) &&
+    typeof value.isCpu === 'boolean' &&
+    isFiniteNumber(value.cash) &&
+    isFiniteNumber(value.worth)
   );
+}
+
+/**
+ * A stored/imported summary must be renderable as-is: the save manager reads every field here.
+ * Anything else is skipped from the index instead of throwing while the card is built.
+ */
+function isSummary(value: unknown): value is SaveSummary {
+  if (!isJsonObject(value)) return false;
+  const s = value;
+  if (!isBoundedString(s.id, SAVE_ID_MAX, 1)) return false;
+  if (s.kind !== 'auto' && s.kind !== 'manual') return false;
+  if (s.kind === 'auto' ? s.slot !== null : !isIntegerIn(s.slot, 1, MANUAL_SLOT_COUNT)) return false;
+  if (!isBoundedString(s.gameId, SAVE_ID_MAX, 1)) return false;
+  if (!isBoundedString(s.label, SAVE_LABEL_MAX)) return false;
+  if (s.mode !== 'solo' && s.mode !== 'hotseat') return false;
+  if (!isBoundedString(s.phase, SAVE_PHASE_MAX, 1)) return false;
+  if (!isFiniteNumber(s.savedAt) || s.savedAt < 0) return false;
+  if (!isFiniteNumber(s.createdAt) || s.createdAt < 0) return false;
+  if (!isIntegerIn(s.formatVersion, 0, 10_000)) return false;
+  if (!isBoundedString(s.boardVersion, 64, 1)) return false;
+  if (!isIntegerIn(s.protocolVersion, 0, 10_000)) return false;
+  if (!isIntegerIn(s.years, 0, 999) || !ALLOWED_YEAR_SET.has(s.years)) return false;
+  if (typeof s.unlimited !== 'boolean') return false;
+  if (!(s.finalYear === null || isIntegerIn(s.finalYear, 1, 999))) return false;
+  if (!isIntegerIn(s.year, 0, 999)) return false;
+  if (!isIntegerIn(s.month, 0, 12)) return false;
+  if (!isIntegerIn(s.round, 0, 100_000)) return false;
+  if (!Array.isArray(s.players) || s.players.length > MAX_SEATS) return false;
+  if (!s.players.every(isPlayerSummary)) return false;
+  if (s.leaderId !== null && !isIntegerIn(s.leaderId, 0, s.players.length - 1)) return false;
+  if (!isFiniteNumber(s.size) || s.size < 0) return false;
+  return true;
 }
 
 /**
@@ -219,7 +269,8 @@ function readIndex(): SaveIndex {
       : [];
   const seen = new Set<string>();
   const saves: SaveSummary[] = [];
-  for (const entry of raw) {
+  for (const entry of raw.slice(0, SAVE_INDEX_MAX_ENTRIES)) {
+    if (saves.length >= SAVE_INDEX_MAX_ENTRIES) break;
     if (!isSummary(entry) || seen.has(entry.id)) continue;
     seen.add(entry.id);
     saves.push(entry);
@@ -235,6 +286,20 @@ function writeIndexDirect(index: SaveIndex): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Raw index rows, including malformed ones the strict reader skipped. Used for cleanup/listing. */
+function readRawIndexRows(): unknown[] {
+  const st = storage();
+  if (!st) return [];
+  try {
+    const parsed: unknown = JSON.parse(st.getItem(INDEX_KEY) ?? 'null');
+    return isJsonObject(parsed) && Array.isArray(parsed.saves)
+      ? parsed.saves.slice(0, SAVE_INDEX_MAX_ENTRIES)
+      : [];
+  } catch {
+    return [];
   }
 }
 
@@ -297,23 +362,399 @@ export function compatibilityError(summary: SaveSummary): SaveError | null {
   return null;
 }
 
-function parseRoomJson(room: string): { ok: true } | { ok: false; error: SaveError } {
+// ---------------------------------------------------------------- room snapshot validation
+
+const PHASE_TYPES: Record<string, true> = {
+  turn_start: true,
+  choose_dest: true,
+  buy: true,
+  shop: true,
+  event: true,
+  card_target: true,
+  discard: true,
+  sell: true,
+  year_end: true,
+  skill_target: true,
+  game_over: true,
+};
+const SEAT_KINDS: Record<string, true> = { human: true, cpu: true, open: true };
+const ROOM_STATUSES: Record<string, true> = { lobby: true, playing: true, finished: true };
+const TURN_SECONDS = new Set([0, 20, 30, 60]);
+const CITY_MOD_KINDS: Record<string, true> = {
+  bubble: true,
+  damage: true,
+  blockade: true,
+  boom: true,
+};
+const NODE_IDS = new Set(GAME_DATA.board.nodes.map((node) => node.id));
+const CITY_IDS = new Set(GAME_DATA.cities.map((city) => city.id));
+
+function isArrayOf(value: unknown, max: number, check: (entry: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.length <= max && value.every(check);
+}
+
+function isStringArray(value: unknown, max: number, maxLength: number): value is string[] {
+  return isArrayOf(value, max, (entry) => isBoundedString(entry, maxLength));
+}
+
+function isCardArray(value: unknown, max: number): value is string[] {
+  return isArrayOf(value, max, (entry) => isBoundedString(entry, 64, 1) && isCardId(entry));
+}
+
+function isNodeId(value: unknown): value is string {
+  return isBoundedString(value, 128, 1) && NODE_IDS.has(value);
+}
+
+function isGameConfig(value: unknown): boolean {
+  if (!isJsonObject(value)) return false;
+  if (!isIntegerIn(value.years, 0, 999) || !ALLOWED_YEAR_SET.has(value.years)) return false;
+  if (!isArrayOf(value.players, MAX_SEATS, (setup) => {
+    if (!isJsonObject(setup)) return false;
+    if (!isBoundedString(setup.name, SAVE_PLAYER_NAME_MAX)) return false;
+    if (!isBoundedString(setup.characterId, 64, 1) || !CHARACTER_IDS.has(setup.characterId)) return false;
+    if (typeof setup.isCpu !== 'boolean') return false;
+    return !('cpuLevel' in setup) || isIntegerIn(setup.cpuLevel, 1, 3);
+  })) {
+    return false;
+  }
+  return !('seed' in value) || Number.isInteger(value.seed);
+}
+
+function isPlayerSnapshot(value: unknown, index: number): boolean {
+  if (!isJsonObject(value)) return false;
+  if (value.id !== index) return false;
+  if (!isBoundedString(value.name, SAVE_PLAYER_NAME_MAX)) return false;
+  if (!isBoundedString(value.characterId, 64, 1) || !CHARACTER_IDS.has(value.characterId)) return false;
+  if (typeof value.isCpu !== 'boolean') return false;
+  if (!isIntegerIn(value.cpuLevel, 1, 3)) return false;
+  if (!isFiniteNumber(value.cash)) return false;
+  if (!isNodeId(value.nodeId)) return false;
+  if ('prevNodeId' in value && value.prevNodeId !== null && !isNodeId(value.prevNodeId)) return false;
+  if (!isCardArray(value.cards, 30)) return false;
+  if (!isIntegerIn(value.skipTurns, 0, 999)) return false;
+  if (!isIntegerIn(value.goals, 0, 100_000)) return false;
+  return !('skillUsedYear' in value) || value.skillUsedYear === undefined || isIntegerIn(value.skillUsedYear, 1, 999);
+}
+
+function isYearReport(value: unknown, playerCount: number): boolean {
+  if (!isJsonObject(value)) return false;
+  if (!isIntegerIn(value.year, 1, 999)) return false;
+  if (!isBoundedString(value.headline, 500)) return false;
+  const entries = (list: unknown, amountKey: 'amount' | 'total'): boolean =>
+    isArrayOf(list, playerCount * 2, (entry) => {
+      if (!isJsonObject(entry)) return false;
+      return isIntegerIn(entry.playerId, 0, playerCount - 1) && isFiniteNumber(entry[amountKey]);
+    });
+  return entries(value.income, 'amount') && entries(value.assets, 'total');
+}
+
+function isPhase(value: unknown, playerCount: number): boolean {
+  if (!isJsonObject(value) || typeof value.t !== 'string' || PHASE_TYPES[value.t] !== true) return false;
+  switch (value.t) {
+    case 'turn_start':
+    case 'discard':
+    case 'sell':
+      return true;
+    case 'choose_dest':
+      if (!isIntegerIn(value.roll, 0, 100)) return false;
+      if ('dice' in value && !isIntegerIn(value.dice, 1, 3)) return false;
+      return isArrayOf(value.options, 50, (option) => {
+        if (!isJsonObject(option)) return false;
+        if (!isNodeId(option.nodeId)) return false;
+        return isArrayOf(option.path, 60, isNodeId);
+      });
+    case 'buy':
+      return (
+        isBoundedString(value.cityId, 96, 1) &&
+        CITY_IDS.has(value.cityId) &&
+        (!('boughtOut' in value) || typeof value.boughtOut === 'boolean')
+      );
+    case 'shop':
+      return isCardArray(value.stock, 30);
+    case 'event':
+      return isBoundedString(value.eventId, 96, 1);
+    case 'card_target':
+      return (
+        isBoundedString(value.cardId, 64, 1) &&
+        isCardId(value.cardId) &&
+        isStringArray(value.options, 20, 96)
+      );
+    case 'year_end':
+      return isYearReport(value.report, playerCount);
+    case 'skill_target':
+      return isStringArray(value.options, 20, 96);
+    case 'game_over':
+      return (
+        Array.isArray(value.ranking) &&
+        value.ranking.length <= playerCount &&
+        value.ranking.every((id) => isIntegerIn(id, 0, playerCount - 1))
+      );
+    default:
+      return false;
+  }
+}
+
+function isIndustryModSnapshot(value: unknown): boolean {
+  return (
+    isJsonObject(value) &&
+    isBoundedString(value.industry, 32, 1) &&
+    isFiniteNumber(value.mult) &&
+    isIntegerIn(value.yearsLeft, 0, 100) &&
+    isBoundedString(value.label, 80)
+  );
+}
+
+function isCityModSnapshot(value: unknown): boolean {
+  return (
+    isJsonObject(value) &&
+    isBoundedString(value.cityId, 96, 1) &&
+    CITY_IDS.has(value.cityId) &&
+    isFiniteNumber(value.mult) &&
+    isIntegerIn(value.yearsLeft, 0, 100) &&
+    isBoundedString(value.label, 80) &&
+    typeof value.kind === 'string' &&
+    CITY_MOD_KINDS[value.kind] === true
+  );
+}
+
+function isErrandSnapshot(value: unknown): boolean {
+  return (
+    isJsonObject(value) &&
+    isBoundedString(value.cityId, 96, 1) &&
+    CITY_IDS.has(value.cityId) &&
+    isFiniteNumber(value.bonus) &&
+    isBoundedString(value.requester, 64, 1) &&
+    isBoundedString(value.title, 200) &&
+    isIntegerIn(value.drawnRound, 0, 100_000)
+  );
+}
+
+/** The public/authoritative state a save resumes into. Rejects an empty object before restore. */
+function isStateSnapshot(value: unknown): boolean {
+  if (!isJsonObject(value)) return false;
+  if (value.version !== 1) return false;
+  if ('rng' in value && !Number.isInteger(value.rng)) return false;
+  if (!isGameConfig(value.config)) return false;
+  if (!isIntegerIn(value.year, 1, 999)) return false;
+  if (!isIntegerIn(value.month, 1, 12)) return false;
+  if (!isIntegerIn(value.round, 0, 100_000)) return false;
+  if ('finalYear' in value && value.finalYear !== null && !isIntegerIn(value.finalYear, 1, 999)) return false;
+  if (!Array.isArray(value.players) || value.players.length < 1 || value.players.length > MAX_SEATS) return false;
+  if (!value.players.every((player, index) => isPlayerSnapshot(player, index))) return false;
+  if (!isIntegerIn(value.current, 0, value.players.length - 1)) return false;
+  if (!isPhase(value.phase, value.players.length)) return false;
+  if (!isJsonObject(value.owner)) return false;
+  for (const [propertyId, ownerId] of Object.entries(value.owner)) {
+    if (!isBoundedString(propertyId, 96, 1) || !isIntegerIn(ownerId, 0, value.players.length - 1)) {
+      return false;
+    }
+  }
+  if (!isJsonObject(value.priceMod) || !Object.values(value.priceMod).every(isFiniteNumber)) return false;
+  if (!isArrayOf(value.industryMods, 20, isIndustryModSnapshot)) return false;
+  if (!isBoundedString(value.destination, 96, 1) || !CITY_IDS.has(value.destination)) return false;
+  if ('destinationStartDistance' in value && !isIntegerIn(value.destinationStartDistance, 0, 9999)) return false;
+  if (
+    !isJsonObject(value.piper) ||
+    !(value.piper.holder === null || isIntegerIn(value.piper.holder, 0, value.players.length - 1)) ||
+    !isIntegerIn(value.piper.level, 1, 3) ||
+    !isIntegerIn(value.piper.heldTurns, 0, 10_000)
+  ) {
+    return false;
+  }
+  if (!isStringArray(value.usedOnceEvents, 500, 96)) return false;
+  if ('recentEvents' in value && !isStringArray(value.recentEvents, 24, 96)) return false;
+  if (!(value.activeEventId === null || isBoundedString(value.activeEventId, 96, 1))) return false;
+  const playerCount = value.players.length;
+  if (!isArrayOf(value.assetHistory, 240, (row) => isArrayOf(row, playerCount, isFiniteNumber))) {
+    return false;
+  }
+  if (!isArrayOf(value.cityMods, 50, isCityModSnapshot)) return false;
+  if ('errand' in value && value.errand !== null && !isErrandSnapshot(value.errand)) return false;
+  if ('eventFlags' in value) {
+    if (!isJsonObject(value.eventFlags) || Object.keys(value.eventFlags).length > 50) return false;
+    for (const flag of Object.values(value.eventFlags)) {
+      if (!(typeof flag === 'boolean' || isFiniteNumber(flag) || isBoundedString(flag, 100))) return false;
+    }
+  }
+  return !('pendingTurnStart' in value) || typeof value.pendingTurnStart === 'boolean';
+}
+
+function isTokenBucket(value: unknown): boolean {
+  return isJsonObject(value) && isFiniteNumber(value.tokens) && isFiniteNumber(value.at);
+}
+
+function isSeatSnapshot(value: unknown): boolean {
+  if (!isJsonObject(value)) return false;
+  if ('index' in value && !isIntegerIn(value.index, 0, MAX_SEATS - 1)) return false;
+  if (typeof value.kind !== 'string' || SEAT_KINDS[value.kind] !== true) return false;
+  if (!isBoundedString(value.name, 32)) return false;
+  if ('characterId' in value && value.characterId !== null) {
+    if (!isBoundedString(value.characterId, 64, 1) || !CHARACTER_IDS.has(value.characterId)) return false;
+  }
+  if ('cpuLevel' in value && !isIntegerIn(value.cpuLevel, 1, 3)) return false;
+  for (const key of ['token', 'reclaimToken', 'connId']) {
+    if (key in value && value[key] !== null && !isBoundedString(value[key], 128, 1)) return false;
+  }
+  if ('autoplay' in value && typeof value.autoplay !== 'boolean') return false;
+  if ('disconnectedAt' in value && value.disconnectedAt !== null && !isFiniteNumber(value.disconnectedAt)) {
+    return false;
+  }
+  if ('chatBucket' in value && !isTokenBucket(value.chatBucket)) return false;
+  if ('emoteBucket' in value && !isTokenBucket(value.emoteBucket)) return false;
+  if ('lastEmoteAt' in value) {
+    if (!isJsonObject(value.lastEmoteAt) || !Object.values(value.lastEmoteAt).every(isFiniteNumber)) return false;
+  }
+  if ('recentChat' in value) {
+    if (!isArrayOf(value.recentChat, 20, (entry) => {
+      return (
+        isJsonObject(entry) &&
+        isBoundedString(entry.text, COMM.chatMaxChars * 2) &&
+        isFiniteNumber(entry.at)
+      );
+    })) {
+      return false;
+    }
+  }
+  if ('playedSeq' in value && !(value.playedSeq === null || Number.isInteger(value.playedSeq))) return false;
+  if ('playedAt' in value && !isFiniteNumber(value.playedAt)) return false;
+  return !('flagged' in value) || typeof value.flagged === 'boolean';
+}
+
+function isConnectionSnapshot(value: unknown): boolean {
+  return (
+    isJsonObject(value) &&
+    isBoundedString(value.id, 128, 1) &&
+    isBoundedString(value.name, 64) &&
+    isBoundedString(value.token, 128, 1) &&
+    (value.seat === null || isIntegerIn(value.seat, 0, MAX_SEATS - 1)) &&
+    typeof value.helloSent === 'boolean'
+  );
+}
+
+function isRoomSettings(value: unknown): value is RoomSettings {
+  return (
+    isJsonObject(value) &&
+    isIntegerIn(value.years, 0, 999) &&
+    ALLOWED_YEAR_SET.has(value.years) &&
+    typeof value.turnSeconds === 'number' &&
+    TURN_SECONDS.has(value.turnSeconds) &&
+    (value.visibility === 'private' || value.visibility === 'public')
+  );
+}
+
+interface RoomInfo {
+  state: PublicState | null;
+  mode: SaveMode;
+  years: number;
+  hasState: boolean;
+}
+
+type RoomInspection = { ok: true; info: RoomInfo } | { ok: false; error: SaveError };
+
+/**
+ * Parse and validate one serialized room. The checks stop at the shapes the UI/resume index into:
+ * seats, settings, the full public state (players, phase, board references), and the room arrays
+ * replayed on resume. Unknown future fields are allowed, so an older reader stays forward-compatible.
+ */
+function inspectRoom(room: string): RoomInspection {
+  const corrupt: SaveError = { code: 'corrupt', message: 'セーブデータが壊れています。' };
+  if (room.length > SAVE_ROOM_MAX_CHARS) {
+    return { ok: false, error: { code: 'invalid', message: 'セーブデータが大きすぎます。' } };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(room);
   } catch {
-    return { ok: false, error: { code: 'corrupt', message: 'セーブデータが壊れています。' } };
+    return { ok: false, error: corrupt };
   }
-  if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: { code: 'corrupt', message: 'セーブデータが壊れています。' } };
-  }
-  if (!('v' in parsed) || parsed.v !== 1) {
+  if (!isJsonObject(parsed)) return { ok: false, error: corrupt };
+  if (parsed.v !== 1) {
     return { ok: false, error: { code: 'format', message: 'このセーブは対応していない形式です。' } };
   }
-  if (!('seats' in parsed) || !Array.isArray(parsed.seats)) {
-    return { ok: false, error: { code: 'corrupt', message: 'セーブデータが壊れています。' } };
+  if (typeof parsed.status !== 'string' || ROOM_STATUSES[parsed.status] !== true) {
+    return { ok: false, error: corrupt };
   }
-  return { ok: true };
+  if (!isRoomSettings(parsed.settings)) return { ok: false, error: corrupt };
+  if (!Array.isArray(parsed.seats) || parsed.seats.length < 1 || parsed.seats.length > MAX_SEATS) {
+    return { ok: false, error: corrupt };
+  }
+  if (!parsed.seats.every(isSeatSnapshot)) return { ok: false, error: corrupt };
+
+  const stateRaw = 'state' in parsed ? parsed.state : null;
+  const hasState = stateRaw !== null && stateRaw !== undefined;
+  if (hasState && !isStateSnapshot(stateRaw)) return { ok: false, error: corrupt };
+  if (!hasState && parsed.status !== 'lobby') return { ok: false, error: corrupt };
+
+  if ('hostSeat' in parsed && parsed.hostSeat !== null && !isIntegerIn(parsed.hostSeat, 0, MAX_SEATS - 1)) {
+    return { ok: false, error: corrupt };
+  }
+  if ('seq' in parsed && !isIntegerIn(parsed.seq, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, error: corrupt };
+  for (const key of ['deadlineSeq', 'turnStartedAt', 'turnFxMs', 'turnHoldCapAt']) {
+    if (key in parsed && !isFiniteNumber(parsed[key])) return { ok: false, error: corrupt };
+  }
+  for (const key of ['deadline', 'deadlineActor', 'lastBy', 'turnHoldSeq', 'turnHoldCappedSeq']) {
+    if (key in parsed && parsed[key] !== null && !isFiniteNumber(parsed[key])) return { ok: false, error: corrupt };
+  }
+  if ('connections' in parsed && !isArrayOf(parsed.connections, MAX_SEATS, isConnectionSnapshot)) {
+    return { ok: false, error: corrupt };
+  }
+  if ('chat' in parsed) {
+    if (!isArrayOf(parsed.chat, COMM.historySize, (line) => {
+      return (
+        isJsonObject(line) &&
+        isIntegerIn(line.id, 0, Number.MAX_SAFE_INTEGER) &&
+        isIntegerIn(line.seat, -1, MAX_SEATS - 1) &&
+        isBoundedString(line.text, COMM.chatMaxChars * 2) &&
+        isFiniteNumber(line.at)
+      );
+    })) {
+      return { ok: false, error: corrupt };
+    }
+  }
+  if ('lastFx' in parsed) {
+    if (!isArrayOf(parsed.lastFx, 100, (fx) => isJsonObject(fx) && isBoundedString(fx.t, SAVE_PHASE_MAX, 1))) {
+      return { ok: false, error: corrupt };
+    }
+  }
+  if ('tasks' in parsed) {
+    if (!isArrayOf(parsed.tasks, 100, (task) => {
+      return (
+        isJsonObject(task) &&
+        isBoundedString(task.key, 128, 1) &&
+        isFiniteNumber(task.at) &&
+        (!('token' in task) || isIntegerIn(task.token, 0, Number.MAX_SAFE_INTEGER))
+      );
+    })) {
+      return { ok: false, error: corrupt };
+    }
+  }
+  if ('reporters' in parsed) {
+    if (!isJsonObject(parsed.reporters)) return { ok: false, error: corrupt };
+    for (const [seat, reportees] of Object.entries(parsed.reporters)) {
+      if (!/^\d+$/.test(seat) || !isArrayOf(reportees, MAX_SEATS, (id) => isIntegerIn(id, 0, MAX_SEATS - 1))) {
+        return { ok: false, error: corrupt };
+      }
+    }
+  }
+  for (const key of ['playerIdBySeat', 'seatByPlayerId']) {
+    if (key in parsed && !isArrayOf(parsed[key], MAX_SEATS, (id) => isIntegerIn(id, 0, MAX_SEATS - 1))) {
+      return { ok: false, error: corrupt };
+    }
+  }
+
+  let humans = 0;
+  let occupied = 0;
+  for (const seat of parsed.seats as Record<string, unknown>[]) {
+    if (seat.kind === 'human') humans += 1;
+    if (seat.kind !== 'open') occupied += 1;
+  }
+  const playerCount = hasState && isJsonObject(stateRaw) && Array.isArray(stateRaw.players) ? stateRaw.players.length : 0;
+  if (hasState && playerCount !== occupied) return { ok: false, error: corrupt };
+
+  // isStateSnapshot above checked every field the UI/resume reads from this object.
+  const state = hasState ? (stateRaw as unknown as PublicState) : null;
+  const years = state?.config?.years ?? parsed.settings.years;
+  return { ok: true, info: { state, mode: humans > 1 ? 'hotseat' : 'solo', years, hasState } };
 }
 
 export function readSave(id: string): ReadResult {
@@ -330,13 +771,16 @@ export function readSave(id: string): ReadResult {
   if (raw === null) {
     return { ok: false, error: { code: 'missing', message: 'セーブデータが見つかりません。' } };
   }
+  if (raw.length > SAVE_PAYLOAD_MAX_CHARS) {
+    return { ok: false, error: { code: 'corrupt', message: 'セーブデータが大きすぎます。' } };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     return { ok: false, error: { code: 'corrupt', message: 'セーブデータが壊れています。' } };
   }
-  if (!parsed || typeof parsed !== 'object') {
+  if (!isJsonObject(parsed)) {
     return { ok: false, error: { code: 'corrupt', message: 'セーブデータが壊れています。' } };
   }
   const room = 'room' in parsed ? parsed.room : null;
@@ -346,8 +790,8 @@ export function readSave(id: string): ReadResult {
   }
   const incompatible = compatibilityError(summary);
   if (incompatible) return { ok: false, error: incompatible };
-  const roomCheck = parseRoomJson(room);
-  if (!roomCheck.ok) return roomCheck;
+  const roomCheck = inspectRoom(room);
+  if (!roomCheck.ok) return { ok: false, error: roomCheck.error };
   return { ok: true, payload: { formatVersion: summary.formatVersion, summary, room } };
 }
 
@@ -455,63 +899,115 @@ function oldestDroppableAuto(index: SaveIndex, protectId: string): SaveSummary |
   return autos[autos.length - 1] ?? null;
 }
 
+function readStored(st: Storage, key: string): string | null {
+  try {
+    return st.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function removeStored(st: Storage, key: string): void {
+  try {
+    st.removeItem(key);
+  } catch {
+    // Best effort: a removal that fails is reported by the following write.
+  }
+}
+
+function restoreStored(st: Storage, key: string, value: string | null): void {
+  try {
+    if (value === null) st.removeItem(key);
+    else st.setItem(key, value);
+  } catch {
+    // Rollback is best effort; the caller reports the original failure.
+  }
+}
+
+interface CommitOptions {
+  /** Imports must never evict an existing save to fit a new one. */
+  evictAutos: boolean;
+  quotaMessage?: string;
+}
+
 /**
- * Write one slot payload plus the index. When storage is full, drop the oldest autosave and
- * retry; the newest games (and every manual slot) survive as long as anything can be written.
+ * Write one payload and the index as a pair.
+ *
+ * The index is written only after the payload write succeeded, so a failure leaves the previous
+ * index intact. When space is short, autosaves (never the slot being written) are removed one at a
+ * time and the pair is retried; everything removed is restored if the pair still cannot be written,
+ * so a failed save or import never destroys the saves that were already there. Autosaves rotated
+ * out by the slot cap are deleted only after both writes succeeded.
  */
 function commit(
   payloadKey: string,
   payloadJson: string,
-  nextIndex: SaveIndex,
+  plan: { index: SaveIndex; rotationDrops: string[] },
   protectId: string,
+  options: CommitOptions,
 ): { ok: boolean; error?: SaveError; dropped: number } {
   const st = storage();
   if (!st) return { ok: false, error: { code: 'unavailable', message: SAVE_UNAVAILABLE_MESSAGE }, dropped: 0 };
-  let index = nextIndex;
+  const previousPayload = readStored(st, payloadKey);
+  const previousIndex = readStored(st, INDEX_KEY);
+  let index = plan.index;
+  const evicted: { key: string; value: string }[] = [];
   let dropped = 0;
-  for (let attempt = 0; attempt <= AUTO_SLOT_COUNT; attempt += 1) {
+
+  const fail = (message: string): { ok: false; error: SaveError; dropped: number } => {
+    restoreStored(st, payloadKey, previousPayload);
+    for (let i = evicted.length - 1; i >= 0; i -= 1) {
+      restoreStored(st, evicted[i].key, evicted[i].value);
+    }
+    restoreStored(st, INDEX_KEY, previousIndex);
+    reportSaveIssue(message);
+    // Everything evicted for this attempt was restored, so nothing was actually dropped.
+    return { ok: false, error: { code: 'quota', message }, dropped: 0 };
+  };
+
+  for (let attempt = 0; attempt <= SAVE_INDEX_MAX_ENTRIES; attempt += 1) {
     try {
       st.setItem(payloadKey, payloadJson);
       st.setItem(INDEX_KEY, JSON.stringify(index));
+      for (const id of plan.rotationDrops) {
+        if (id !== protectId) removeStored(st, saveKey(id));
+      }
+      if (dropped > 0) {
+        reportSaveIssue('保存容量がいっぱいのため、いちばん古い自動セーブを削除しました。');
+      }
       return { ok: true, dropped };
     } catch {
-      const victim = oldestDroppableAuto(index, protectId);
-      if (!victim) {
-        writeIndexDirect(index);
-        reportSaveIssue(SAVE_QUOTA_MESSAGE);
-        return { ok: false, error: { code: 'quota', message: SAVE_QUOTA_MESSAGE }, dropped };
-      }
-      try {
-        st.removeItem(saveKey(victim.id));
-      } catch {
-        // ignore: the retry below reports the real failure
-      }
-      index = { ...index, saves: index.saves.filter((save) => save.id !== victim.id) };
-      dropped += 1;
-      reportSaveIssue('保存容量がいっぱいのため、いちばん古い自動セーブを削除しました。');
+      // The payload and/or the index did not fit. Try to free an autosave and retry.
     }
+    if (!options.evictAutos) break;
+    const victim = oldestDroppableAuto(index, protectId);
+    if (!victim) break;
+    const key = saveKey(victim.id);
+    const value = readStored(st, key);
+    if (value !== null) {
+      removeStored(st, key);
+      evicted.push({ key, value });
+    }
+    index = { ...index, saves: index.saves.filter((save) => save.id !== victim.id) };
+    dropped += 1;
   }
-  reportSaveIssue(SAVE_QUOTA_MESSAGE);
-  return { ok: false, error: { code: 'quota', message: SAVE_QUOTA_MESSAGE }, dropped };
+  return fail(options.quotaMessage ?? SAVE_QUOTA_MESSAGE);
 }
 
-/** Replace one summary and keep only the newest AUTO_SLOT_COUNT autosaves. */
-function upsertSummary(index: SaveIndex, summary: SaveSummary): SaveIndex {
+/** Replace one summary and choose autos beyond the cap; deletion happens after a successful write. */
+function upsertSummary(
+  index: SaveIndex,
+  summary: SaveSummary,
+): { index: SaveIndex; rotationDrops: string[] } {
   const saves = index.saves.filter((save) => save.id !== summary.id);
   saves.push(summary);
   const autos = saves.filter((save) => save.kind === 'auto').sort(byNewest);
   const kept = new Set(autos.slice(0, AUTO_SLOT_COUNT).map((save) => save.id));
   if (summary.kind === 'auto') kept.add(summary.id);
-  const st = storage();
-  for (const auto of autos) {
-    if (kept.has(auto.id) || !st) continue;
-    try {
-      st.removeItem(saveKey(auto.id));
-    } catch {
-      // ignore
-    }
-  }
-  return { v: INDEX_VERSION, saves: saves.filter((save) => save.kind !== 'auto' || kept.has(save.id)) };
+  return {
+    index: { v: INDEX_VERSION, saves: saves.filter((save) => save.kind !== 'auto' || kept.has(save.id)) },
+    rotationDrops: autos.filter((auto) => !kept.has(auto.id)).map((auto) => auto.id),
+  };
 }
 
 export interface AutoSaveArgs {
@@ -526,6 +1022,12 @@ export interface AutoSaveArgs {
 export function writeAutoSave(args: AutoSaveArgs): WriteResult {
   if (!args.state) {
     return { ok: false, error: { code: 'invalid', message: 'ゲームが始まってから自動セーブします。' }, dropped: 0 };
+  }
+  if (args.room.length > SAVE_ROOM_MAX_CHARS) {
+    return { ok: false, error: { code: 'invalid', message: 'セーブデータが大きすぎます。' }, dropped: 0 };
+  }
+  if (!isBoundedString(args.gameId, SAVE_ID_MAX - 8, 1)) {
+    return { ok: false, error: { code: 'invalid', message: 'ゲームIDが不正です。' }, dropped: 0 };
   }
   const index = readIndex();
   const id = autoSaveId(args.gameId);
@@ -543,7 +1045,8 @@ export function writeAutoSave(args: AutoSaveArgs): WriteResult {
   });
   summary.size = args.room.length;
   const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary, room: args.room };
-  const result = commit(saveKey(id), JSON.stringify(payload), upsertSummary(index, summary), id);
+  const plan = upsertSummary(index, summary);
+  const result = commit(saveKey(id), JSON.stringify(payload), plan, id, { evictAutos: true });
   return { ...result, summary: result.ok ? summary : undefined };
 }
 
@@ -562,6 +1065,12 @@ export function writeManualSave(args: ManualSaveArgs): WriteResult {
   if (!args.state) {
     return { ok: false, error: { code: 'invalid', message: 'ゲームが始まってからセーブできます。' }, dropped: 0 };
   }
+  if (args.room.length > SAVE_ROOM_MAX_CHARS) {
+    return { ok: false, error: { code: 'invalid', message: 'セーブデータが大きすぎます。' }, dropped: 0 };
+  }
+  if (!isBoundedString(args.gameId, SAVE_ID_MAX - 8, 1)) {
+    return { ok: false, error: { code: 'invalid', message: 'ゲームIDが不正です。' }, dropped: 0 };
+  }
   const id = manualSaveId(args.slot);
   const index = readIndex();
   const previous = index.saves.find((save) => save.id === id);
@@ -578,7 +1087,8 @@ export function writeManualSave(args: ManualSaveArgs): WriteResult {
   });
   summary.size = args.room.length;
   const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary, room: args.room };
-  const result = commit(saveKey(id), JSON.stringify(payload), upsertSummary(index, summary), id);
+  const plan = upsertSummary(index, summary);
+  const result = commit(saveKey(id), JSON.stringify(payload), plan, id, { evictAutos: true });
   return { ...result, summary: result.ok ? summary : undefined };
 }
 
@@ -590,13 +1100,15 @@ export function renameSave(id: string, label: string): SaveError | null {
   if (!entry) return { code: 'missing', message: 'セーブデータが見つかりません。' };
   const nextLabel = normalizeLabel(label);
   const read = readSave(id);
+  const key = saveKey(id);
+  const previousPayload = readStored(st, key);
   if (read.ok) {
     const payload: SavePayload = {
       ...read.payload,
       summary: { ...read.payload.summary, label: nextLabel },
     };
     try {
-      st.setItem(saveKey(id), JSON.stringify(payload));
+      st.setItem(key, JSON.stringify(payload));
     } catch {
       return { code: 'quota', message: SAVE_QUOTA_MESSAGE };
     }
@@ -605,20 +1117,73 @@ export function renameSave(id: string, label: string): SaveError | null {
     ...index,
     saves: index.saves.map((save) => (save.id === id ? { ...save, label: nextLabel } : save)),
   };
-  if (!writeIndexDirect(nextIndex)) return { code: 'quota', message: SAVE_QUOTA_MESSAGE };
+  if (!writeIndexDirect(nextIndex)) {
+    // The payload and the index must agree; restore the old label instead of half-renaming.
+    restoreStored(st, key, previousPayload);
+    return { code: 'quota', message: SAVE_QUOTA_MESSAGE };
+  }
   return null;
 }
 
 export function deleteSave(id: string): void {
   const st = storage();
   if (!st) return;
-  const index = readIndex();
-  try {
-    st.removeItem(saveKey(id));
-  } catch {
-    // ignore
+  removeStored(st, saveKey(id));
+  // Keep the other raw rows (valid or broken) and drop only this id; readIndex re-validates.
+  const rows = readRawIndexRows().filter((row) => !(isJsonObject(row) && row.id === id));
+  writeIndexDirect({ v: INDEX_VERSION, saves: rows as SaveSummary[] });
+}
+
+export interface BrokenSave {
+  id: string;
+  reason: string;
+}
+
+/**
+ * Entries the strict index reader skipped but that still occupy storage (an old/hand-edited index
+ * or payload). The save manager lists them as deletable instead of failing to render.
+ */
+export function listBrokenSaves(): BrokenSave[] {
+  const st = storage();
+  if (!st) return [];
+  const valid = new Set(readIndex().saves.map((save) => save.id));
+  const seen = new Set<string>();
+  const broken: BrokenSave[] = [];
+  for (const row of readRawIndexRows()) {
+    const id = isJsonObject(row) && isBoundedString(row.id, SAVE_ID_MAX, 1) ? row.id : null;
+    if (!id || valid.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    broken.push({ id, reason: 'セーブの情報が壊れているため、読み込めません。' });
   }
-  writeIndexDirect({ ...index, saves: index.saves.filter((save) => save.id !== id) });
+  for (const id of storageIds(st)) {
+    if (valid.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    const read = readSave(id);
+    if (read.ok) continue;
+    broken.push({ id, reason: read.error.message });
+  }
+  return broken;
+}
+
+function storageIds(st: Storage): string[] {
+  const ids: string[] = [];
+  let total = 0;
+  try {
+    total = st.length;
+  } catch {
+    return ids;
+  }
+  for (let index = 0; index < total && index < SAVE_INDEX_MAX_ENTRIES * 4; index += 1) {
+    let key: string | null = null;
+    try {
+      key = st.key(index);
+    } catch {
+      key = null;
+    }
+    if (!key || key === INDEX_KEY || !key.startsWith(SAVE_KEY_PREFIX)) continue;
+    ids.push(key.slice(SAVE_KEY_PREFIX.length));
+  }
+  return ids;
 }
 
 // ---------------------------------------------------------------- legacy migration
@@ -645,39 +1210,10 @@ function legacyEnvelope(raw: string): { boardVersion: string; room: string } | {
   return { boardVersion: parsed.boardVersion, room: parsed.room };
 }
 
-interface RoomInfo {
-  state: PublicState | null;
-  mode: SaveMode;
-  years: number;
-  hasState: boolean;
-}
-
-/** Read only the display fields of a serialized room; RoomController.restore validates the rest. */
+/** Display fields of a serialized room, after the same validation used for every stored save. */
 export function roomInfo(room: string): RoomInfo {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(room);
-  } catch {
-    return { state: null, mode: 'solo', years: 0, hasState: false };
-  }
-  if (!parsed || typeof parsed !== 'object') {
-    return { state: null, mode: 'solo', years: 0, hasState: false };
-  }
-  const stateRaw = 'state' in parsed ? parsed.state : null;
-  // The room was produced by RoomController.serialize(); only its public state fields are read here.
-  const state = stateRaw && typeof stateRaw === 'object' ? (stateRaw as PublicState) : null;
-  const hasState = state !== null;
-  let humans = 0;
-  if ('seats' in parsed && Array.isArray(parsed.seats)) {
-    for (const seat of parsed.seats) {
-      if (seat && typeof seat === 'object' && 'kind' in seat && seat.kind === 'human') humans += 1;
-    }
-  }
-  let years = state?.config?.years ?? 0;
-  if (years === 0 && 'settings' in parsed && parsed.settings && typeof parsed.settings === 'object') {
-    if ('years' in parsed.settings && typeof parsed.settings.years === 'number') years = parsed.settings.years;
-  }
-  return { state, mode: humans > 1 ? 'hotseat' : 'solo', years, hasState };
+  const inspected = inspectRoom(room);
+  return inspected.ok ? inspected.info : { state: null, mode: 'solo', years: 0, hasState: false };
 }
 
 /**
@@ -705,9 +1241,9 @@ export function migrateLegacySave(): LegacyMigration {
       },
     };
   }
-  const roomCheck = parseRoomJson(envelope.room);
+  const roomCheck = inspectRoom(envelope.room);
   if (!roomCheck.ok) return { migrated: false, error: roomCheck.error };
-  const info = roomInfo(envelope.room);
+  const info = roomCheck.info;
   if (!info.hasState) {
     return {
       migrated: false,
@@ -755,6 +1291,7 @@ export function migrateLegacySave(): LegacyMigration {
     JSON.stringify(payload),
     upsertSummary(index, summary),
     summary.id,
+    { evictAutos: true },
   );
   if (!result.ok) return { migrated: false, error: result.error };
   try {
@@ -796,19 +1333,18 @@ export function exportSaves(): { ok: true; text: string; count: number } | { ok:
 }
 
 function candidateLabel(candidate: unknown): string {
-  if (!candidate || typeof candidate !== 'object' || !('summary' in candidate)) return 'セーブ';
-  const summary = candidate.summary;
-  if (!summary || typeof summary !== 'object' || !('label' in summary)) return 'セーブ';
-  return typeof summary.label === 'string' && summary.label.length > 0 ? summary.label : 'セーブ';
+  if (!isJsonObject(candidate) || !isJsonObject(candidate.summary)) return 'セーブ';
+  const label = candidate.summary.label;
+  return isBoundedString(label, SAVE_LABEL_MAX, 1) ? label : 'セーブ';
 }
 
 function importCandidate(
   candidate: unknown,
   freeSlots: number[],
 ): { ok: true; summary: SaveSummary; room: string } | { ok: false; reason: string } {
-  if (!candidate || typeof candidate !== 'object') return { ok: false, reason: 'データの形が違います。' };
-  const room = 'room' in candidate ? candidate.room : null;
-  const summaryRaw = 'summary' in candidate ? candidate.summary : null;
+  if (!isJsonObject(candidate)) return { ok: false, reason: 'データの形が違います。' };
+  const room = candidate.room;
+  const summaryRaw = candidate.summary;
   if (typeof room !== 'string' || !isSummary(summaryRaw)) {
     return { ok: false, reason: 'セーブの内容が読めません。' };
   }
@@ -821,68 +1357,76 @@ function importCandidate(
   if (summaryRaw.protocolVersion !== PROTOCOL_VERSION) {
     return { ok: false, reason: 'ゲームのバージョンが違います。' };
   }
-  const parsedRoom = parseRoomJson(room);
+  if (room.length > SAVE_ROOM_MAX_CHARS) {
+    return { ok: false, reason: 'セーブデータが大きすぎます。' };
+  }
+  const parsedRoom = inspectRoom(room);
   if (!parsedRoom.ok) return { ok: false, reason: parsedRoom.error.message };
-  if (!roomInfo(room).hasState) return { ok: false, reason: 'ゲームの状態が入っていません。' };
+  if (!parsedRoom.info.hasState || !parsedRoom.info.state) {
+    return { ok: false, reason: 'ゲームの状態が入っていません。' };
+  }
   const slot = freeSlots.shift();
   if (slot === undefined) return { ok: false, reason: '空きスロットがありません。' };
-  return {
-    ok: true,
-    summary: {
-      ...summaryRaw,
-      id: manualSaveId(slot),
-      kind: 'manual',
-      slot,
-      label: normalizeLabel(summaryRaw.label) || '読み込み',
-      boardVersion: BOARD_VERSION,
-      protocolVersion: PROTOCOL_VERSION,
-      formatVersion: SAVE_FORMAT_VERSION,
-    },
-    room,
-  };
+  // Display fields come from the validated room, never from the file's own summary.
+  const summary = buildSummary({
+    id: manualSaveId(slot),
+    kind: 'manual',
+    slot,
+    gameId: summaryRaw.gameId.startsWith('legacy:')
+      ? summaryRaw.gameId.replace(/^legacy:/, 'import:')
+      : summaryRaw.gameId,
+    label: normalizeLabel(summaryRaw.label) || '読み込み',
+    createdAt: summaryRaw.createdAt,
+    savedAt: summaryRaw.savedAt,
+    state: parsedRoom.info.state,
+    mode: parsedRoom.info.mode,
+    years: parsedRoom.info.years,
+  });
+  summary.size = room.length;
+  return { ok: true, summary, room };
 }
 
 /**
  * Import a downloaded JSON file. Accepts a bundle (`kind: 'saves'`) or one exported save.
- * Each save lands in the lowest free manual slot; incompatible files are skipped with a reason.
+ * The envelope, size and save count are checked before anything is read; each save lands in the
+ * lowest free manual slot. A candidate that cannot be written leaves every existing save intact.
  */
 export function importSaves(text: string): ImportResult {
+  const fail = (message: string, code: SaveErrorCode = 'invalid'): ImportResult => ({
+    ok: false,
+    imported: [],
+    skipped: [],
+    error: { code, message },
+  });
+  if (text.length > SAVE_IMPORT_MAX_CHARS) {
+    return fail(`ファイルが大きすぎます（上限 ${Math.round(SAVE_IMPORT_MAX_CHARS / 1024 / 1024)}MB）。`);
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return {
-      ok: false,
-      imported: [],
-      skipped: [],
-      error: { code: 'invalid', message: 'ファイルが JSON として読めません。' },
-    };
+    return fail('ファイルが JSON として読めません。');
   }
-  if (!parsed || typeof parsed !== 'object') {
-    return {
-      ok: false,
-      imported: [],
-      skipped: [],
-      error: { code: 'invalid', message: 'セーブファイルではありません。' },
-    };
-  }
-  let candidates: unknown[] = [];
-  const isBundle = 'app' in parsed && parsed.app === 'fable-tycoon' && 'saves' in parsed && Array.isArray(parsed.saves);
-  if (isBundle && 'saves' in parsed && Array.isArray(parsed.saves)) {
+  if (!isJsonObject(parsed)) return fail('セーブファイルではありません。');
+  let candidates: unknown[];
+  if ('saves' in parsed || 'app' in parsed || 'kind' in parsed) {
+    if (parsed.app !== 'fable-tycoon' || parsed.kind !== 'saves' || parsed.v !== SAVE_FORMAT_VERSION) {
+      return fail('セーブファイルの形式が違います。');
+    }
+    if (!Array.isArray(parsed.saves)) return fail('セーブファイルの形式が違います。');
+    if (parsed.saves.length > SAVE_IMPORT_MAX_SAVES) {
+      return fail(`セーブの件数が多すぎます（上限 ${SAVE_IMPORT_MAX_SAVES} 件）。`);
+    }
     candidates = parsed.saves;
-  } else if ('room' in parsed && typeof parsed.room === 'string') {
+  } else if (typeof parsed.room === 'string') {
+    if ('formatVersion' in parsed && parsed.formatVersion !== SAVE_FORMAT_VERSION) {
+      return fail(`形式が違います（v${String(parsed.formatVersion)}）。`);
+    }
     candidates = [parsed];
-  } else if ('saves' in parsed && Array.isArray(parsed.saves)) {
-    candidates = parsed.saves;
+  } else {
+    return fail('このファイルはセーブデータではありません。');
   }
-  if (candidates.length === 0) {
-    return {
-      ok: false,
-      imported: [],
-      skipped: [],
-      error: { code: 'invalid', message: 'このファイルはセーブデータではありません。' },
-    };
-  }
+  if (candidates.length === 0) return fail('セーブデータが入っていません。');
   const index = readIndex();
   const used = new Set(index.saves.filter((save) => save.kind === 'manual').map((save) => save.slot));
   const freeSlots: number[] = [];
@@ -891,6 +1435,7 @@ export function importSaves(text: string): ImportResult {
   }
   const imported: SaveSummary[] = [];
   const skipped: { label: string; reason: string }[] = [];
+  let quotaFailure = false;
   let workingIndex = index;
   for (const candidate of candidates) {
     const result = importCandidate(candidate, freeSlots);
@@ -899,14 +1444,18 @@ export function importSaves(text: string): ImportResult {
       continue;
     }
     const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary: result.summary, room: result.room };
-    const nextIndex = upsertSummary(workingIndex, result.summary);
-    const write = commit(saveKey(result.summary.id), JSON.stringify(payload), nextIndex, result.summary.id);
+    const plan = upsertSummary(workingIndex, result.summary);
+    const write = commit(saveKey(result.summary.id), JSON.stringify(payload), plan, result.summary.id, {
+      evictAutos: false,
+      quotaMessage: '取り込むセーブがこの端末の保存領域に収まりません。既存のセーブは残しています。',
+    });
     if (!write.ok) {
+      if (write.error?.code === 'quota') quotaFailure = true;
       skipped.push({ label: result.summary.label || 'セーブ', reason: write.error?.message ?? '保存できませんでした。' });
       continue;
     }
     imported.push(result.summary);
-    workingIndex = nextIndex;
+    workingIndex = plan.index;
   }
   if (imported.length === 0) {
     const reason = skipped[0]?.reason ?? '読み込めるセーブがありませんでした。';
@@ -914,7 +1463,7 @@ export function importSaves(text: string): ImportResult {
       ok: false,
       imported,
       skipped,
-      error: { code: skipped.length > 0 ? 'invalid' : 'missing', message: reason },
+      error: { code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing', message: reason },
     };
   }
   return { ok: true, imported, skipped };

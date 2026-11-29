@@ -220,6 +220,12 @@ interface Conn {
   token: string;
   seat: number | null;
   helloSent: boolean;
+  /**
+   * Wire version this connection proved with a successful `hello`, or null before/after a rejected
+   * one. Every non-hello message requires PROTOCOL_VERSION here, so a v1 peer cannot take a seat,
+   * revive one, or send actions even if its seat token is still stored in a restored room.
+   */
+  protocolVersion: number | null;
 }
 
 interface SerializedRoom {
@@ -393,6 +399,15 @@ export class RoomController {
   private turnHoldCapAt = 0;
   /** Decision seq whose cap already fired; that decision never holds again. */
   private turnHoldCappedSeq: number | null = null;
+
+  /**
+   * Full `cpu` task time of the current decision, before
+   * {@link releaseCpuDecisionWhenAllPlayed} shortens it. A later re-evaluation restores this
+   * budget; `null` means no CPU task is armed for the current decision.
+   */
+  private cpuTaskFullAt: number | null = null;
+  /** Active early release: the decision `seq` it belongs to and the budget to restore. */
+  private cpuEarlyRelease: { seq: number; fullAt: number } | null = null;
 
   /** Seat index <-> engine player id. Equal when all seats are occupied contiguously. */
   private playerIdBySeat: number[] = [];
@@ -659,6 +674,7 @@ export class RoomController {
       token: this.newToken(),
       seat: null,
       helloSent: false,
+      protocolVersion: null,
     });
   }
 
@@ -733,7 +749,8 @@ export class RoomController {
       this.clearTask('catchup');
     }
     if (seat.kind === 'cpu' || seat.autoplay) {
-      this.setTask('cpu', now);
+      // A forced expiry must not be undone by the early-release guard in `onCpuMove`.
+      this.armCpuTask(now);
     } else if (this.state.phase.t === 'year_end' && this.yearEndAckMs > 0 && Number.isFinite(this.yearEndAckMs)) {
       this.setTask('ack', now);
     } else if (this.settings.turnSeconds > 0) {
@@ -781,6 +798,18 @@ export class RoomController {
 
     if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') {
       this.sendError(connId, 'bad_request', 'メッセージの形式が不正です');
+      return;
+    }
+
+    // Version gate: only a connection that completed a hello at this wire version may do anything
+    // else. `hello` itself is validated in onHello; everything below (seats, actions, presence via
+    // the session's revive path) therefore needs a successful v2 negotiation first.
+    if (msg.t !== 'hello' && conn.protocolVersion !== PROTOCOL_VERSION) {
+      this.sendError(
+        connId,
+        'bad_version',
+        `ゲームのバージョンが一致しません（ルーム v${PROTOCOL_VERSION}）。ページを再読み込みして最新のゲームにしてください。`,
+      );
       return;
     }
 
@@ -845,8 +874,12 @@ export class RoomController {
         'bad_version',
         `ゲームのバージョンが一致しません（あなた v${String(msg.v)} / ルーム v${PROTOCOL_VERSION}）。ページを再読み込みして最新のゲームにしてください。`,
       );
+      // Drop the connection (and its seat, if it had one from a room restored under an old build)
+      // so the rejected tab cannot follow any later path on the same connection.
+      this.disconnect(conn.id);
       return;
     }
+    conn.protocolVersion = msg.v;
     if (typeof msg.roomId !== 'string' || msg.roomId.toUpperCase() !== this.roomId.toUpperCase()) {
       this.sendError(conn.id, 'no_room', 'ルームが見つかりません');
       return;
@@ -1542,29 +1575,53 @@ export class RoomController {
    * reporting `playedSeq` (the turn timer already relies on it), so the room can simply ask.
    *
    * The estimate stays as the upper bound: a client that never reports (or is frozen) cannot make
-   * the room run early, because the check requires *all* connected humans to be caught up.
+   * the room run early, because the check requires *all* connected humans to be caught up. The
+   * release is re-evaluated when the seat set changes: a disconnect re-arms through `armTurn`
+   * (which calls this again), and a reconnected seat is caught at the task's fire time in
+   * {@link onCpuMove}, which restores {@link cpuTaskFullAt} instead of moving early.
    */
   private releaseCpuDecisionWhenAllPlayed(): void {
     const seat = this.actorSeatData();
     if (!seat || (seat.kind !== 'cpu' && !seat.autoplay)) return;
     const task = this.tasks.get('cpu');
     if (!task) return;
-    let humans = 0;
-    for (const human of this.seats) {
-      if (human.kind !== 'human' || !seatConnected(human)) continue;
-      humans += 1;
-      if (human.playedSeq === null || human.playedSeq < this.seq) return;
-    }
-    // No connected client at all (all-CPU room): the estimate is the only clock there is.
-    if (humans === 0) return;
+    if (!this.allConnectedHumansPlayed()) return;
     const when = this.deps.now() + this.cpuDelayMs;
     if (when >= task.at) return;
+    const fullAt = this.cpuTaskFullAt ?? task.at;
+    this.cpuEarlyRelease = { seq: this.seq, fullAt };
     this.setTask('cpu', when);
     netDebug(this.roomId, 'cpu decision released (clients caught up)', {
       seq: this.seq,
       actorSeat: seat.index,
-      savedMs: task.at - when,
+      savedMs: fullAt - when,
     });
+  }
+
+  /**
+   * True when at least one human seat is connected and every connected human has presented the
+   * current decision. An all-CPU room has no client to ask, so it keeps the estimate.
+   */
+  private allConnectedHumansPlayed(): boolean {
+    let humans = 0;
+    for (const human of this.seats) {
+      if (human.kind !== 'human' || !seatConnected(human)) continue;
+      humans += 1;
+      if (human.playedSeq === null || human.playedSeq < this.seq) return false;
+    }
+    return humans > 0;
+  }
+
+  /**
+   * Schedule the acting CPU's decision at its full budget and remember it for an early release.
+   * Re-arming the same decision after a disconnect/rearm must re-check the release immediately,
+   * because no further `progress` report may arrive from the remaining clients.
+   */
+  private armCpuTask(at: number): void {
+    this.cpuTaskFullAt = at;
+    this.cpuEarlyRelease = null;
+    this.setTask('cpu', at);
+    this.releaseCpuDecisionWhenAllPlayed();
   }
 
   /** Start the acting human's turn timer now that its client has caught up. */
@@ -1679,6 +1736,9 @@ export class RoomController {
     this.clearTask('ack');
     this.clearTask('cpu');
     this.clearTask('catchup');
+    // `armCpuTask` re-records these when it arms the decision's CPU task.
+    this.cpuTaskFullAt = null;
+    this.cpuEarlyRelease = null;
     for (const seat of this.seats) this.clearTask(`grace:${seat.index}`);
     const actorNow = this.state ? actorOf(this.state) : null;
     const sameDecision = this.deadlineSeq === this.seq && this.deadlineActor === actorNow;
@@ -1751,7 +1811,7 @@ export class RoomController {
 
     const baseAt = this.turnStartedAt > 0 ? this.turnStartedAt : now;
     if (seat.kind === 'cpu') {
-      this.setTask('cpu', baseAt + this.turnFxMs + this.cpuDelayMs);
+      this.armCpuTask(baseAt + this.turnFxMs + this.cpuDelayMs);
       netDebug(this.roomId, 'armTurn (cpu)', {
         seq: this.seq,
         actorSeat: seat.index,
@@ -1780,10 +1840,12 @@ export class RoomController {
     if (seat.autoplay) {
       this.clearTask(`grace:${seat.index}`);
       if (this.deadline !== null && this.deadline <= now) {
-        this.setTask('cpu', now);
+        this.armCpuTask(now);
         return;
       }
-      this.setTask('cpu', Math.min(baseAt + this.turnFxMs + this.cpuDelayMs, this.deadline ?? Number.POSITIVE_INFINITY));
+      this.armCpuTask(
+        Math.min(baseAt + this.turnFxMs + this.cpuDelayMs, this.deadline ?? Number.POSITIVE_INFINITY),
+      );
       return;
     }
     if (!seatConnected(seat)) {
@@ -1981,6 +2043,26 @@ export class RoomController {
     const seat = this.actorSeatData();
     if (!seat) return;
     if (seat.kind === 'human' && !seat.autoplay) return;
+    // The early release fired on "every connected client is caught up". A seat that reconnected
+    // since then starts again at `playedSeq === null` (bindReconnect) and must not let the CPU
+    // move before the decision's original budget: restore it at most up to that budget. A
+    // `progress` report from the seat can release it again afterwards.
+    const release = this.cpuEarlyRelease;
+    if (release && release.seq === this.seq && !this.allConnectedHumansPlayed()) {
+      const now = this.deps.now();
+      if (release.fullAt > now) {
+        this.cpuEarlyRelease = null;
+        this.cpuTaskFullAt = release.fullAt;
+        this.setTask('cpu', release.fullAt);
+        netDebug(this.roomId, 'cpu release withdrawn (a client is behind)', {
+          seq: this.seq,
+          actorSeat: seat.index,
+          at: release.fullAt,
+        });
+        return;
+      }
+    }
+    this.cpuEarlyRelease = null;
     this.autoAct(seat, false);
   }
 
@@ -2564,7 +2646,21 @@ export class RoomController {
 
     room.connections = new Map(
       options.connections
-        ? (parsed.connections ?? []).map((conn) => [conn.id, { ...conn }])
+        ? (parsed.connections ?? []).map((conn) => {
+            // A save written before the per-connection version record (or by an old build) proves
+            // nothing: that connection must complete a fresh hello at this version before it may
+            // act again. Current-build local saves re-hello right after restore.
+            const protocolVersion =
+              conn.protocolVersion === PROTOCOL_VERSION ? PROTOCOL_VERSION : null;
+            return [
+              conn.id,
+              {
+                ...conn,
+                helloSent: protocolVersion === PROTOCOL_VERSION,
+                protocolVersion,
+              } satisfies Conn,
+            ];
+          })
         : [],
     );
     if (!options.connections) {

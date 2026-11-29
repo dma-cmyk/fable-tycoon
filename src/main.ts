@@ -25,7 +25,7 @@ import './styles/theme-paper.css';
 import { App } from './ui/app';
 import { continueAssetWarmup, loadingLine, startCriticalAssets, type PreloadProgress } from './ui/assetPreload';
 import { installImageResilience } from './ui/imageFallback';
-import { registerServiceWorker } from './ui/serviceWorker';
+import { prepareServiceWorker, warmServiceWorkerCache } from './ui/serviceWorker';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app が見つかりません');
@@ -70,19 +70,28 @@ const startTitle = (): void => {
     throw error;
   }
   continueAssetWarmup();
-  registerServiceWorker();
 };
 
 // Give the boot layer one frame to paint its 4% bar before the first image starts, so slow
 // connections see movement instead of a frozen globe.
 requestAnimationFrame(() => {
-  const started = startCriticalAssets(renderBootProgress);
-  // Never block the title longer than the tier actually needs; a hard 2.5 s cap keeps a
-  // flaky asset from turning the loader into the product.
-  const cap = Promise.withResolvers<void>();
-  const timer = window.setTimeout(cap.resolve, 2000);
-  void Promise.race([started, cap.promise]).finally(() => {
-    window.clearTimeout(timer);
-    startTitle();
-  });
+  // Register before the first art request. On the first visit after a deploy the old worker
+  // still controls this page and answers art/manifests cache-first by pathname.
+  // `prepareServiceWorker` deletes this app's previous caches before it resolves, so even while
+  // that old worker remains in charge the new bundle cannot be served a previous deploy's file.
+  // The new worker installs in the background and claims the page; no reload is involved.
+  const swReady = prepareServiceWorker();
+  const begin = (): void => {
+    const started = startCriticalAssets(renderBootProgress);
+    void started.then(() => warmServiceWorkerCache());
+    // Never block the title longer than the tier actually needs; a hard 2.5 s cap keeps a
+    // flaky asset from turning the loader into the product.
+    const cap = Promise.withResolvers<void>();
+    const timer = window.setTimeout(cap.resolve, 2000);
+    void Promise.race([started, cap.promise]).finally(() => {
+      window.clearTimeout(timer);
+      startTitle();
+    });
+  };
+  void swReady.then(begin, begin);
 });

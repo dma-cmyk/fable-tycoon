@@ -13,6 +13,7 @@
 
 import type { GameData } from '../core/types';
 import type { LandJson, MapAssets, MapArtData } from './map';
+import { withDeployVersion } from '../ui/assetVersion';
 import { VEHICLE_FILES, VEHICLE_KINDS } from './vehicles';
 import { REALMS } from '../core/realm';
 import type { RealmId } from '../core/types';
@@ -37,7 +38,7 @@ const MAP_ART_READY = true; // terrain/borders/labels bundle
 const MAP_ART_VECTORS_READY = true; // rivers.json/lakes.json have landed
 
 function assetUrl(path: string): string {
-  return new URL(`assets/${path}`, document.baseURI).href;
+  return withDeployVersion(new URL(`assets/${path}`, document.baseURI).href);
 }
 
 /** Runs `jobs` with a small concurrency window; resolves once all have settled. */

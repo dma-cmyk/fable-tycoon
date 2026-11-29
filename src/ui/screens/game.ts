@@ -110,7 +110,7 @@ import { panOnly } from '../fx/fxCamera';
 import { bounceSpeakerPlate, lineSpriteFor, speakerMoodForLineKey } from '../fx/fxCharacter';
 // Slice D: rank/almanac cues (F06/F11 register their kinds), F18 SE mapping.
 import { provideFxSeatLookup, trackLeader, trailClass, type LeaderWatch } from '../fx/fxRank';
-import { coronationPlan, startCoronation, type CoronationStep } from '../fx/fxCeremony';
+import { coronationAfterTalk, GAME_OVER_OPENING, startCoronation } from '../fx/fxCeremony';
 import { currentFxProfile } from '../fx/fxIntensity';
 import { emoteSfx, shopSfx, trainHornDue, warpSfx } from '../fx/fxSe';
 import {
@@ -1094,11 +1094,11 @@ export class GameScreen implements ScreenHandle {
     document.addEventListener('fable:audio-unlocked', onUnlocked);
     this.unsubscribeFns.push(() => document.removeEventListener('fable:audio-unlocked', onUnlocked));
     this.unsubscribeFns.push(watchMotionPreference(() => this.map?.setReducedMotion(motionReduced())));
-    // QA seam: dev builds always, production builds only with `?debug=game`. A built app has no
-    // HMR, so a headless probe can drive the real UI (event stages included) without the page
-    // reloading under it when another agent edits a source file.
-    const debugGame = import.meta.env.DEV || new URLSearchParams(location.search).has('debug');
-    if (debugGame) {
+    // QA seam: only compiled into dev and `build:qa` bundles. A built app has no HMR, so a
+    // headless probe can drive the real UI (event stages included) without the page reloading
+    // under it when another agent edits a source file. `__QA_HOOKS__` is `false` in the Pages
+    // build, which lets the bundler drop the whole block.
+    if (__QA_HOOKS__) {
       (globalThis as { __fableGame?: GameScreen }).__fableGame = this;
       // Event metadata for headless probes; the built app has no `/src/data` to fetch.
       (globalThis as { __fableGameData?: { events: typeof GAME_DATA.events } }).__fableGameData = {
@@ -5068,17 +5068,20 @@ export class GameScreen implements ScreenHandle {
   }
 
   /**
-   * 決算パーティー（エンディング会話）を 1 回だけ再生する。戴冠式の幕が下りた直後、まだ
-   * 結果ボードが作られていないタイミングで await される。オンラインでは各クライアントが
-   * 自分の state から同じ台本を組んでローカル再生する（ack もホスト待ちもしない）。
+   * 決算パーティー（エンディング会話）を 1 回だけ再生する。結果ボードが作られる前、
+   * game_over の演出列の途中で await される。オンラインでは各クライアントが自分の state から
+   * 同じ台本を組んでローカル再生する（ack もホスト待ちもしない）。
+   *
+   * 戻り値は会話が閉幕の台詞まで進んだときだけ true。スキップ・不成立・画面破棄では false を
+   * 返し、呼び出し側は戴冠式を出さない（報告145 M1: 会話より前に優勝者を公表しない）。
    */
-  private async playEndingTalk(state: PublicState, control?: PlaybackControl): Promise<void> {
-    if (this.endingTalkStage) return;
-    // 戴冠式の途中でタップスキップされたら、会話も出さずに結果ボードへ。
-    if (control?.skipped || state.phase.t !== 'game_over') return;
+  private async playEndingTalk(state: PublicState, control?: PlaybackControl): Promise<boolean> {
+    if (this.endingTalkStage) return false;
+    // ゲームオーバーの演出がスキップ済みなら、会話も戴冠式も出さずに結果ボードへ。
+    if (control?.skipped || state.phase.t !== 'game_over') return false;
     this.msgWindow.clear();
     const lines = buildEndingTalk(GAME_DATA, state);
-    if (lines.length === 0) return;
+    if (lines.length === 0) return false;
     this.endingTalkPlayed = true;
     const stage = new EndingTalkStage({
       state,
@@ -5093,14 +5096,17 @@ export class GameScreen implements ScreenHandle {
     // 会話は読者のタップ（次の行）で進むので、fx の watchdog には数えない。
     const offSkip = control?.onSkip(() => stage.skip());
     control?.setManualWait(true);
+    let completed = false;
     try {
       await stage.play();
+      completed = !stage.wasSkipped;
     } finally {
       control?.setManualWait(false);
       offSkip?.();
       if (this.endingTalkStage === stage) this.endingTalkStage = null;
       stage.destroy();
     }
+    return completed && !control?.skipped && !this.destroyed;
   }
 
   // ---------------------------------------------------------------- fx playback
@@ -5687,26 +5693,33 @@ export class GameScreen implements ScreenHandle {
       }
       case 'game_over': {
         this.setBgm('result');
-        // F11 is a self-contained, awaitable step. SE choice is 「自分が勝者なら win / 自分が最下位
-        // なら lose / それ以外は goal_fanfare」 from the authoritative ranking (F18 leaves
-        // game_over to this cue).
-        // HOOK (report 134): an ending conversation can be awaited right after `step.done` —
-        // it resolves by 1.1 s, and the result board only appears when this update's state is
-        // adopted after the whole fx batch, so nothing needs re-plumbing.
-        const plan = coronationPlan(fx.ranking, this.myPlayerIds());
-        let step: CoronationStep | null = null;
+        // 報告145 M1: 優勝者の顔・名前・王冠・勝敗SEは会話の `winner` 行まで出さない。
+        // 開幕は順位に依存しない「決算発表」の幕だけ（SE も紙のスタンプで、勝敗の音ではない）。
+        // イベントの舞台が残っているとバナーが遅延するので、結果ボードと同じ後片付けを先に行う。
+        this.eventPanel.hide();
+        this.syncEventComm();
+        this.showGameBanner(GAME_OVER_OPENING.banner);
+        Audio.sfx(GAME_OVER_OPENING.sfx);
+        await control.wait(FX_MS.game_over);
+        this.hideGameBanner();
+        // 決算パーティー（報告書 136）: 下位から優勝者までを会話で発表する。会話中はタップ待ち
+        // なので watchdog を止める。結果ボードは、この演出列の state が採用された後に作られる。
+        const talkCompleted = await this.playEndingTalk(pending, control);
+        // F11 戴冠式は会話の締め。会話が優勝者を公表し終えた後だけ、勝敗SEごと出す。
+        // スキップ・不成立なら結果ボードへ直行する（会話も戴冠式も出さない）。
+        const plan = coronationAfterTalk(talkCompleted, fx.ranking, this.myPlayerIds());
         if (plan) {
           this.coronationCue?.close();
-          step = startCoronation({ play: (cue, clock) => this.fx.play(cue, clock), cue: plan.cue, clock: control });
+          const step = startCoronation({
+            play: (cue, clock) => this.fx.play(cue, clock),
+            cue: plan.cue,
+            clock: control,
+          });
           this.coronationCue = step.handle;
           Audio.sfx(plan.sfx);
-          control.onSkip(() => step?.close());
+          control.onSkip(() => step.close());
+          await step.done;
         }
-        await control.wait(FX_MS.game_over);
-        await step?.done;
-        // 決算パーティー（報告書 136）: 戴冠式の幕が下りた直後、まだ結果ボードが作られていない
-        // タイミングで全員の会話を再生する。会話中はタップ待ちなので watchdog を止める。
-        await this.playEndingTalk(pending, control);
         this.coronationCue?.close();
         this.coronationCue = null;
         return;

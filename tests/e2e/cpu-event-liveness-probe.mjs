@@ -8,7 +8,7 @@
 //   - when the stage opened / the first text appeared / it closed
 //   - every message-window text change, with the voice clip that started around it
 //   - every interval >= STALL_MS in which nothing visible changed (screenshotted)
-// Needs the dev server (or a `?debug=1` build) because it drives `__fableGame`.
+// Needs the dev server (or a QA build: `npm run build:qa`) because it drives `__fableGame`.
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

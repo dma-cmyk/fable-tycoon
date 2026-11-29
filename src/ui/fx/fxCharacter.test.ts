@@ -24,8 +24,9 @@ describe('speakerMoodForLineKey (F14)', () => {
 
 describe('moodSpriteFor (F14)', () => {
   it('points at the joy / sad variant of a character that has one', () => {
-    expect(moodSpriteFor('aka_oni', 'joy')).toMatch(/chars\/aka_oni_joy\.webp$/);
-    expect(moodSpriteFor('aka_oni', 'sad')).toMatch(/chars\/aka_oni_sad\.webp$/);
+    // Art URLs carry the build's `?v=` cache key (src/ui/assetVersion.ts).
+    expect(moodSpriteFor('aka_oni', 'joy')).toMatch(/chars\/aka_oni_joy\.webp(\?v=[^&]+)?$/);
+    expect(moodSpriteFor('aka_oni', 'sad')).toMatch(/chars\/aka_oni_sad\.webp(\?v=[^&]+)?$/);
   });
 
   it('ships both variants for every character (the window never asks for a missing file)', () => {
@@ -48,7 +49,7 @@ describe('lineSpriteFor (F14)', () => {
   const neutral = '/assets/chars/aka_oni.webp';
 
   it('prefers the mood variant', () => {
-    expect(lineSpriteFor('aka_oni', 'joy', neutral)).toMatch(/_joy\.webp$/);
+    expect(lineSpriteFor('aka_oni', 'joy', neutral)).toMatch(/_joy\.webp(\?v=[^&]+)?$/);
   });
 
   it('keeps the neutral sprite when there is no mood or no variant', () => {

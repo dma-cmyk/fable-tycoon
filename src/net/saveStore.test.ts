@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createLocal } from './local-session';
 import { BOARD_VERSION } from './board-version';
 import type { PublicState } from './protocol';
 import { PROTOCOL_VERSION } from './protocol';
@@ -6,11 +7,15 @@ import {
   AUTO_SLOT_COUNT,
   LEGACY_SAVE_KEY,
   MANUAL_SLOT_COUNT,
+  SAVE_FORMAT_VERSION,
+  SAVE_IMPORT_MAX_CHARS,
   SAVE_KEY_PREFIX,
+  SAVE_ROOM_MAX_CHARS,
   buildSummary,
   deleteSave,
   exportSaves,
   importSaves,
+  listBrokenSaves,
   listSaves,
   manualSaveId,
   migrateLegacySave,
@@ -20,22 +25,29 @@ import {
   reportSaveIssue,
   writeAutoSave,
   writeManualSave,
+  type SaveSummary,
   type WriteResult,
 } from './saveStore';
+
+const INDEX_KEY = 'fable.save.v2.index';
 
 // ---------------------------------------------------------------- fake storage
 
 interface FakeStorage {
   storage: Storage;
   map: Map<string, string>;
+  ops: string[];
   used(): number;
   setLimit(bytes: number): void;
+  failNextIndexWrite(): void;
 }
 
 function installStorage(limit = Number.POSITIVE_INFINITY): FakeStorage {
   const map = new Map<string, string>();
+  const ops: string[] = [];
   let usedBytes = 0;
   let cap = limit;
+  let indexWriteFails = false;
   const recompute = (): number => {
     let total = 0;
     for (const [key, value] of map) total += key.length + value.length;
@@ -48,15 +60,20 @@ function installStorage(limit = Number.POSITIVE_INFINITY): FakeStorage {
     key: (index: number) => [...map.keys()][index] ?? null,
     getItem: (key: string) => (map.has(key) ? (map.get(key) as string) : null),
     setItem: (key: string, value: string) => {
+      if (key === INDEX_KEY && indexWriteFails) {
+        indexWriteFails = false;
+        throw new Error('QuotaExceededError');
+      }
       const next = String(value);
       const before = (map.get(key)?.length ?? 0) + key.length;
       const after = next.length + key.length;
       if (usedBytes - before + after > cap) throw new Error('QuotaExceededError');
       map.set(key, next);
+      ops.push(`set:${key}`);
       usedBytes = recompute();
     },
     removeItem: (key: string) => {
-      map.delete(key);
+      if (map.delete(key)) ops.push(`del:${key}`);
       usedBytes = recompute();
     },
     clear: () => {
@@ -68,9 +85,13 @@ function installStorage(limit = Number.POSITIVE_INFINITY): FakeStorage {
   return {
     storage: storage as unknown as Storage,
     map,
+    ops,
     used: () => usedBytes,
     setLimit: (bytes: number) => {
       cap = bytes;
+    },
+    failNextIndexWrite: () => {
+      indexWriteFails = true;
     },
   };
 }
@@ -95,8 +116,8 @@ function fakeState(overrides: Partial<PublicState> = {}): PublicState {
     phase: { t: 'turn_start' },
     config: { years: 20, players: [] },
     players: [
-      { id: 0, name: 'ももたろう', characterId: 'momotaro', isCpu: false, cpuLevel: 2, cash: 500, nodeId: 'c:a', cards: [], skipTurns: 0, goals: 2 },
-      { id: 1, name: 'アリス', characterId: 'alice', isCpu: true, cpuLevel: 2, cash: 320, nodeId: 'c:b', cards: [], skipTurns: 0, goals: 1 },
+      { id: 0, name: 'ももたろう', characterId: 'momotaro', isCpu: false, cpuLevel: 2, cash: 500, nodeId: 'c:tokyo', cards: [], skipTurns: 0, goals: 2 },
+      { id: 1, name: 'アリス', characterId: 'alice', isCpu: true, cpuLevel: 2, cash: 320, nodeId: 'c:osaka', cards: [], skipTurns: 0, goals: 1 },
     ],
     owner: {},
     priceMod: {},
@@ -130,6 +151,49 @@ function autoSave(gameId: string, size = 1): WriteResult {
     context: { mode: 'solo', years: 20, label: '' },
     createdAt: Date.now(),
   });
+}
+
+/** A valid room plus inert padding: size-limit tests keep the real snapshot shape. */
+function paddedRoom(state: PublicState = fakeState(), chars = 0): string {
+  const room = JSON.parse(fakeRoom(state)) as Record<string, unknown>;
+  room.pad = 'x'.repeat(chars);
+  return JSON.stringify(room);
+}
+
+function saveFile(summary: unknown, room: string): string {
+  return JSON.stringify({
+    app: 'fable-tycoon',
+    v: SAVE_FORMAT_VERSION,
+    kind: 'saves',
+    exportedAt: Date.now(),
+    saves: [{ formatVersion: SAVE_FORMAT_VERSION, summary, room }],
+  });
+}
+
+function manualSummary(slot = 1): SaveSummary {
+  return buildSummary({
+    id: manualSaveId(slot),
+    kind: 'manual',
+    slot,
+    gameId: `import-${slot}`,
+    label: '取り込み',
+    createdAt: Date.now(),
+    state: fakeState(),
+    mode: 'solo',
+    years: 20,
+  });
+}
+
+function fiveAutos(): string[] {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+  const ids: string[] = [];
+  for (let index = 0; index < AUTO_SLOT_COUNT; index += 1) {
+    ids.push(`game-${index}`);
+    expect(autoSave(ids[index]).ok).toBe(true);
+    vi.advanceTimersByTime(1000);
+  }
+  return ids;
 }
 
 // ---------------------------------------------------------------- summary
@@ -333,6 +397,212 @@ describe('quota fallback', () => {
     expect(listSaves().find((save) => save.id === manualSaveId(3))).toBeTruthy();
     expect(fake.map.has(`${SAVE_KEY_PREFIX}auto:a`)).toBe(false);
   });
+
+  it('keeps all five autosaves when an import cannot fit', () => {
+    const fake = installStorage(50_000);
+    const ids = fiveAutos();
+    const before = listSaves().map((save) => save.id).sort();
+
+    // 60,000 chars is below the per-slot cap but above this storage's quota.
+    const result = importSaves(saveFile(manualSummary(1), paddedRoom(fakeState(), 60_000)));
+
+    expect(result.ok).toBe(false);
+    expect(result.imported).toHaveLength(0);
+    expect(result.error?.code).toBe('quota');
+    expect(result.error?.message).toContain('収ま');
+    expect(listSaves().map((save) => save.id).sort()).toEqual(before);
+    expect(listSaves()).toHaveLength(AUTO_SLOT_COUNT);
+    for (const id of ids) {
+      expect(fake.map.has(`${SAVE_KEY_PREFIX}auto:${id}`)).toBe(true);
+      expect(readSave(`auto:${id}`).ok).toBe(true);
+    }
+    expect(readSave(manualSaveId(1)).ok).toBe(false);
+  });
+
+  it('keeps all five autosaves when an oversized autosave cannot be written', () => {
+    const fake = installStorage(50_000);
+    const ids = fiveAutos();
+    const before = listSaves().map((save) => save.id).sort();
+
+    const result = writeAutoSave({
+      gameId: 'huge',
+      room: paddedRoom(fakeState(), 60_000),
+      state: fakeState(),
+      context: { mode: 'solo', years: 20, label: '' },
+      createdAt: Date.now(),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error?.code).toBe('quota');
+    expect(listSaves().map((save) => save.id).sort()).toEqual(before);
+    for (const id of ids) expect(readSave(`auto:${id}`).ok).toBe(true);
+    expect(fake.map.has(`${SAVE_KEY_PREFIX}auto:huge`)).toBe(false);
+  });
+
+  it('writes the sixth autosave and its index before rotating the oldest out', () => {
+    const fake = installStorage();
+    fiveAutos();
+    fake.ops.length = 0;
+
+    expect(autoSave('sixth').ok).toBe(true);
+
+    const newPayload = fake.ops.indexOf(`set:${SAVE_KEY_PREFIX}auto:sixth`);
+    const newIndex = fake.ops.lastIndexOf(`set:${INDEX_KEY}`);
+    const droppedOldest = fake.ops.indexOf(`del:${SAVE_KEY_PREFIX}auto:game-0`);
+    expect(newPayload).toBeGreaterThanOrEqual(0);
+    expect(newIndex).toBeGreaterThan(newPayload);
+    expect(droppedOldest).toBeGreaterThan(newIndex);
+  });
+
+  it('rolls the payload back when the index write fails', () => {
+    const fake = installStorage();
+    writeManualSave({
+      slot: 1,
+      gameId: 'g',
+      room: fakeRoom(fakeState({ year: 3 })),
+      state: fakeState({ year: 3 }),
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    const id = manualSaveId(1);
+    const key = `${SAVE_KEY_PREFIX}${id}`;
+    const previousPayload = fake.map.get(key);
+    const previousIndex = fake.map.get(INDEX_KEY);
+
+    fake.failNextIndexWrite();
+    const result = writeManualSave({
+      slot: 1,
+      gameId: 'g',
+      room: fakeRoom(fakeState({ year: 9 })),
+      state: fakeState({ year: 9 }),
+      context: { mode: 'solo', years: 20, label: '失敗' },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error?.code).toBe('quota');
+    expect(fake.map.get(key)).toBe(previousPayload);
+    expect(fake.map.get(INDEX_KEY)).toBe(previousIndex);
+    const read = readSave(id);
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.payload.summary.year).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------- import validation
+
+describe('import validation', () => {
+  it('rejects a summary whose player entry is not an object', () => {
+    installStorage();
+    const summary = manualSummary(1);
+    (summary as unknown as { players: unknown[] }).players = [null];
+
+    const result = importSaves(saveFile(summary, fakeRoom()));
+
+    expect(result.ok).toBe(false);
+    expect(result.imported).toHaveLength(0);
+    expect(result.skipped[0]?.reason).toContain('読めません');
+    expect(listSaves()).toHaveLength(0);
+  });
+
+  it('rejects a room whose state is an empty object', () => {
+    installStorage();
+    const room = JSON.stringify({ ...(JSON.parse(fakeRoom()) as Record<string, unknown>), state: {} });
+
+    const result = importSaves(saveFile(manualSummary(1), room));
+
+    expect(result.ok).toBe(false);
+    expect(result.imported).toHaveLength(0);
+    expect(result.skipped[0]?.reason).toContain('壊れています');
+    expect(listSaves()).toHaveLength(0);
+  });
+
+  it('requires the bundle envelope to be fable-tycoon v2 saves', () => {
+    installStorage();
+    const envelopes = [
+      { app: 'other', v: SAVE_FORMAT_VERSION, kind: 'saves', saves: [] },
+      { app: 'fable-tycoon', v: SAVE_FORMAT_VERSION + 1, kind: 'saves', saves: [] },
+      { app: 'fable-tycoon', v: SAVE_FORMAT_VERSION, kind: 'backup', saves: [] },
+      { app: 'fable-tycoon', v: SAVE_FORMAT_VERSION, kind: 'saves', saves: 'x' },
+    ];
+    for (const envelope of envelopes) {
+      const result = importSaves(JSON.stringify(envelope));
+      expect(result.ok).toBe(false);
+      expect(result.error?.message).toContain('形式');
+    }
+    expect(listSaves()).toHaveLength(0);
+  });
+
+  it('enforces the file, slot and count caps before writing', () => {
+    const fake = installStorage();
+    const before = new Map(fake.map);
+
+    const tooBig = importSaves('x'.repeat(SAVE_IMPORT_MAX_CHARS + 1));
+    expect(tooBig.ok).toBe(false);
+    expect(tooBig.error?.message).toContain('大きすぎ');
+
+    const tooTall = importSaves(saveFile(manualSummary(1), paddedRoom(fakeState(), SAVE_ROOM_MAX_CHARS + 1)));
+    expect(tooTall.ok).toBe(false);
+    expect(tooTall.skipped[0]?.reason).toContain('大きすぎ');
+
+    const tooMany = importSaves(
+      JSON.stringify({ app: 'fable-tycoon', v: SAVE_FORMAT_VERSION, kind: 'saves', saves: new Array(51).fill(null) }),
+    );
+    expect(tooMany.ok).toBe(false);
+    expect(tooMany.error?.message).toContain('件数');
+
+    expect(fake.map).toEqual(before);
+  });
+
+  it('skips a malformed stored entry instead of breaking the save list', () => {
+    const fake = installStorage();
+    writeManualSave({
+      slot: 1,
+      gameId: 'g',
+      room: fakeRoom(),
+      state: fakeState(),
+      context: { mode: 'solo', years: 20, label: '元気' },
+    });
+    const badId = manualSaveId(2);
+    const badSummary = manualSummary(2);
+    (badSummary as unknown as { players: unknown[] }).players = [null];
+    fake.map.set(
+      `${SAVE_KEY_PREFIX}${badId}`,
+      JSON.stringify({ formatVersion: SAVE_FORMAT_VERSION, summary: badSummary, room: fakeRoom() }),
+    );
+    const rawIndex = JSON.parse(fake.map.get(INDEX_KEY) as string) as { saves: unknown[] };
+    rawIndex.saves.push(badSummary);
+    fake.map.set(INDEX_KEY, JSON.stringify(rawIndex));
+
+    expect(() => listSaves()).not.toThrow();
+    const saves = listSaves();
+    expect(saves).toHaveLength(1);
+    expect(saves[0].id).toBe(manualSaveId(1));
+    expect(readSave(badId).ok).toBe(false);
+
+    expect(listBrokenSaves().map((entry) => entry.id)).toContain(badId);
+
+    deleteSave(badId);
+    expect(fake.map.has(`${SAVE_KEY_PREFIX}${badId}`)).toBe(false);
+    expect(listBrokenSaves()).toHaveLength(0);
+    expect(listSaves()).toHaveLength(1);
+  });
+
+  it('accepts a real local game snapshot through the deep validator', () => {
+    installStorage();
+    const session = createLocal({
+      players: [
+        { name: '検証', characterId: 'momotaro', isCpu: false },
+        { name: 'CPU', characterId: 'alice', isCpu: true, cpuLevel: 2 },
+      ],
+      years: 3,
+    });
+    session.close();
+
+    const saves = listSaves();
+    expect(saves).toHaveLength(1);
+    const read = readSave(saves[0].id);
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.payload.summary.players).toHaveLength(2);
+  });
 });
 
 // ---------------------------------------------------------------- versions
@@ -490,9 +760,9 @@ describe('export and import', () => {
       context: { mode: 'solo', years: 20, label: '' },
     });
     const summary = buildSummary({
-      id: 'x',
+      id: 'manual:1',
       kind: 'manual',
-      slot: null,
+      slot: 1,
       gameId: 'g',
       label: '',
       createdAt: Date.now(),

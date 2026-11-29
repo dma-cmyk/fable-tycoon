@@ -136,12 +136,14 @@ async function loadAudio(lines: Record<string, string>): Promise<{ Audio: AudioA
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
   const manifest: Record<string, string> = {};
   for (const [key, text] of Object.entries(lines)) manifest[voiceHash(key, text)] = `voice/${voiceHash(key, text)}.mp3`;
-  vi.stubGlobal('fetch', (url: string) => {
+  vi.stubGlobal('fetch', (input: string | URL | Request) => {
+    const url = String(input);
     fetched.push(url);
-    if (url.endsWith('voice/manifest.json')) {
+    const pathname = new URL(url, 'http://localhost/').pathname;
+    if (pathname.endsWith('/voice/manifest.json')) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(manifest) });
     }
-    if (url.endsWith('bgm/bgm.json')) {
+    if (pathname.endsWith('/bgm/bgm.json')) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
     }
     const bytes = new Uint8Array(2);

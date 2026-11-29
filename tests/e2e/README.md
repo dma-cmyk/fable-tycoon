@@ -34,6 +34,39 @@ The test also:
 7. Compares final rankings (rank, name, total assets) across the three clients
    and fails on uncaught page errors or non-benign console errors.
 
+## QA build (debug seams)
+
+The probes drive `window.__fableGame`, `__fableFx`, `__fableEnding`, `__fableMood`,
+`__audioDebug`, `__fableNetDebug` and the canvas `__fableMapView` handle. Those
+seams are compiled in only for **dev** (`vite dev`) and the **QA build**:
+
+```bash
+npm run build:qa        # tsc --noEmit && vite build --mode qa
+npm run preview         # serves dist/ on 127.0.0.1:5181
+```
+
+`npm run build` (the Pages build) defines the build-time `__QA_HOOKS__` flag as
+`false`, so the hooks are stripped from `dist/assets/index-*.js`; a `?debug`
+query can no longer enable them in the distributed app. The Pages workflow runs
+`npm run check:dist` (also usable locally) after the build and fails if any hook
+name survives. Manual check:
+
+```bash
+npm run build && npm run check:dist            # 0 QA hooks
+npm run build:qa && npm run check:dist         # fails: hooks are intentional
+grep -c '__fableGame' dist/assets/index-*.js   # production build: 0
+```
+
+Probe usage:
+
+- Dev-server probes (`fx-showcase*`, `map-*`, `event-tone-preview`…): hooks are
+  always on, `?debug=…` is accepted and ignored.
+- `online.e2e.mjs` builds with `vite build --mode qa` itself; `save-slots-probe.mjs
+  --build=1` does the same.
+- `ending-talk-probe.mjs` starts `vite preview` on `dist/`: run `npm run build:qa`
+  first.
+- Any manual `vite build` intended for a probe needs `--mode qa`.
+
 ## Artifacts
 
 Everything is written under `.tmp/e2e/`:

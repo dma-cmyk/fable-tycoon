@@ -11,8 +11,9 @@
 //   8. no horizontal overflow in the save list at 360 px or on PC
 //
 // Usage: node tests/e2e/save-slots-probe.mjs [--port=5297] [--views=phone,pc] [--keep] [--build=1]
-//   --build=1 serves a production build through `vite preview`; use it when other work is editing
-//   the sources, because dev-server HMR reloads the page under the probe mid-game.
+//   --build=1 serves a QA build (`vite build --mode qa`) through `vite preview`; use it when other
+//   work is editing the sources, because dev-server HMR reloads the page under the probe mid-game.
+//   The QA mode keeps the `?debug=game` handle; the Pages build strips it.
 // Artifacts: .tmp/e2e/report116/<view>/*.png, export-<view>.json, report.json
 
 import { spawn } from 'node:child_process';
@@ -82,7 +83,8 @@ async function runToEnd(command, commandArgs, label) {
 async function startServer() {
   const configPath = path.join(ROOT, '.tmp/e2e/save-probe.vite.config.mts');
   if (BUILD) {
-    await runToEnd(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], 'vite build');
+    // QA mode keeps `?debug=game` (`__fableGame`); a plain `vite build` strips it.
+    await runToEnd(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'qa'], 'vite build:qa');
   } else {
     // Parallel agents save sources while this probe runs; dev-server HMR would reload the page
     // mid-game. This config keeps Vite but turns off HMR and the file watcher.
@@ -92,7 +94,10 @@ async function startServer() {
         '// Probe-only config: no HMR and no file watcher (see tests/e2e/save-slots-probe.mjs).',
         "import { defineConfig } from 'vite';",
         "import base from '../../vite.config';",
-        'const resolved = base as { server?: Record<string, unknown> };',
+        '// vite.config exports a function (it needs the mode); resolve it for the dev server.',
+        'const resolved = (typeof base === \'function\'',
+        "  ? base({ mode: 'development', command: 'serve' })",
+        '  : base) as { server?: Record<string, unknown> };',
         'export default defineConfig({',
         '  ...resolved,',
         '  server: { ...(resolved.server ?? {}), hmr: false, watch: null },',

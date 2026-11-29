@@ -1,8 +1,11 @@
 /**
  * Slice D ceremonies:
- *   F11 戴冠式 — a 1.1 s gold theatre over the `game_over` wait (1300 ms), before the result
- *       screen is adopted. Visuals only; the SE choice (win / lose / goal_fanfare) is a pure
- *       function the `game_over` handler plays, because only the screen knows the local seats.
+ *   F11 戴冠式 — a 1.1 s gold theatre that closes the ending conversation. The talk reveals the
+ *       ranks from last place up and names the winner on its own `winner` line; only then does
+ *       the crown, the winner's name and the win/lose SE celebrate it. Never earlier: a
+ *       pre-talk coronation spoiled the talk (報告145 M1). Visuals only; the SE choice
+ *       (win / lose / goal_fanfare) is a pure function the `game_over` handler plays, because
+ *       only the screen knows the local seats.
  *   F15 最終年バナー強化 — the 「ここからルールが変わる」 banner gets one expanding gold wave
  *       and a year-number slam in 派手 (the plan's ring). The banner is a full-screen ceremony
  *       of its own; the additions stay inside its card, which is what the QA sheet measures.
@@ -34,14 +37,16 @@ export interface CoronationStepOptions {
 }
 
 /**
- * F11 as one awaitable step.
+ * F11 as one awaitable step, and the ending conversation's closing beat.
  *
- * Hook point for the ending conversation (report 134): `GameScreen.handleFx`'s
- * `case 'game_over'` calls this, awaits `step.done` (resolved by the cue's own 1.1 s life, inside
- * the 1300 ms `FX_MS.game_over` budget), and a follow-up scene can be awaited right there — before
- * the update's state is adopted, which is when `GameScreen.showResult` builds the result board.
- * Nothing in this module knows about the result screen, so the two stay splittable. The SE is
- * played by the caller from `coronationPlan().sfx` (one source of truth for win / lose / fanfare).
+ * `GameScreen.handleFx`'s `case 'game_over'` opens with a neutral 「決算発表」 curtain, awaits
+ * the ending conversation (the talk reveals the ranks last → first, and the winner on its
+ * `winner` line), and only then calls this. `step.done` resolves on the cue's own 1.1 s life, a
+ * tap skip or destroy; the update's state is adopted after the whole fx batch, which is when
+ * `GameScreen.showResult` builds the result board. Nothing in this module knows about the talk
+ * or the result screen, so all three stay splittable. The SE is played by the caller from
+ * `coronationPlan().sfx` (one source of truth for win / lose / fanfare) at the same post-talk
+ * moment; a skipped conversation never reaches either.
  */
 export function startCoronation(options: CoronationStepOptions): CoronationStep {
   const handle = options.play(options.cue, options.clock);
@@ -76,6 +81,31 @@ export function coronationPlan(
     cue: { kind: 'coronation', winnerId, isLocalWinner },
     sfx: isLocalWinner ? 'win' : isLocalLast ? 'lose' : 'goal_fanfare',
   };
+}
+
+/**
+ * 報告145 M1: the neutral opening of the `game_over` flow. It must not depend on the ranking or
+ * name anybody — the ending conversation owns the last→first reveal and the winner's own line,
+ * and the crown follows it. `stamp` is the paper sound; the win/lose stingers belong to the
+ * coronation, after the reveal.
+ */
+export const GAME_OVER_OPENING = {
+  banner: '📜 決算発表',
+  sfx: 'stamp',
+} as const satisfies { banner: string; sfx: SfxName };
+
+/**
+ * F11 timing (報告145 M1): the coronation may run only after the ending conversation has
+ * finished its last→first reveal. `talkCompleted` is false when the conversation was skipped or
+ * could not play, and those go straight to the result board (allowed by the reviewer). Gating
+ * here keeps the screen from calling `coronationPlan` — and its win/lose SE — before the reveal.
+ */
+export function coronationAfterTalk(
+  talkCompleted: boolean,
+  ranking: readonly number[],
+  localSeats: readonly number[],
+): CoronationPlan | null {
+  return talkCompleted ? coronationPlan(ranking, localSeats) : null;
 }
 
 /**
@@ -123,6 +153,8 @@ function span(className: string, text: string): HTMLSpanElement {
 /**
  * F11: gold rays, the winner's portrait with a crown, 「世界を買い占めたのは…」 and the name;
  * 「あなたの勝ち！」 when the local seat won. 控えめ shows the same plate without motion.
+ * Play it only after the ending conversation's `winner` line (see `coronationAfterTalk`): the
+ * crown, name and win text are the reveal's payoff, never a preview.
  */
 export function playCoronation(cue: CoronationCue, ctx: FxCueContext): boolean | void {
   const calm = ctx.profile.intensity === 'calm';

@@ -7,9 +7,10 @@ import type { Action, GameState } from '../core/types';
 import { actorOf, cpuDecide } from '../core/engine';
 import { GAME_DATA } from '../data/index';
 import { MqttTransport } from './p2p/transport';
-import { generateIdentity } from './p2p/identity';
+import { generateIdentity, loadIdentity } from './p2p/identity';
+import { BOARD_VERSION } from './board-version';
 import { PROTOCOL_VERSION } from './protocol';
-import type { P2PControl } from './p2p/transport';
+import type { P2PControl, P2PMessage } from './p2p/transport';
 import type { PublicState, ServerMsg } from './protocol';
 import type { Session } from './session-types';
 import {
@@ -296,6 +297,25 @@ async function takeSeats(host: Peer, peers: Peer[], firstSeat: number): Promise<
     30_000,
     'host seats ready',
   );
+}
+
+/** Wait until a raw (non-Session) peer received a message matching `test`. Live MQTT timing is the
+ *  thing under test here, so this polls the captured wire messages instead of the Session helpers. */
+async function waitForPeerMessage(
+  messages: readonly P2PMessage[],
+  test: (message: P2PMessage) => boolean,
+  timeoutMs: number,
+  label: string,
+): Promise<P2PMessage> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const found = messages.find(test);
+    if (found) return found;
+    const paused = Promise.withResolvers<void>();
+    setTimeout(paused.resolve, 25);
+    await paused.promise;
+  }
+  throw new Error(`timed out waiting for ${label}`);
 }
 
 describe('online P2P over an in-process MQTT broker', () => {
@@ -1577,6 +1597,196 @@ async function createSplitRoom(
       await iso.close();
       restoreSharedNetwork(brokerPort);
     }
+  }, 90_000);
+
+  it('keeps a v1 tab out through hello, presence and resync, and lets the same key back with v2', async () => {
+    const hostSession = await createOnlineRoom('host');
+    const host = new Peer(hostSession, 'host', false);
+    active.push(host);
+    const hostWelcome = host.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 0,
+      20_000,
+      'host welcome',
+    );
+    hostSession.send({ t: 'take_seat', index: 0 });
+    await hostWelcome;
+    hostSession.send({ t: 'pick_character', characterId: PROFILE[0] });
+
+    const guestSession = joinOnlineRoom(hostSession.roomId, 'guest1');
+    const guest = new Peer(guestSession, 'guest1', false);
+    active.push(guest);
+    await guest.waitForNew((msg) => msg.t === 'welcome', 20_000, 'guest welcome');
+    const seatWelcome = guest.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 1,
+      20_000,
+      'seat 1 welcome',
+    );
+    guestSession.send({ t: 'take_seat', index: 1 });
+    await seatWelcome;
+    guestSession.send({ t: 'pick_character', characterId: PROFILE[1] });
+    await host.waitFor(
+      (msg) => msg.t === 'lobby' && msg.lobby.seats[1].connected,
+      20_000,
+      'seat 1 connected',
+    );
+
+    hostSession.send({ t: 'settings', settings: { years: 1, turnSeconds: 0 } });
+    const started = host.waitForNew(
+      (msg) => msg.t === 'snapshot' || msg.t === 'update',
+      20_000,
+      'started',
+    );
+    hostSession.send({ t: 'start' });
+    await started;
+
+    // The tab disappears without a leave; its seat key stays in the room snapshot.
+    guest.stop();
+    await host.waitForNew(
+      (msg) => msg.t === 'lobby' && !msg.lobby.seats[1].connected,
+      20_000,
+      'seat 1 timed out',
+    );
+
+    // The same browser identity, now running the v1 bundle.
+    const oldIdentity = await loadIdentity('test-guest1');
+    const oldTab = new MqttTransport('old-v1-tab', {
+      identity: oldIdentity,
+      brokers: [`mqtt://127.0.0.1:${brokerPort}`],
+      disableWebRtc: true,
+      connectTimeoutMs: 2_000,
+      log: () => {},
+    });
+    const seen: P2PMessage[] = [];
+    oldTab.onMessage((_from, message) => seen.push(message));
+    await oldTab.connect(hostSession.roomId);
+    try {
+      await oldTab.send('test-host', {
+        t: 'hello',
+        v: PROTOCOL_VERSION - 1,
+        roomId: hostSession.roomId,
+        name: 'old',
+        token: oldIdentity.fingerprint,
+        boardVersion: BOARD_VERSION,
+      });
+      await waitForPeerMessage(
+        seen,
+        (message) => 't' in message && message.t === 'error' && message.code === 'bad_version',
+        10_000,
+        'v1 hello rejection',
+      );
+
+      // Retained room broadcasts (the start snapshot) replay on subscribe; only messages produced
+      // after this point can be a response to this peer.
+      seen.length = 0;
+      // The stored seat key is known, but presence (the old host used to proxy-hello for it),
+      // resync (snapshot) and a non-hello seat claim must all be inert without a v2 hello.
+      await oldTab.send('test-host', {
+        k: 'presence',
+        peerId: 'old-v1-tab',
+        seat: 1,
+        following: { hostFp: hostKeyFingerprintForSession(hostSession) ?? '', gen: 1 },
+        at: Date.now(),
+      });
+      await oldTab.send('test-host', { k: 'resync' });
+      await oldTab.send('test-host', { t: 'take_seat', index: 1 });
+      // Barrier: the host answers ungated probes in order, so the three messages above were handled.
+      await oldTab.send('test-host', { k: 'probe', at: Date.now() });
+      await waitForPeerMessage(
+        seen,
+        (message) => 'k' in message && message.k === 'probeAck',
+        10_000,
+        'probeAck barrier',
+      );
+
+      expect(
+        seen.filter((message) => 't' in message && (message.t === 'welcome' || message.t === 'snapshot')),
+      ).toEqual([]);
+      expect(host.session.lobby()?.seats[1].connected).toBe(false);
+
+      // A current build with the same key is still allowed back in.
+      await oldTab.send('test-host', {
+        t: 'hello',
+        v: PROTOCOL_VERSION,
+        roomId: hostSession.roomId,
+        name: 'guest1',
+        token: oldIdentity.fingerprint,
+        pub: JSON.stringify(oldIdentity.publicJwk),
+        boardVersion: BOARD_VERSION,
+      });
+      const welcome = await waitForPeerMessage(
+        seen,
+        (message) => 't' in message && message.t === 'welcome',
+        10_000,
+        'v2 welcome',
+      );
+      if (!('t' in welcome) || welcome.t !== 'welcome') throw new Error('expected welcome');
+      expect(welcome.seat).toBe(1);
+      await waitForPeerMessage(
+        seen,
+        (message) => 't' in message && message.t === 'snapshot',
+        10_000,
+        'v2 snapshot',
+      );
+      await host.waitFor(
+        (msg) => msg.t === 'lobby' && msg.lobby.seats[1].connected,
+        20_000,
+        'seat 1 reconnected',
+      );
+    } finally {
+      await oldTab.close();
+    }
+  }, 90_000);
+
+  it('does not strand a live v2 guest when the host tab restores', async () => {
+    const hostSession = await createOnlineRoom('host');
+    const host = new Peer(hostSession, 'host', false);
+    active.push(host);
+    const hostWelcome = host.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 0,
+      20_000,
+      'host welcome',
+    );
+    hostSession.send({ t: 'take_seat', index: 0 });
+    await hostWelcome;
+    hostSession.send({ t: 'pick_character', characterId: PROFILE[0] });
+
+    const guestSession = joinOnlineRoom(hostSession.roomId, 'guest1');
+    const guest = new Peer(guestSession, 'guest1', false);
+    active.push(guest);
+    await guest.waitForNew((msg) => msg.t === 'welcome', 20_000, 'guest welcome');
+    const seatWelcome = guest.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 1,
+      20_000,
+      'seat 1 welcome',
+    );
+    guestSession.send({ t: 'take_seat', index: 1 });
+    await seatWelcome;
+    guestSession.send({ t: 'pick_character', characterId: PROFILE[1] });
+    await host.waitFor(
+      (msg) => msg.t === 'lobby' && msg.lobby.seats[1].connected,
+      20_000,
+      'seat 1 connected',
+    );
+
+    const checkpoint = checkpointHostForTests(hostSession);
+    if (!checkpoint) throw new Error('host checkpoint missing');
+    // Host tab reload: the restored room keeps the seats but has no live version proof for them.
+    killSessionForTests(hostSession);
+    const resumed = new Peer(resumeHostForTests(checkpoint), 'host-resumed', false);
+    active.push(resumed);
+    await resumed.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 0,
+      20_000,
+      'restored host seat 0',
+    );
+    // The guest had no transport event, so only the host's rehello can make it prove v2 again.
+    const again = await guest.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 1,
+      20_000,
+      'guest re-welcome after host restore',
+    );
+    expect(again.t).toBe('welcome');
+    expect(guest.session.lobby()?.seats[1].connected).toBe(true);
   }, 90_000);
 
   it('orders host state by generation then seq', () => {

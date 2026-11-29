@@ -1,7 +1,10 @@
 // Report 136 probe: the ending conversation (決算パーティー) on a forced 4-player game over.
 //
-//   npm run build
+//   npm run build:qa
 //   flock -w 3600 /tmp/fable-browser.lock node tests/e2e/ending-talk-probe.mjs
+//
+// The probe drives `__fableGame`/`__fableEnding`, which only exist in a QA build
+// (`npm run build:qa`); the Pages build strips them.
 //
 // What it does:
 //  1. starts a local 4-player game (1 human + 3 CPU, unlimited years) with the ending characters
@@ -10,11 +13,15 @@
 //  3. snapshots localStorage (the local autosave), then for each viewport (PC / phone portrait /
 //     phone landscape) restores that snapshot, resumes, and forces `end_game` now,
 //  4. drives the conversation with taps (auto-advance off) and captures the open, a rank line,
-//     the award card, pair banter, winner, farewell, and the result board,
+//     the award card, pair banter, the winner intro, winner, farewell, the coronation and the
+//     result board,
 //  5. checks the subtitle (`msgwin`) never intersects the skip button / viewport,
-//  6. checks スキップ lands on the result board, and that the result board's title / rematch
-//     buttons still navigate,
-//  7. fails on any page error or error-level console message.
+//  6. checks the winner is not identified before the `winner` line (報告145 M1): no coronation,
+//     crown or 「あなたの勝ち！」, the winner's rank row stays 「？？？」 and their cast badge
+//     stays 「？」, and no hero shows rank 1. The coronation must appear only after the winner
+//     line; a skipped talk must go straight to the result board with no coronation at all,
+//  7. checks the result board's title / rematch buttons still navigate,
+//  8. fails on any page error or error-level console message.
 //
 // Screenshots land in .tmp/e2e/ending-talk/<label>-<viewport>-<frame>.png plus report.json.
 
@@ -264,9 +271,43 @@ async function openForcedGameOver(page, storage, label) {
   await waitFor(page, () => page.locator('.game-screen').first().isVisible(), `${label} resumed game`, 60_000);
   await page.waitForFunction(() => globalThis.__fableGame?.mapReady === true, null, { timeout: 120_000 });
   await page.waitForFunction(() => Boolean(globalThis.__fableGame?.state), null, { timeout: 30_000 });
+  // 報告145 M1 witness, installed BEFORE `end_game` so a pre-talk coronation is caught: the
+  // coronation may only appear after the ending conversation's `winner` line. The cue lives
+  // 1.1 s, so its contents are captured from the DOM the moment the veil is inserted.
+  await page.evaluate(() => {
+    const witness = { winnerLineSeen: false, coronationSeen: false, winnerLineBeforeCoronation: false, coronation: null };
+    const capture = () => {
+      const kind = document.querySelector('.ending-talk')?.dataset.kind ?? null;
+      if (kind === 'winner') witness.winnerLineSeen = true;
+      const veil = document.querySelector('.fx-coronation');
+      if (!veil) return;
+      if (!witness.coronationSeen) {
+        witness.coronationSeen = true;
+        witness.winnerLineBeforeCoronation = witness.winnerLineSeen;
+      }
+      if (!witness.coronation) {
+        witness.coronation = {
+          name: veil.querySelector('.fx-coronation-name')?.textContent ?? '',
+          crown: veil.querySelector('.fx-coronation-crown')?.textContent ?? '',
+          win: veil.querySelector('.fx-coronation-win')?.textContent ?? null,
+          portrait: veil.querySelector('.fx-coronation-portrait')?.getAttribute('src') ?? null,
+          kicker: veil.querySelector('.fx-coronation-kicker')?.textContent ?? '',
+        };
+      }
+    };
+    new MutationObserver(capture).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-kind'],
+    });
+    capture();
+    globalThis.__endingProbeWitness = witness;
+  });
   // A resumed save can land mid-beat. Clear the presentation lock first, then send `end_game`
-  // exactly once: never skip the resulting game_over fx, because that batch owns the coronation
-  // and the ending conversation. If the UI guard refuses, the direct session action is the fallback.
+  // exactly once: never skip the resulting game_over fx, because that batch owns the neutral
+  // curtain, the ending conversation and the post-talk coronation. If the UI guard refuses, the
+  // direct session action is the fallback.
   let sent = false;
   for (let attempt = 0; attempt < 40 && !sent; attempt += 1) {
     const result = await page.evaluate(() => {
@@ -329,6 +370,17 @@ async function layoutEvidence(page) {
       : null;
     const hero = document.querySelector('.ending-talk-hero:not([hidden])');
     const heroImg = hero?.querySelector('.ending-talk-hero-img');
+    const coronation = document.querySelector('.fx-coronation');
+    const rankRows = [...document.querySelectorAll('.ending-talk-vignette-rankrow')];
+    const castRanks = {};
+    for (const cell of document.querySelectorAll('.ending-talk-cell')) {
+      const seat = cell.dataset.seat;
+      if (seat == null) continue;
+      castRanks[seat] = {
+        rank: cell.querySelector('.ending-talk-rank')?.textContent ?? '',
+        marked: cell.hasAttribute('data-rank'),
+      };
+    }
     return {
       viewport: { width: vw, height: vh },
       kind: document.querySelector('.ending-talk')?.dataset.kind ?? null,
@@ -346,7 +398,16 @@ async function layoutEvidence(page) {
       speaker: document.querySelector('.ending-talk .msgwin-name')?.textContent ?? '',
       heroVisible: Boolean(hero),
       heroNamed: hero?.querySelector('.ending-talk-hero-name')?.textContent ?? '',
+      heroRank: hero?.querySelector('.ending-talk-hero-rank')?.textContent ?? '',
       heroImageReady: Boolean(heroImg && heroImg.tagName === 'IMG' && !heroImg.hidden && heroImg.naturalWidth > 0),
+      rankRowNames: rankRows.map((row) => row.querySelector('.ending-talk-vignette-rankname')?.textContent ?? ''),
+      rankRowFaces: rankRows.map((row) => Boolean(row.querySelector('.ending-talk-vignette-rankface img'))),
+      castRanks,
+      coronationVisible: Boolean(coronation),
+      coronationName: coronation?.querySelector('.fx-coronation-name')?.textContent ?? null,
+      coronationPortrait: coronation?.querySelector('.fx-coronation-portrait')?.getAttribute('src') ?? null,
+      coronationCrown: coronation?.querySelector('.fx-coronation-crown')?.textContent ?? null,
+      coronationWin: coronation?.querySelector('.fx-coronation-win')?.textContent ?? null,
       vignetteVisible: Boolean(document.querySelector('.ending-talk-vignette:not([hidden])')),
       vignetteHeadline: document.querySelector('.ending-talk-vignette-headline')?.textContent ?? '',
       vignetteDateline: document.querySelector('.ending-talk-vignette-dateline')?.textContent ?? '',
@@ -401,13 +462,37 @@ async function runViewport(browser, storage, view, name, mode) {
   const result = { view: name, mode, frames: [], checks: [] };
   try {
     await openForcedGameOver(page, storage, name);
-    const pcShot = async (frame, kind) => {
+    // 報告145 M1: the pre-talk curtain must be neutral (no names/ranks). The winner's identity
+    // is needed to prove the talk never marks them as rank 1 before its winner line.
+    const opening = await page.evaluate(() => {
+      const g = globalThis.__fableGame;
+      const lines = globalThis.__fableEnding?.build(g.state) ?? [];
+      const winner = lines.find((line) => line.kind === 'winner');
+      const speaker = winner && typeof winner.speaker === 'object' ? winner.speaker : null;
+      return {
+        banner: document.querySelector('.game-banner')?.textContent?.trim() ?? null,
+        winnerSeat: speaker ? speaker.seat : null,
+        localSeats: g.myPlayerIds?.() ?? [],
+      };
+    });
+    result.checks.push({ check: 'neutralPrelude', ok: opening.banner === '📜 決算発表', banner: opening.banner });
+    if (opening.banner !== '📜 決算発表') {
+      fail(`${name}: game_over opened with "${opening.banner}" instead of the neutral 決算発表 curtain`);
+    }
+    if (opening.winnerSeat === null) fail(`${name}: could not read the winner from the ending script`);
+
+    // The spoiler witness was installed before `end_game` (see openForcedGameOver); read it at
+    // the end of the run to prove the coronation came after the `winner` line.
+
+    const preWinner = [];
+    const pcShot = async (frame, kind, beforeWinner = false) => {
       const evidence = await reachAndShot(page, name, kind, frame);
       if (evidence) result.frames.push({ frame, kind, award: evidence.awardId, text: evidence.subtitle });
+      if (beforeWinner && evidence) preWinner.push({ frame, ...evidence });
       return evidence;
     };
 
-    const open = await pcShot('01-open', 'open');
+    const open = await pcShot('01-open', 'open', true);
     result.checks.push({ check: 'narratorVignette', ok: Boolean(open?.vignetteVisible && !open?.heroVisible) });
     result.checks.push({
       check: 'vignetteContent',
@@ -424,7 +509,7 @@ async function runViewport(browser, storage, view, name, mode) {
       side: open?.vignetteSideTitle ?? null,
     });
     if (!open?.vignetteHeadline || open.vignetteRankRows !== 4) fail(`${name}: narrator vignette is missing its headline or rank table`);
-    const rank = await pcShot('02-rank', 'rank');
+    const rank = await pcShot('02-rank', 'rank', true);
     result.checks.push({
       check: 'heroSpeaker',
       ok: Boolean(rank?.heroVisible && rank?.heroImageReady && rank?.heroNamed),
@@ -432,12 +517,12 @@ async function runViewport(browser, storage, view, name, mode) {
     });
     if (!rank?.heroVisible || !rank?.heroImageReady) fail(`${name}: large speaker art missing on the rank line`);
     if (name === 'pc') {
-      const intro = await pcShot('03a-award-intro', 'awardIntro');
+      const intro = await pcShot('03a-award-intro', 'awardIntro', true);
       result.checks.push({ check: 'awardSidebar', ok: intro?.vignetteSideTitle === '本日の特別賞', side: intro?.vignetteSideTitle ?? null });
       if (intro?.vignetteSideTitle !== '本日の特別賞') fail('pc: award sidebar missing on the award intro');
     }
     // The award card shows the recipient medallion on their acceptance line.
-    const award = await pcShot('03-award', 'awardLine');
+    const award = await pcShot('03-award', 'awardLine', true);
     result.checks.push({
       check: 'awardCardWithRecipient',
       ok: Boolean(award?.awardId && award?.awardRecipientVisible && award?.awardRecipientName),
@@ -445,8 +530,62 @@ async function runViewport(browser, storage, view, name, mode) {
       recipient: award?.awardRecipientName ?? null,
     });
     if (!award?.awardRecipientVisible) fail(`${name}: award card does not show the recipient on awardLine`);
-    await pcShot('04-pair', 'pair');
+    await pcShot('04-pair', 'pair', true);
+    // The narrator's winner introduction names nobody and keeps the rank table masked.
+    await pcShot('05a-winner-intro', 'winnerIntro', true);
     const winner = await pcShot('05-winner', 'winner');
+    // 報告145 M1: nothing before the winner line may identify the winner. Participant names and
+    // faces are always visible (cast row), so the check targets the winner's *markers*: rank 1,
+    // the unmasked rank row / badge, the crown and 「あなたの勝ち！」 / the coronation veil.
+    const winnerSeat = opening.winnerSeat;
+    const winnerName = winner?.heroNamed ?? null;
+    const leaks = [];
+    for (const frame of preWinner) {
+      if (frame.coronationVisible) leaks.push(`${frame.frame}: coronation visible`);
+      if (frame.coronationCrown) leaks.push(`${frame.frame}: crown "${frame.coronationCrown}"`);
+      if (frame.coronationWin) leaks.push(`${frame.frame}: "${frame.coronationWin}"`);
+      if (frame.heroRank === '1') leaks.push(`${frame.frame}: hero rank 1`);
+      if (winnerSeat === null) continue;
+      const rowName = frame.rankRowNames?.[0] ?? null;
+      if (rowName !== '？？？') leaks.push(`${frame.frame}: winner rank row "${rowName}"`);
+      if (frame.rankRowFaces?.[0] !== false) leaks.push(`${frame.frame}: winner rank face revealed`);
+      const badge = frame.castRanks?.[String(winnerSeat)];
+      if (badge && badge.rank !== '？') leaks.push(`${frame.frame}: winner badge "${badge.rank}"`);
+      if (badge?.marked) leaks.push(`${frame.frame}: winner badge has data-rank`);
+    }
+    // The pre-`end_game` witness catches a coronation that was inserted and removed between the
+    // frame captures (the old pre-talk order would show it here with the winner line unseen).
+    const witnessAtWinner = await page.evaluate(() => globalThis.__endingProbeWitness);
+    if (witnessAtWinner?.coronationSeen && !witnessAtWinner.winnerLineBeforeCoronation) {
+      leaks.push('witness: the coronation first appeared before the winner line');
+    }
+    result.checks.push({
+      check: 'winnerMaskedBeforeWinnerLine',
+      ok: leaks.length === 0,
+      winnerSeat,
+      winnerName,
+      witness: witnessAtWinner,
+      problems: leaks,
+    });
+    if (leaks.length > 0) fail(`${name}: the winner was identified before the winner line: ${leaks.join('; ')}`);
+
+    const winnerBadge = winnerSeat === null ? null : winner?.castRanks?.[String(winnerSeat)];
+    result.checks.push({
+      check: 'winnerRevealedAtWinnerLine',
+      ok: Boolean(
+        winner?.heroVisible &&
+          winner.heroRank === '1' &&
+          winner.rankRowNames?.[0] === winnerName &&
+          winner.rankRowFaces?.[0] === true &&
+          winnerBadge?.rank === '1',
+      ),
+      heroRank: winner?.heroRank ?? null,
+      rankRow: winner?.rankRowNames?.[0] ?? null,
+      rowFace: winner?.rankRowFaces?.[0] ?? null,
+      badge: winnerBadge?.rank ?? null,
+    });
+    if (!winner?.heroVisible || winner.heroRank !== '1') fail(`${name}: the winner line does not reveal rank 1`);
+    if (winner.rankRowNames?.[0] !== winnerName) fail(`${name}: the winner line does not unmask the winner's rank row`);
     result.checks.push({ check: 'winnerConfetti', ok: (winner?.particleCount ?? 0) > 0, particles: winner?.particleCount ?? 0 });
     await pcShot('06-farewell', 'farewell');
 
@@ -455,24 +594,74 @@ async function runViewport(browser, storage, view, name, mode) {
       await waitFor(page, () => page.locator('.result-screen').first().isVisible(), `${name} result after skip`, 10_000);
       await sleep(300);
       const stillThere = await page.locator('.ending-talk').count();
+      const witness = await page.evaluate(() => globalThis.__endingProbeWitness);
       result.checks.push({ check: 'skipLandsOnResult', ok: true });
       result.checks.push({ check: 'skipRemovesStage', ok: stillThere === 0 });
+      result.checks.push({ check: 'skipSkipsCoronation', ok: witness?.coronationSeen === false, witness });
       if (stillThere !== 0) fail(`${name}: ending stage stayed after skip`);
+      if (witness?.coronationSeen) fail(`${name}: the coronation ran after a skipped talk (result board expected)`);
     } else {
-      // Let the conversation run to the end (auto-advance is off, so keep tapping).
+      // Let the conversation run to the end (auto-advance is off, so keep tapping). The crown may
+      // only appear after the `winner` line; the witness records that order regardless of polls.
       const end = Date.now() + 90_000;
       while (Date.now() < end) {
+        if (await page.locator('.fx-coronation').count() > 0) break;
         if (await page.locator('.result-screen').first().isVisible().catch(() => false)) break;
-        if (await page.locator('.ending-talk').count() === 0) break;
-        await advance(page);
+        if (await page.locator('.ending-talk').count() > 0) {
+          await advance(page);
+          continue;
+        }
+        await sleep(40);
+      }
+      const witness = await page.evaluate(() => globalThis.__endingProbeWitness);
+      result.checks.push({
+        check: 'coronationOnlyAfterWinnerLine',
+        ok: witness?.coronationSeen === true && witness.winnerLineBeforeCoronation === true,
+        witness,
+      });
+      if (witness?.coronationSeen !== true) fail(`${name}: the coronation did not play after the completed talk`);
+      if (witness?.winnerLineBeforeCoronation !== true) fail(`${name}: the coronation appeared before the winner line`);
+      if (witness?.coronation) {
+        const isLocalWinner = winnerSeat !== null && (opening.localSeats ?? []).includes(winnerSeat);
+        const coronation = witness.coronation;
+        result.checks.push({
+          check: 'coronationNamesWinner',
+          ok: Boolean(coronation.name && coronation.name === winnerName && coronation.portrait),
+          name: coronation.name,
+          portrait: coronation.portrait,
+        });
+        result.checks.push({ check: 'coronationCrown', ok: coronation.crown === '👑' });
+        result.checks.push({
+          check: 'coronationWinCue',
+          ok: (coronation.win === 'あなたの勝ち！') === isLocalWinner,
+          win: coronation.win,
+          isLocalWinner,
+        });
+        if (!coronation.name || coronation.name !== winnerName) {
+          fail(`${name}: the coronation names "${coronation.name}" instead of "${winnerName}"`);
+        }
+        if (coronation.crown !== '👑') fail(`${name}: the coronation has no crown`);
+        if ((coronation.win === 'あなたの勝ち！') !== isLocalWinner) {
+          fail(`${name}: the coronation win text does not match the local result`);
+        }
+      } else {
+        fail(`${name}: the coronation contents were not captured`);
+      }
+      // Screenshot the cue while it is up (1.1 s at 1x). A missed window is not a failure: the
+      // witness above already proved and captured it.
+      if (await page.locator('.fx-coronation').count() > 0) {
+        await sleep(320);
+        const coronationFile = path.join(OUT, `${LABEL}-${name}-07-coronation.png`);
+        await page.screenshot({ path: coronationFile, fullPage: false });
+        frames.push({ view: name, frame: '07-coronation', file: path.relative(ROOT, coronationFile) });
       }
       await waitFor(page, () => page.locator('.result-screen').first().isVisible(), `${name} result after finish`, 15_000);
       result.checks.push({ check: 'finishLandsOnResult', ok: true });
     }
     await sleep(350);
-    const resultFile = path.join(OUT, `${LABEL}-${name}-07-result.png`);
+    const resultFile = path.join(OUT, `${LABEL}-${name}-08-result.png`);
     await page.screenshot({ path: resultFile, fullPage: false });
-    frames.push({ view: name, frame: '07-result', file: path.relative(ROOT, resultFile) });
+    frames.push({ view: name, frame: '08-result', file: path.relative(ROOT, resultFile) });
     if (!generatedScript) {
       generatedScript = await page.evaluate(() => globalThis.__fableEnding.build(globalThis.__fableGame.state));
     }
@@ -515,7 +704,7 @@ async function main() {
       try {
         await readFile(path.join(ROOT, 'dist/index.html'));
       } catch {
-        throw new Error('dist/index.html is missing: run `npm run build` first');
+        throw new Error('dist/index.html is missing: run `npm run build:qa` first');
       }
       server = await startPreview();
     }
@@ -529,9 +718,11 @@ async function main() {
     if (Object.keys(storage).length === 0) throw new Error('no local save was written by the seed game');
     if ((seedReport.owners ?? 0) < 1) throw new Error(`seed game produced too few owned properties (${seedReport.owners})`);
 
+    // PC takes the full path (talk → coronation → result) so the crown is captured on the
+    // widest viewport; the phone verifies the skip path goes straight to the result board.
     const modes = args.get('mode')
       ? [args.get('mode'), args.get('mode'), args.get('mode')]
-      : ['skip', 'title', 'rematch'];
+      : ['title', 'skip', 'rematch'];
     const views = [];
     const names = VIEW_NAMES.length > 0 ? VIEW_NAMES : ['pc', 'phone', 'land'];
     for (let i = 0; i < names.length; i += 1) {

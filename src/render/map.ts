@@ -708,8 +708,8 @@ export class MapView {
 
     canvas.style.touchAction = 'none';
     canvas.style.display = 'block';
-    // QA hook: automated screenshots reach the view through the canvas node.
-    Object.defineProperty(canvas, '__fableMapView', { value: this, configurable: true });
+    // QA hook: automated screenshots reach the view through the canvas node. Dev/`build:qa` only.
+    if (__QA_HOOKS__) Object.defineProperty(canvas, '__fableMapView', { value: this, configurable: true });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);

@@ -3,10 +3,11 @@
 //   Chromium 1280x720 (authoritative host) / WebKit iPhone 13 (touch) /
 //   Firefox desktop / Chromium Pixel 7 (touch)
 //
-// This is intentionally NOT a vitest file: it builds `dist`, serves it with
-// `vite preview`, opens four independent browser processes, and plays a full
-// 1-year game through the real UI while exercising chat, emotes, a targeted
-// poke, a mid-game Firefox tab close/reopen, and a mid-game host kill.
+// This is intentionally NOT a vitest file: it builds `dist` in QA mode
+// (`vite build --mode qa`, so the `?debug` seams it reads survive), serves it
+// with `vite preview`, opens four independent browser processes, and plays a
+// full 1-year game through the real UI while exercising chat, emotes, a
+// targeted poke, a mid-game Firefox tab close/reopen, and a mid-game host kill.
 //
 // Run: npm run e2e:online
 // Artifacts: .tmp/e2e/*.png and .tmp/e2e/report.json
@@ -2454,7 +2455,9 @@ async function main() {
   process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS ||= '1';
 
   if (!SKIP_BUILD) {
-    timings.buildMs = runVite(['build'], 'build');
+    // QA mode keeps the `?debug` seams (`__fableNetDebug`, `__fableGame`) that this harness reads;
+    // `npm run build` (Pages) strips them.
+    timings.buildMs = runVite(['build', '--mode', 'qa'], 'build:qa');
   } else {
     timings.buildMs = 0;
   }

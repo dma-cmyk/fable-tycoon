@@ -29,8 +29,19 @@ export function isFullscreen(): boolean {
   return Boolean(document.fullscreenElement ?? doc.webkitFullscreenElement);
 }
 
-export async function setFullscreen(on: boolean): Promise<void> {
-  if (!fullscreenSupported() || on === isFullscreen()) return;
+/** The request in flight, so a resume tap and the button it lands on do not fire two requests. */
+let pending: Promise<void> | null = null;
+
+export function setFullscreen(on: boolean): Promise<void> {
+  if (pending) return pending;
+  if (!fullscreenSupported() || on === isFullscreen()) return Promise.resolve();
+  pending = request(on).finally(() => {
+    pending = null;
+  });
+  return pending;
+}
+
+async function request(on: boolean): Promise<void> {
   try {
     if (on) {
       const root = document.documentElement as WebkitElement;
@@ -87,11 +98,23 @@ export function installFullscreen(): void {
   });
 
   if (uiSettings().fullscreen) {
-    const resume = (event: Event): void => {
+    const stop = (): void => {
       document.removeEventListener('pointerup', resume, true);
       document.removeEventListener('keydown', resume, true);
-      // The F key handles itself; re-entering here as well would toggle twice.
-      if (event instanceof KeyboardEvent && (event.key === 'f' || event.key === 'F')) return;
+    };
+    const resume = (event: Event): void => {
+      if (event instanceof KeyboardEvent) {
+        // Typing, shortcuts and the F key (which toggles on its own) are not a resume gesture;
+        // keep waiting for a plain key or a tap instead of spending the one-shot listener.
+        if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+        if (event.key === 'f' || event.key === 'F') {
+          stop();
+          return;
+        }
+      }
+      stop();
+      // A tap on a fullscreen toggle starts this request first; `setFullscreen` then folds the
+      // toggle's own call into it, so the two never race.
       if (uiSettings().fullscreen) void setFullscreen(true);
     };
     document.addEventListener('pointerup', resume, true);

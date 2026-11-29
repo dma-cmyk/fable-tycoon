@@ -5,6 +5,7 @@
 // screens can call sfx()/bgm()/playVoice() freely while rendering.
 
 import type { GameEventDef } from '../core/types';
+import { deployAssetUrl } from '../ui/assetVersion';
 import { voiceHash } from './voicekey';
 import { voiceBudgetMs, voicePlaybackRate } from './voiceBudget';
 
@@ -679,9 +680,9 @@ function audioDebugSnapshot(): AudioDebugSnapshot {
   };
 }
 
-// QA seam for headless runs: `?audioDebug=1` (or any dev build) exposes the live audio state,
-// so a test can assert that the first gesture actually started the requested track.
-if (import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('audioDebug'))) {
+// QA seam for headless runs: the live audio state, so a test can assert that the first gesture
+// actually started the requested track. Dev and `build:qa` only; the Pages build drops it.
+if (__QA_HOOKS__) {
   (globalThis as { __audioDebug?: () => AudioDebugSnapshot }).__audioDebug = audioDebugSnapshot;
 }
 
@@ -744,7 +745,10 @@ function setNodeGain(node: GainNode | null, value: number, at: number): void {
 
 function loadManifest(): Promise<Record<string, string>> {
   if (!manifestPromise) {
-    manifestPromise = fetch(`${ASSET_BASE}voice/manifest.json`, { cache: 'force-cache' })
+    // Versioned by deploy and revalidated: an old manifest must not survive a deploy, and the
+    // worker serves its cached copy only when the network is too slow or absent. `force-cache`
+    // here used to pin the previous manifest in the HTTP cache even through a fresh worker.
+    manifestPromise = fetch(deployAssetUrl(`${ASSET_BASE}voice/manifest.json`), { cache: 'no-cache' })
       .then(async (response) => {
         if (!response.ok) return {};
         const parsed: unknown = await response.json();
@@ -757,7 +761,7 @@ function loadManifest(): Promise<Record<string, string>> {
 
 function loadBgmManifest(): Promise<Record<string, BgmEntry>> {
   if (!bgmManifestPromise) {
-    bgmManifestPromise = fetch(`${ASSET_BASE}bgm/bgm.json`, { cache: 'force-cache' })
+    bgmManifestPromise = fetch(deployAssetUrl(`${ASSET_BASE}bgm/bgm.json`), { cache: 'no-cache' })
       .then(async (response) => {
         if (!response.ok) return {};
         const parsed: unknown = await response.json();
@@ -771,7 +775,11 @@ function loadBgmManifest(): Promise<Record<string, BgmEntry>> {
 async function loadBuffer(url: string): Promise<AudioBuffer> {
   const context = ctx;
   if (!context) throw new Error('audio context is not ready');
-  const response = await fetch(url);
+  // Revalidate instead of trusting the HTTP cache: a re-recorded clip keeps its content-hashed
+  // path, and the worker answers a cache hit before this fetch ever runs. During the hand-over
+  // from the previous deploy the old worker has no cache left, so this reaches the network even
+  // if the browser still holds the old mp3 under the same URL.
+  const response = await fetch(url, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`audio fetch failed (${response.status}): ${url}`);
   return context.decodeAudioData(await response.arrayBuffer());
 }

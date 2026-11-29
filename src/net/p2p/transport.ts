@@ -161,6 +161,11 @@ export type P2PControl =
   | { k: 'probe'; at: number }
   | { k: 'probeAck'; at: number }
   | { k: 'resync' }
+  /**
+   * Host -> guest: "prove your version". A restarted/migrated host has no per-peer version record,
+   * so it asks each known peer to send a fresh hello instead of proxying one on the peer's behalf.
+   */
+  | { k: 'rehello'; hostPeerId: string; hostFp: string; at: number }
   | { k: 'bye' };
 
 export type P2PMessage = ClientMsg | ServerMsg | P2PControl;
