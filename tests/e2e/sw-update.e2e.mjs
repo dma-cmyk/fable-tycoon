@@ -164,6 +164,16 @@ async function main() {
   const oldHash = entryHash(oldHtml);
   const newHash = entryHash(newHtml);
   console.log(`old build ${oldHash}, new build ${newHash}`);
+  // Art cache names follow each build's own sw.js, so the harness works for any old→new pair.
+  const artVersionOf = async (dist) =>
+    /const ART_VERSION = '([^']+)'/.exec(await readFile(path.join(dist, 'sw.js'), 'utf8'))?.[1] ?? '?';
+  const oldArt = await artVersionOf(OLD_DIST);
+  const newArt = await artVersionOf(NEW_DIST);
+  // "Never the old file" is only meaningful when the deploy actually changed that file.
+  const checkNotOld = (sample, oldSample, newSample, message) => {
+    if (oldSample === newSample) console.log(`note: ${message} — same file in both builds, not applicable`);
+    else check(sample !== oldSample, message);
+  };
 
   const newKeyartHash = await hashFile(path.join(NEW_DIST, 'assets/ui/keyart.webp'));
   const oldKeyartHash = await hashFile(path.join(OLD_DIST, 'assets/ui/keyart.webp'));
@@ -236,7 +246,7 @@ async function main() {
     await cache.put('/other-app.txt', new Response('keep'));
   });
   const oldCaches = await page.evaluate(() => caches.keys());
-  check(oldCaches.some((name) => name.startsWith('fable-art-v2-')), `old worker cached art (${oldCaches.join(', ')})`);
+  check(oldCaches.some((name) => name.startsWith(`fable-art-${oldArt}-`)), `old worker cached art (${oldCaches.join(', ')})`);
 
   // A tab that stays on the old bundle through the deploy. Its first gesture loads the old
   // manifest into the module and the old worker cache.
@@ -353,17 +363,17 @@ async function main() {
       .join('');
   }, `${BASE}/${reRecorded}?v=${newHash}&retry=${newHash}`);
   check(earlyReRecorded === newReRecordedHash, 'a re-recorded clip is the new audio during the hand-over');
-  check(earlyReRecorded !== oldReRecordedHash, 'a re-recorded clip is never the old audio');
+  checkNotOld(earlyReRecorded, oldReRecordedHash, newReRecordedHash, 'a re-recorded clip is never the old audio');
 
   const earlyKeyart = await page.evaluate(() => document.querySelector('img.title-keyart')?.currentSrc ?? '');
   check(earlyKeyart.includes(`v=${newHash}`), `the hand-over key art is a new-build URL (${earlyKeyart})`);
   if (oldStillControls) check(earlyKeyart.includes('retry='), `the hand-over key art uses the retry pass-through (${earlyKeyart})`);
   const earlyKeyartHash = await pageHash(page, earlyKeyart);
   check(earlyKeyartHash === newKeyartHash, 'the hand-over key art is the new file');
-  check(earlyKeyartHash !== oldKeyartHash, 'the hand-over key art is never the old file');
+  checkNotOld(earlyKeyartHash, oldKeyartHash, newKeyartHash, 'the hand-over key art is never the old file');
   const earlySpriteHash = await pageHash(page, `${BASE}/assets/chars/momotaro.webp?v=${newHash}&retry=${newHash}`);
   check(earlySpriteHash === newSpriteHash, 'a hand-over sprite is the new art');
-  check(earlySpriteHash !== oldSpriteHash, 'a hand-over sprite is never the old art');
+  checkNotOld(earlySpriteHash, oldSpriteHash, newSpriteHash, 'a hand-over sprite is never the old art');
 
   // Let the picker-tier warm-up show at least one versioned sprite before the page is idled.
   await page.waitForFunction(
@@ -467,11 +477,11 @@ async function main() {
   if (takeover) {
     await page.waitForFunction(
       (name) => caches.keys().then((keys) => keys.includes(name)),
-      `fable-art-v6-${newHash}`,
+      `fable-art-${newArt}-${newHash}`,
       { timeout: 30_000, polling: 500 },
     );
     newCaches = await page.evaluate(() => caches.keys());
-    check(newCaches.some((name) => name === `fable-art-v6-${newHash}`), `new art cache present (${newCaches.join(', ')})`);
+    check(newCaches.some((name) => name === `fable-art-${newArt}-${newHash}`), `new art cache present (${newCaches.join(', ')})`);
     // The immediate previous shell generation is kept on purpose (offline fallback for an old
     // tab); older generations are pruned. An old art cache can linger only if the previous
     // worker wrote it in the same tick as its replacement activated; it is inert because the
@@ -538,8 +548,8 @@ async function main() {
   check(secondKeyartHash === newKeyartHash, 'the second visit shows the new key art');
   const secondCaches = await secondPage.evaluate(() => caches.keys());
   if (takeover) {
-    check(secondCaches.some((name) => name === `fable-art-v6-${newHash}`), 'the second visit keeps the new art cache');
-    check(!secondCaches.some((name) => name.startsWith('fable-art-v2-')), 'the second visit has no old art cache');
+    check(secondCaches.some((name) => name === `fable-art-${newArt}-${newHash}`), 'the second visit keeps the new art cache');
+    check(!secondCaches.some((name) => name.startsWith(`fable-art-${oldArt}-${oldHash}`)), 'the second visit has no old art cache');
   }
   // Let the second page go idle before the offline navigation.
   await secondPage.evaluate(() => {

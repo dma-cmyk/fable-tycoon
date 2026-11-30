@@ -302,7 +302,16 @@ async function runInteraction(page, vp, kind) {
   const actorBefore = before.actor;
   const settleEnd = Date.now() + 20_000;
   let settled = null;
+  let advances = 0;
   while (Date.now() < settleEnd) {
+    const msgPt = await centreOf(page, '.msgwin:not([hidden])');
+    if (msgPt && await page.evaluate(() => {
+      const win = globalThis.__fableGame?.msgWindow;
+      return !!win?.visible && win.currentText.trim().length > 0;
+    })) {
+      // A real tap on the purchase line: report 153 makes it advanceable.
+      if (await tapAt(page, vp, msgPt)) advances += 1;
+    }
     settled = await page.evaluate(
       ({ ids, actor }) => {
         const g = globalThis.__fableGame;
@@ -362,7 +371,7 @@ async function runInteraction(page, vp, kind) {
     globalThis.__buyRec.active = false;
     return globalThis.__buyRec.samples;
   });
-  return { kind, before, taps, immediate, settled, ended, samples };
+  return { kind, before, taps, immediate, settled, ended, samples, advances };
 }
 
 async function runSpeech(page, vp) {
@@ -414,7 +423,32 @@ async function runSpeech(page, vp) {
   if (overlay) {
     await page.screenshot({ path: path.join(OUT, `${LABEL}-${vp.hasTouch ? 'phone' : 'pc'}-speech.png`) });
   }
-  return { before, overlay };
+  // Report 153: a real tap on the purchase line must cut its voice and release the sheet lock.
+  let advance = null;
+  if (overlay) {
+    const startedAt = Date.now();
+    const logBefore = await page.evaluate(() => globalThis.__fableVoice?.log?.() ?? []);
+    const msgPt = await centreOf(page, '.msgwin:not([hidden])');
+    const tapped = await tapAt(page, vp, msgPt);
+    let enabledMs = null;
+    const deadline = Date.now() + 2000;
+    while (Date.now() < deadline) {
+      const enabled = await page.evaluate(() => {
+        const end = document.querySelector('.city-end-buy');
+        return !!end && !end.disabled;
+      });
+      if (enabled) { enabledMs = Date.now() - startedAt; break; }
+      await sleep(25);
+    }
+    const logAfter = await page.evaluate(() => globalThis.__fableVoice?.log?.() ?? []);
+    advance = {
+      tapped,
+      enabledMs,
+      cuts: logAfter.slice(logBefore.length).filter((entry) => entry.event === 'cut').length,
+      starts: logAfter.slice(logBefore.length).filter((entry) => entry.event === 'start').length,
+    };
+  }
+  return { before, overlay, advance };
 }
 
 async function startGame(page, speed, cpus) {
