@@ -1,0 +1,89 @@
+{
+ "note": "取り立て屋（ハーメルンの笛吹き）の舞台絵。tools/art/piper_stage.py が 2x2 のシートを作り、 public/assets/events/piper-*.webp に切る。events.json には書かない（コード定義のイベントと演出が参照する）。",
+ "styles": {
+  "chibi": "添付画像の絵柄に合わせた、明るいセル塗りのデフォルメ調ボードゲームイラスト。2.5頭身のちびキャラ、太く濃い輪郭線、鮮やかな色、やわらかいハイライト。かわいい顔で毒のある状況を描く。実在の人物・実在企業のロゴ・ブランドマークは描かない。"
+ },
+ "style_refs": {
+  "chibi": "public/assets/events/hamelin-temp-agency.webp"
+ },
+ "legend": {
+  "1": "絵柄の見本（明るいセル塗りのちびキャライラスト。太い輪郭線、2.5頭身、鮮やかな色、かわいい顔）。",
+  "2": "ハーメルンの取り立て屋（赤と黄の菱形の道化服、羽飾りの帽子、大きな革の台帳、金の笛を吹く黒髪の少年）。",
+  "3": "ブラック取り立て屋（黒ずくめの服と黒い笛。同じ少年の顔つきで、色だけ黒と深い青に変わる）。",
+  "4": "キング取り立て屋（金の王冠、紫のマント、白い毛皮の襟。同じ少年が王様の装いをしている）。"
+ },
+ "rows": [
+  {
+   "eventId": "piper-lv1",
+   "sheet": "piper_01",
+   "slot": 1,
+   "status": "done",
+   "prompt": "中世の市場通り。赤黄の道化服の笛吹きが金の笛を吹きながら歩き、周りの商人の革袋から金貨が金色の音符になって宙を流れていく。商人たちは驚いて腰を抜かし、木箱や果物が転がっている。石畳と木組みの家、晴天。",
+   "output": "public/assets/events/piper-lv1.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-lv2",
+   "sheet": "piper_01",
+   "slot": 2,
+   "status": "done",
+   "prompt": "夜の港町の裏路地。黒ずくめの笛吹きが黒い笛を吹き、空中に契約書と借用書の束が渦を巻いて舞い上がる。濡れた石畳、青いランタンの光、奥に停まった帆船。商人が壁際で震えている。",
+   "output": "public/assets/events/piper-lv2.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-lv3",
+   "sheet": "piper_01",
+   "slot": 3,
+   "status": "done",
+   "prompt": "金貨の山を積んだ玉座に、王冠をかぶった笛吹きが座り、巨大な台帳を広げて笑う。赤い天幕と稲妻、足元には小さな家々が並んで震えている。紫と金と赤の配色。",
+   "output": "public/assets/events/piper-lv3.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-deal",
+   "sheet": "piper_01",
+   "slot": 4,
+   "status": "done",
+   "prompt": "宿屋の丸テーブルを挟んで、道化服の笛吹きが契約書と金貨の袋を商人へ押し出している。商人は冷や汗をかいて椅子の背にもたれ、財布を握りしめている。テーブルの上には羽根ペンと蝋燭。暖かいランプの室内。",
+   "output": "public/assets/events/piper-deal.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-seize",
+   "sheet": "piper_02",
+   "slot": 1,
+   "status": "done",
+   "prompt": "石畳の広場で、笛吹きとネズミの役人たちが荷車に家と鍵を山積みにして運び出している。持ち主の商人が領収書を握りしめて立ち尽くし、家々の窓から住人が悲しそうに手を振る。昼下がり。",
+   "output": "public/assets/events/piper-seize.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-hell",
+   "sheet": "piper_02",
+   "slot": 2,
+   "status": "done",
+   "prompt": "赤い地割れの淵で、王冠をかぶった笛吹きが笛を吹き、旅人が荷物ごと炎の穴へ滑り落ちていく。赤黒い煙と飛び散る金貨、奥に地獄の門。旅人は叫びながら手を伸ばしている。",
+   "output": "public/assets/events/piper-hell.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-pass",
+   "sheet": "piper_02",
+   "slot": 3,
+   "status": "done",
+   "prompt": "ボードゲームの石畳の一本道の上で、旅人が笛吹きを隣の旅人の腕に押し付けている。笛吹きは帽子がずれて驚き、押し付けられた旅人は仰天して手を広げている。押し付けた方は手を払って逃げ出している。",
+   "output": "public/assets/events/piper-pass.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-gift",
+   "sheet": "piper_02",
+   "slot": 4,
+   "status": "done",
+   "prompt": "夜の家の玄関先。笛吹きが金貨の袋と家の鍵をそっと置いて、いたずらっぽくウインクしながら立ち去ろうとしている。扉の窓から住人が目を丸くして見ている。金色のキラキラと月明かり。",
+   "output": "public/assets/events/piper-gift.webp",
+   "generator": "codex"
+  }
+ ]
+}
