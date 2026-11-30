@@ -1041,8 +1041,8 @@
 
   .ending-talk .msgwin-body {
     min-height: 86px;
-    padding: 7px 10px 7px 7px;
-    gap: 8px;
+    padding: 6px 8px 6px 6px;
+    gap: 5px;
   }
 
   .ending-talk .msgwin-text {
@@ -1254,12 +1254,13 @@
   }
 
   .ending-talk .msgwin-face {
-    width: 66px;
+    width: 52px;
   }
 
   .ending-talk .msgwin-name {
-    max-width: 66px;
-    font-size: 9px;
+    max-width: 100%;
+    padding: 1px 6px 2px;
+    font-size: 11px;
   }
 
   .ending-talk .msgwin-text {

@@ -390,3 +390,73 @@
     animation-iteration-count: 1 !important;
   }
 }
+/* ---------------------------------------------------------------- 場面絵 (報告168) */
+
+/* 大災害・善行カードの 16:9 の場面絵。
+   幅はカード内で 380px まで、高さは短い画面で 26vh まで。文字が増えても枠は縮まない。 */
+.piper-show-art {
+  display: block;
+  width: min(100%, 380px);
+  max-height: 26vh;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: 50% 38%;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: #101a2e;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.piper-show-art[hidden] { display: none; }
+
+/* 憑依・押し付け・手切れ金の場面絵。メッセージウィンドウの上に置き、絵の下に名前を出す。 */
+.piper-show-scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -54%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(560px, calc(100vw - 28px));
+  padding: 10px 10px 8px;
+  border-radius: 22px;
+  border: 3px solid #ffe066;
+  background: linear-gradient(180deg, rgba(28, 16, 46, 0.9), rgba(8, 4, 16, 0.94));
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.4), 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: piper-scene-in var(--piper-beat) cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+.piper-show-scene[hidden] { display: none; }
+
+@keyframes piper-scene-in {
+  0% { opacity: 0; transform: translate(-50%, -58%) scale(0.94); }
+  100% { opacity: 1; transform: translate(-50%, -54%) scale(1); }
+}
+
+.piper-show-scene-img {
+  display: block;
+  width: 100%;
+  max-height: 34vh;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: 50% 40%;
+  border-radius: 14px;
+  background: #101a2e;
+}
+
+.piper-show-scene-img[hidden] { display: none; }
+
+.piper-show-scene-kicker {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #ffe9a8;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+@media (max-width: 560px) {
+  .piper-show-scene { padding: 8px 8px 6px; border-radius: 18px; }
+  .piper-show-scene-kicker { font-size: 11px; }
+}

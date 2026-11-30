@@ -138,6 +138,10 @@ const VOICE_QUEUE_MAX_WAIT_MS = 30_000;
  * audio: past this the line is never started at all (dropping is not cutting).
  */
 const VOICE_MAX_QUEUE = 4;
+/** Claims the caller abandoned (its text already left) — they must never start a clip. */
+const abandonedClaims = new WeakSet<object>();
+/** Wake-up for a claim waiting behind another line, so an abandoned one leaves at once. */
+const claimWakeups = new WeakMap<object, () => void>();
 const voiceCache = new Map<string, AudioBuffer>();
 const voiceFailed = new Set<string>();
 /** In-flight clip decodes, so a prefetch and the line that plays it share one fetch. */
@@ -334,6 +338,17 @@ export interface PlayVoiceOptions {
   /** Called right before audio playback starts, with the expected scaled duration in ms. */
   onStart?: (durationMs: number) => void;
   /**
+   * A claim object owned by the caller. {@link abandonVoice} can then drop exactly this line
+   * (including one still queued for a decode) without touching other lines.
+   */
+  claim?: object;
+  /**
+   * Called when this claim reaches the head of the voice queue — i.e. when the line before it has
+   * ended and its own clip may now load and start. A caller's late-start timer should restart here,
+   * because until then the channel is simply busy with a line that started earlier.
+   */
+  onHead?: () => void;
+  /**
    * What to do when a line is still speaking.
    *
    * - `'wait'` (default): queue behind it. The running line always reaches its end, and this one
@@ -369,7 +384,13 @@ async function playVoice(voiceKey: string, text: string, options?: PlayVoiceOpti
   }
 
   const epoch = voiceEpoch;
-  const claim = {};
+  const claim = options?.claim ?? {};
+  if (abandonedClaims.has(claim)) {
+    // The caller already gave up on this line (its text moved on): never start it.
+    logVoice('drop', text, 'late-drop');
+    abandonedClaims.delete(claim);
+    return;
+  }
   const previous = voiceTail;
   const queuedBehind = voiceClaims.size > 0;
   const link = Promise.withResolvers<void>();
@@ -380,29 +401,76 @@ async function playVoice(voiceKey: string, text: string, options?: PlayVoiceOpti
   try {
     if (handover === 'wait' && queuedBehind) {
       // Never cut the line that is speaking: wait for it (bounded) and start after a short breath.
-      await Promise.race([previous, delay(VOICE_QUEUE_MAX_WAIT_MS)]);
+      // An abandoned claim wakes immediately instead of waiting out the line it queued behind.
+      const wake = Promise.withResolvers<void>();
+      claimWakeups.set(claim, wake.resolve);
+      await Promise.race([previous, wake.promise, delay(VOICE_QUEUE_MAX_WAIT_MS)]);
+      if (abandonedClaims.has(claim)) {
+        logVoice('drop', text, 'late-drop');
+        return;
+      }
       if (epoch !== voiceEpoch || !ready || !ctx || ctx.state !== 'running') return;
       await delay(VOICE_QUEUE_GAP_MS);
+      if (abandonedClaims.has(claim)) {
+        logVoice('drop', text, 'late-drop');
+        return;
+      }
       if (epoch !== voiceEpoch || !ready || !ctx || ctx.state !== 'running') return;
     }
 
+    if (abandonedClaims.has(claim)) {
+      logVoice('drop', text, 'late-drop');
+      return;
+    }
+    options?.onHead?.();
+    if (abandonedClaims.has(claim)) {
+      logVoice('drop', text, 'late-drop');
+      return;
+    }
     const hash = voiceHash(voiceKey, text);
     const buffer = (await loadVoiceBuffer(hash)) ?? undefined;
     if (!buffer) return;
+    if (abandonedClaims.has(claim)) {
+      logVoice('drop', text, 'late-drop');
+      return;
+    }
     if (epoch !== voiceEpoch) return;
 
-    if (epoch !== voiceEpoch || !ready || !ctx) return;
+    if (!ready || !ctx) return;
     await startVoice(buffer, rate, options?.onStart, text);
   } finally {
     voiceClaims.delete(claim);
+    abandonedClaims.delete(claim);
+    claimWakeups.delete(claim);
     link.resolve();
     updateBgmDuck();
   }
 }
 
 /**
+ * The line's text has moved on before its clip started: drop this claim (queued or decoding) so
+ * it can never start later. A claim the audio channel has not taken yet is simply marked
+ * abandoned; one waiting behind another line is woken and bails at the next check.
+ */
+function abandonVoice(claim: object | undefined): void {
+  if (!claim) return;
+  abandonedClaims.add(claim);
+  // Wake a claim waiting behind the speaking line so it bails now instead of after that line.
+  claimWakeups.get(claim)?.();
+}
+
+/**
+ * True while `claim` is queued behind a line that is still speaking: its clip cannot start yet,
+ * so a late-start gate should wait for the line to reach the head instead of dropping it.
+ */
+function claimIsQueued(claim: object | undefined): boolean {
+  return !!claim && voiceClaims.has(claim) && activeVoice !== null;
+}
+
+/**
  * Stops the current line (its playVoice promise resolves) and drops every queued one. Used by an
- * explicit user skip, a screen change and a snapshot resync — never by an automatic hand-over.
+ * explicit user skip and a screen change — never by an automatic hand-over. A snapshot resync
+ * uses {@link resyncVoice} so its stop is logged as `resync`.
  */
 function stopVoice(reason: VoiceStopReason = 'other'): void {
   voiceEpoch += 1;
@@ -419,6 +487,18 @@ function stopVoice(reason: VoiceStopReason = 'other'): void {
 function cutVoice(reason: VoiceStopReason = 'player-advance'): void {
   voiceEpoch += 1;
   if (activeVoice) logVoice('cut', activeVoice.text, reason);
+  stopActiveVoice(VOICE_CUT_MS);
+  updateBgmDuck();
+}
+
+/**
+ * Snapshot / adopt-newest: the presentation of the discarded lines is gone, so the voice that
+ * belonged to them must not outlive it. Fades over {@link VOICE_CUT_MS} (no click) and drops
+ * every queued or abandoned claim so no discarded line can start afterwards.
+ */
+function resyncVoice(): void {
+  voiceEpoch += 1;
+  if (activeVoice) logVoice('cut', activeVoice.text, 'resync');
   stopActiveVoice(VOICE_CUT_MS);
   updateBgmDuck();
 }
@@ -643,6 +723,9 @@ export const Audio = {
   playChatter,
   stopVoice,
   cutVoice,
+  resyncVoice,
+  abandonVoice,
+  claimIsQueued,
   sfx,
   bgm,
   setVolume,
@@ -687,10 +770,18 @@ if (__QA_HOOKS__) {
  * Voice timeline for the text/voice sync probe. QA builds and dev only; the Pages build drops the
  * block, so a distributed app exposes no handle.
  */
-export type VoiceStopReason = 'player-advance' | 'skip' | 'setting' | 'leave' | 'other';
+export type VoiceStopReason =
+  | 'player-advance'
+  | 'skip'
+  | 'setting'
+  | 'leave'
+  | 'resync'
+  /** The line's text moved on before its clip could start: the clip is dropped, never played. */
+  | 'late-drop'
+  | 'other';
 interface VoiceLogEntry {
   at: number;
-  event: 'start' | 'end' | 'cut' | 'stop';
+  event: 'start' | 'end' | 'cut' | 'stop' | 'drop';
   /** First characters of the line, enough to match it in the fx log. */
   text: string;
   /** Why a stop/cut happened; absent on start/end. */

@@ -16,6 +16,7 @@ import { REALMS } from '../core/realm';
 import type { RealmId } from '../core/types';
 import { withDeployVersion } from './assetVersion';
 import { rememberWarmedUrl } from './serviceWorker';
+import { PIPER_SCENE_IMAGE } from './piperArt';
 import {
   CITY_TILE_IDS,
   COMMON_CITY_TILE_KINDS,
@@ -393,6 +394,12 @@ function idlePaths(): string[] {
   }
   for (const event of GAME_DATA.events) {
     if (event.image) urls.push(event.image.replace(/^assets\//, ''));
+  }
+  // 取り立て屋の場面絵（報告168）。示談・没収の 2 枚は上のイベント表で入るので、
+  // ここではルーレット・災害・善行・憑依のぶんだけを足す。
+  for (const path of Object.values(PIPER_SCENE_IMAGE)) {
+    const rel = path.replace(/^assets\//, '');
+    if (!urls.includes(rel)) urls.push(rel);
   }
   for (const npc of GAME_DATA.npcs) {
     if (npc.sprite) urls.push(npc.sprite.replace(/^assets\//, ''));

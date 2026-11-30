@@ -89,6 +89,11 @@ function flyTarget(cue: CardCue, ctx: FxCueContext): { x: number; y: number } {
 
 /** F13: a printed card flips in, the 発動！ seal lands, and it flies to the player. */
 export function playCardUse(cue: CardCue, ctx: FxCueContext): boolean | void {
+  // Only one F13 may exist. A card use that lands on the tail of the previous cut-in (or a
+  // replay seam) would otherwise stack a second card and mat; drop the old layers first.
+  for (const stale of document.querySelectorAll('.fx-card-cut, .fx-card-mat, .fx-card-veil')) {
+    stale.remove();
+  }
   const calm = ctx.profile.intensity === 'calm';
   const bounds = ctx.anchors.safeRect();
   const phone = bounds.width < 520;
@@ -115,6 +120,18 @@ export function playCardUse(cue: CardCue, ctx: FxCueContext): boolean | void {
   veil.style.top = `${bounds.top}px`;
   veil.style.width = `${bounds.width}px`;
   veil.style.height = `${bounds.height}px`;
+
+  // An opaque paper mat immediately behind the card. The 88% veil still lets canvas stamps
+  // and plaques show as a faint rounded ghost at the card's sides; the mat covers exactly
+  // that area without blacking out the whole board.
+  const padX = Math.max(32, Math.round(width * 0.15));
+  const padY = Math.max(24, Math.round(height * 0.07));
+  const mat = document.createElement('div');
+  mat.className = 'fx-card-mat';
+  mat.style.left = `${centerX}px`;
+  mat.style.top = `${centerY}px`;
+  mat.style.width = `${width + padX * 2}px`;
+  mat.style.height = `${height + padY * 2}px`;
 
   const card = document.createElement('div');
   card.className = `fx-card-cut${calm ? ' is-instant' : ''}`;
@@ -160,7 +177,7 @@ export function playCardUse(cue: CardCue, ctx: FxCueContext): boolean | void {
   seal.textContent = '発動！';
 
   card.append(rim, kind, art, name, sub, seal);
-  ctx.el.append(veil, card);
+  ctx.el.append(veil, mat, card);
 
   if (!calm) ctx.after(200, () => ctx.sfx(cardUseSfx(cue.cardId, cue.cardKind)));
   ctx.after(760, () => ctx.close());

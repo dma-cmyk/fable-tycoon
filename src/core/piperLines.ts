@@ -126,6 +126,8 @@ export const PIPER_DEAL_EVENT: GameEventDef = {
   id: PIPER_DEAL_EVENT_ID,
   title: '取り立て屋の示談',
   kind: 'fable',
+  // 舞台絵（報告168）。`src/ui/piperArt.ts` の場面表と同じファイル。
+  image: 'assets/events/piper-deal.webp',
   satireNote:
     '取り立て屋が「1回休み」の代わりに示談金を要求する、という完全創作のやり取りです。',
   weight: 0, // ニュースマス抽選には出ない（取り立て屋のいたずらからのみ開く）
@@ -160,6 +162,8 @@ export const PIPER_CONFISCATE_EVENT: GameEventDef = {
   id: PIPER_CONFISCATE_EVENT_ID,
   title: '取り立て屋の物件没収',
   kind: 'fable',
+  // 舞台絵（報告168）。`src/ui/piperArt.ts` の場面表と同じファイル。
+  image: 'assets/events/piper-seize.webp',
   satireNote:
     '取り立て屋が物件を差し出すか示談金を払うかを迫る、という完全創作のやり取りです。',
   weight: 0, // ニュースマス抽選には出ない（取り立て屋のいたずらからのみ開く）

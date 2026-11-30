@@ -3,12 +3,13 @@ import type { Effect, EventChoice, GameEventDef } from '../../core/types';
 import { peekCityTarget } from '../../core/cityMods';
 import { GAME_DATA } from '../../data/index';
 import { h } from '../dom';
+import { displayNumerals } from '../displayNumerals';
 import { describeEffect } from '../eventEffects';
 import { eventFootnoteText, splitChoiceDetail } from '../eventPanelNote';
 import { EVENT_IMAGE_IDS } from '../assetManifest';
 import { assetUrl, citiesById, KIND_ICON, KIND_JA } from '../format';
 import { eventVideoBlock } from './eventVideo';
-import { eventPaperVariant } from '../eventPaper';
+import { eventPaperVariant, type EventPaperVariant } from '../eventPaper';
 import { rubyName } from '../ruby';
 import { effectiveUiSettings } from '../settings';
 
@@ -46,6 +47,10 @@ export class EventPanel {
   private readonly effectSummary: HTMLElement;
   private readonly footnote: HTMLElement;
   private readonly choiceArea: HTMLElement;
+  /** 右カラム: 選択肢と元ネタを縦に積む（重ねない）。 */
+  private readonly rail: HTMLElement;
+  private readonly paperFlagTitle: HTMLElement;
+  private readonly paperFlagDate: HTMLElement;
   private readonly metaToggle: HTMLButtonElement;
   private readonly seasonBadge: HTMLElement;
   private event: GameEventDef | null = null;
@@ -149,6 +154,10 @@ export class EventPanel {
     this.footnote = h('p', { class: 'event-footnote' });
     this.prompt = h('p', { class: 'event-choose-prompt', text: 'どうする？' });
     this.choiceArea = h('div', { class: 'event-choice-area' }, this.prompt, this.choicesBanner, this.choicesHost);
+    // 選択肢と元ネタは同じ右カラムに「流れ」で積む。absolute で重ねない。
+    this.rail = h('div', { class: 'event-rail' }, this.choiceArea, this.metaBody);
+    this.paperFlagTitle = h('span', { class: 'event-paper-flag-title' });
+    this.paperFlagDate = h('span', { class: 'event-paper-flag-date' });
     this.metaToggle = h('button', {
       class: 'event-meta-toggle',
       text: '📚 元ネタ',
@@ -206,16 +215,13 @@ export class EventPanel {
         },
       },
       // 舞台の背景: 古い新聞の紙面。カードの後ろに敷き、文字はすべて抽象的な棒。
-      newspaperPage(),
+      newspaperPage(this.paperFlagTitle, this.paperFlagDate),
       this.card,
-      // 選択肢はスクロール領域の外。絵や長い説明と競合せず、常に押せる位置に残る。
-      this.choiceArea,
+      // 右カラム: 選択肢と元ネタを縦に積む。元ネタが長いときは中でスクロールする。
+      this.rail,
       // 自動適用イベントの効果は、絵の縦幅を削らないようカードの外に出す
       // （横長では余白のサイドシート、縦長ではカードの下）。
       this.effectSummary,
-      // 元ネタはカードの高さを変えないよう、レイアウトの外（position:fixed）に置く。
-      // カードの中に入れると、開いた瞬間に絵の枠が縦に潰れて左右に帯が出る。
-      this.metaBody,
       this.footnote,
     );
   }
@@ -230,11 +236,14 @@ export class EventPanel {
     this.chosen = false;
     this.open = true;
     // 前のイベントの紙面を引き継がない（表示前に切り替えるので白飛びしない）。
-    this.el.dataset.paper = eventPaperVariant(event);
+    const paperVariant = eventPaperVariant(event);
+    this.el.dataset.paper = paperVariant;
+    this.paperFlagTitle.textContent = PAPER_FLAG_TITLES[paperVariant];
+    this.paperFlagDate.textContent = `寓話暦 ${state.year}年 ${state.month}月 第1面`;
     this.el.hidden = false;
     this.el.classList.add('is-open');
     this.el.closest('.game-screen')?.classList.add('event-open');
-    this.titleEl.textContent = event.title;
+    this.titleEl.textContent = displayNumerals(event.title);
     this.heroKind.textContent = KIND_ICON[event.kind];
     // さくさく（fxSpeed >= 2）ではステージの開閉を短くする。設定が読めない環境
     // （単体テストの偽 DOM など）では既定の 250ms にしておく。
@@ -354,6 +363,7 @@ export class EventPanel {
       // The effect summary card + footnote already explain auto-application; a third
       // line here only padded the panel.
       this.choiceArea.classList.remove('is-fx-waiting');
+      this.choiceArea.classList.remove('is-waiting');
       this.el.classList.remove('is-choosing', 'is-intro');
       this.choicesHost.replaceChildren();
       this.choiceKey = '';
@@ -367,6 +377,8 @@ export class EventPanel {
     const waitingFx = this.fxPlaying && !this.chosen;
     const enabled = phaseActive && this.canAct && !this.chosen && (!waitingFx || this.earlyChoice);
     const actor = state.players[state.current];
+    const cpu = actor?.isCpu === true;
+    this.choiceArea.classList.toggle('is-waiting', !enabled);
     // Solo/local early pick keeps the choices bright while the intro plays.
     this.choiceArea.classList.toggle('is-fx-waiting', (waitingFx && !this.earlyChoice) || !phaseActive);
     // Phase A/B。ソロ/ローカル（earlyChoice）は導入の台詞中から選択肢を出す。
@@ -417,7 +429,7 @@ export class EventPanel {
     } else if (!this.canAct) {
       this.choicesBanner.hidden = false;
       this.choicesNote.hidden = false;
-      this.choicesNote.textContent = `${actor?.name ?? '手番のプレイヤー'} が選択しています…`;
+      this.choicesNote.textContent = `${cpu ? '🤖' : '⏳'} ${actor?.name ?? '手番のプレイヤー'} が選択中…`;
       this.choicesSkipBtn.hidden = true;
     } else {
       // Ready to pick: hide the waiting banner so choices stand out cleanly.
@@ -429,18 +441,10 @@ export class EventPanel {
   }
 
   /**
-   * 1 択ぶんの行。スマホでは「番号＋見出し＋1 行要約」のコンパクト表示にし、
-   * 「詳細」で効果テキスト全文を開閉する。PC は従来どおり全文を出したまま。
+   * 1 択ぶんの行。効果テキストは途中で切らず、`choiceDetailParts` の全行
+   * （効果・リスク）と都市チップをそのまま出す。行は伸び、右カラムがスクロールする。
    */
   private choiceButton(choice: EventChoice, index: number): HTMLElement {
-    const parts = splitChoiceDetail(choice.detail);
-    const summary = parts[0]?.text ?? choice.detail;
-    const full = h(
-      'span',
-      { class: 'event-choice-full' },
-      h('span', { class: 'event-choice-detail' }, ...choiceDetailParts(choice.detail)),
-      ...this.cityTargetChips(choice.effects),
-    );
     const button = h(
       'button',
       {
@@ -449,7 +453,7 @@ export class EventPanel {
           type: 'button',
           disabled: true,
           'data-choice-index': String(index),
-          'aria-label': `${index + 1}: ${choice.label}`,
+          'aria-label': `${index + 1}: ${choice.label} ${choice.detail}`,
           style: `--i:${index}`,
         },
         on: {
@@ -460,26 +464,12 @@ export class EventPanel {
       h(
         'span',
         { class: 'event-choice-main' },
-        h('span', { class: 'event-choice-label', text: choice.label }),
-        h('span', { class: 'event-choice-summary', text: summary }),
-        full,
+        h('span', { class: 'event-choice-label', text: displayNumerals(choice.label) }),
+        h('span', { class: 'event-choice-detail' }, ...choiceDetailParts(choice.detail)),
+        ...this.cityTargetChips(choice.effects),
       ),
     );
-    const more = h('button', {
-      class: 'event-choice-more',
-      text: '詳細',
-      attrs: { type: 'button', 'aria-expanded': 'false', 'aria-label': `${index + 1} の効果を詳しく見る` },
-      on: {
-        click: (event) => {
-          event.stopPropagation();
-          const open = !full.classList.contains('is-open');
-          full.classList.toggle('is-open', open);
-          more.setAttribute('aria-expanded', String(open));
-          more.textContent = open ? '閉じる' : '詳細';
-        },
-      },
-    });
-    return h('div', { class: 'event-choice-item' }, h('div', { class: 'event-choice-head' }, button, more));
+    return h('div', { class: 'event-choice-item' }, button);
   }
 
   /** 選択肢を確定する（クリックとタップ復旧の両方から呼ぶ）。 */
@@ -630,7 +620,7 @@ export class EventPanel {
     const chips = this.cityTargetChips(effects);
     this.effectSummary.replaceChildren(
       h('h4', { class: 'event-effect-title', text: '自動で適用される効果' }),
-      h('ul', { class: 'event-effect-list' }, ...effects.map((effect) => h('li', { text: describeEffect(effect) }))),
+      h('ul', { class: 'event-effect-list' }, ...effects.map((effect) => h('li', { text: displayNumerals(describeEffect(effect)) }))),
       ...chips,
     );
   }
@@ -641,7 +631,7 @@ export class EventPanel {
       parts.push(
         h('div', { class: 'event-meta-block' },
           h('h4', { text: '事実（風刺を含まない要約）' }),
-          h('p', { text: event.fact }),
+          h('p', { text: displayNumerals(event.fact) }),
         ),
       );
     }
@@ -653,7 +643,7 @@ export class EventPanel {
             'li',
             {},
             h('a', {
-              text: source.title,
+              text: displayNumerals(source.title),
               attrs: { href: source.url, target: '_blank', rel: 'noopener noreferrer' },
             }),
             source.date ? h('span', { class: 'muted', text: `（${source.date}）` }) : null,
@@ -667,7 +657,7 @@ export class EventPanel {
         'div',
         { class: 'event-meta-block' },
         h('h4', { text: 'どこが創作・誇張か' }),
-        h('p', { class: 'event-satire', text: event.satireNote }),
+        h('p', { class: 'event-satire', text: displayNumerals(event.satireNote) }),
       ),
     );
     parts.push(
@@ -704,7 +694,7 @@ function choiceDetailParts(detail: string): HTMLElement[] {
           : part.kind === 'risk'
             ? 'event-choice-risk'
             : 'event-choice-effect';
-    return h('span', { class: cls, text: part.text });
+    return h('span', { class: cls, text: displayNumerals(part.text) });
   });
 }
 
@@ -721,7 +711,7 @@ function seasonOf(month: number): { key: string; label: string; emoji: string } 
  * event-newsprint.svg（タイル）で、ここでは見出し帯と紙面の枠だけを組む。
  * イベントを開くたびではなくパネル生成時に一度だけ作る（開閉のコストを増やさない）。
  */
-function newspaperPage(): HTMLElement {
+function newspaperPage(flagTitle: HTMLElement, flagDate: HTMLElement): HTMLElement {
   return h(
     'div',
     { class: 'event-stage-paper', attrs: { 'aria-hidden': 'true' } },
@@ -731,7 +721,6 @@ function newspaperPage(): HTMLElement {
       h(
         'div',
         { class: 'event-paper-masthead' },
-        h('span', { class: 'event-paper-masthead-title' }),
         h('span', { class: 'event-paper-masthead-rule' }),
         h('span', { class: 'event-paper-masthead-date' }),
       ),
@@ -740,5 +729,17 @@ function newspaperPage(): HTMLElement {
     ),
     // 飾りは紙面の上・ビネットの上に重ねる（色と枠が暗く沈まないように）。
     h('div', { class: 'event-paper-motif' }),
+    // 題字は実際の文字。号外は赤帯の中、それ以外は紙面の上に出す。
+    h('div', { class: 'event-paper-flag' }, flagTitle, flagDate),
   );
 }
+
+/** 題字の見出し（variant ごと）。 */
+const PAPER_FLAG_TITLES: Record<EventPaperVariant, string> = {
+  default: '寓話経済新聞',
+  market: '寓話経済新聞　市場面',
+  extra: '寓話経済新聞　号外',
+  festive: '寓話経済新聞　祝祭面',
+  fable: '寓話物語新聞',
+  season: '寓話経済新聞　季節面',
+};

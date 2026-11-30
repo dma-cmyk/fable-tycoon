@@ -2,6 +2,7 @@ import type { PublicState } from '../../core/engine';
 import type {YearReport} from '../../core/types';
 import { avatar, h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
 import { Audio } from '../../audio/audio';
+import { displayNumerals } from '../displayNumerals';
 import { NARRATION } from '../../audio/narration';
 import { confettiBurst } from '../motion';
 import { revealYearEnd, type YearEndRevealHandle } from '../fx/fxYearEnd';
@@ -123,7 +124,7 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
         h('div', { class: 'yearend-year-label', text: '決 算' }),
         h('span', { class: 'badge badge-gold', text: finalYear ? '最終決算' : `全 ${yearsLabel(state.config.years)}` }),
       ),
-      h('p', { class: 'yearend-headline', text: report.headline }),
+      h('p', { class: 'yearend-headline', text: displayNumerals(report.headline) }),
       h(
         'section',
         { class: 'yearend-race-card' },

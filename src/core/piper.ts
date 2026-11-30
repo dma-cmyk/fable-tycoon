@@ -98,7 +98,7 @@ export function transferPiper(
   const keepForm = options.keepForm === true && state.piper.holder !== null;
   const level: 1 | 2 | 3 = keepForm ? state.piper.level : rollPiperForm(state);
   state.piper = { holder, level, heldTurns: 0 };
-  fx.push({ t: 'piper', holder, level, message });
+  fx.push({ t: 'piper', holder, level, message, scene: keepForm ? 'handover' : 'attach' });
   if (!keepForm) {
     // 新たに憑くときだけ変身ルーレットを回す。すれ違い・押し付けは姿がそのまま移動する。
     fx.push({ t: 'piper_roulette', holder, from: 1, to: level });

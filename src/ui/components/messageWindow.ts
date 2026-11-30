@@ -7,6 +7,7 @@ import {
   type WindowMetrics,
 } from '../messagePages';
 import { MessageCursor } from '../messageCursor';
+import { displayNumerals } from '../displayNumerals';
 import { h } from '../dom';
 import { motionReduced } from '../motion';
 import { tapWord } from '../pointer';
@@ -31,8 +32,14 @@ export interface MessageLine {
    * 標準/さくさく speech: the last page holds until the *bounded* voice promise settles, which the
    * caller caps at the reading time (about 9 characters/second, floor 0.8s). No extra tail pause —
    * the clip keeps playing behind the next beat, and the next line ducks it.
+   *
+   * With the round-166 invariant (text may not leave before its voice), a さくさく line that
+   * still has a voice playing when its reading time ends cuts that voice as it advances; the
+   * caller supplies {@link onHoldCut} for that (logged as a setting stop).
    */
   holdMs?: number;
+  /** Called when a hold-time advance leaves a line whose voice has not ended (さくさく only). */
+  onHoldCut?: () => void;
   /**
    * Reading floor for every page of this line (event sequences). Each page stays at least
    * `minMs`, or `perCharMs` per character, whichever is longer; on the last page the voice (when
@@ -84,6 +91,8 @@ export class MessageWindow {
   private lineToken = 0;
   /** Duration of the current hold, so the CSS progress bar can fill over it. */
   private holdMs = 0;
+  /** False while the current line's voice promise has not settled (for the text-leave guard). */
+  private voiceSettled = true;
   /** Fires after the bar has filled: the line is still waiting (its voice), keep the bar alive. */
   private holdIdleTimer = 0;
 
@@ -116,10 +125,13 @@ export class MessageWindow {
       h(
         'div',
         { class: 'msgwin-body' },
-        h('div', { class: 'msgwin-face' }, this.portrait, this.nameEl),
+        // The portrait is the face; the name lives above the text so a long speaker
+        // name gets the full text width instead of the 76 px portrait column.
+        h('div', { class: 'msgwin-face' }, this.portrait),
         h(
           'div',
           { class: 'msgwin-copy' },
+          this.nameEl,
           h('span', { class: 'msgwin-line' }, this.textEl),
           h('span', { class: 'msgwin-foot' }, this.pagerEl, this.nextEl),
         ),
@@ -182,8 +194,15 @@ export class MessageWindow {
     this.render();
   }
 
-  /** Finish the reveal, then page, then move to the next line. Bound to tap / Enter / Space. */
+  /**
+   * Automatic advance (timer / safety timeout). If the line's voice has not settled yet, the
+   * caller's `onHoldCut` stops it first: text never leaves while its voice is audible (報告166).
+   */
   advance(): void {
+    if (!this.voiceSettled) {
+      const line = this.cursor.current;
+      line?.onHoldCut?.();
+    }
     this.advanceInternal(false);
   }
 
@@ -300,13 +319,20 @@ export class MessageWindow {
     // even in the moment between two scheduled waits.
     this.nextEl.classList.add('is-ready');
     this.options.onStateChange?.();
-    this.pages = paginateText(line.text, charsPerPage(this.metrics()));
+    // 画面だけ数字をアラビア数字にする（報告書 169）。`line.text` は音声のキーなので触らない。
+    this.pages = paginateText(displayNumerals(line.text), charsPerPage(this.metrics()));
     this.pageIndex = 0;
     this.portrait.replaceChildren(
       line.sprite
         ? h('img', { attrs: { src: line.sprite, alt: '', draggable: 'false' } })
         : h('span', { class: 'msgwin-mic', text: '🎙️', attrs: { 'aria-hidden': 'true' } }),
     );
+    this.voiceSettled = !line.voiceDone;
+    if (line.voiceDone) {
+      void line.voiceDone.then(() => {
+        this.voiceSettled = true;
+      });
+    }
     this.nameEl.textContent = line.name;
     this.nameEl.style.setProperty('--msgwin-accent', line.color ?? '#ffd23f');
     this.el.dataset.speaker = line.speaker;

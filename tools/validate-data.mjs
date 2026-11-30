@@ -1161,6 +1161,30 @@ if (data['events.json'] !== undefined) {
   }
 }
 
+// ---------------------------------------------------------------- collector stage art
+// 取り立て屋の場面（示談・没収のイベント舞台、ルーレット・災害・善行・憑依のカード）は
+// events.json ではなく `src/ui/piperArt.ts` の表が絵を決める。表の全員が実在の
+// 800x450・16:9・100 KB 以下の webp を指していることをここで固定する（報告168）。
+{
+  const { PIPER_CONFISCATE_EVENT, PIPER_DEAL_EVENT } = await import('../src/core/piperLines.ts');
+  const { PIPER_SCENE_IMAGE } = await import('../src/ui/piperArt.ts');
+  const MAX_PIPER_BYTES = 100 * 1024;
+  const check = (p, path) => {
+    if (!isStr(path)) { err(p, 'must be a public-relative path'); return; }
+    const file = join(ROOT, 'public', path);
+    if (!existsSync(file)) { err(p, `file not found: public/${path}`); return; }
+    if (statSync(file).size > MAX_PIPER_BYTES) err(p, `must be <= 100 KB (${statSync(file).size} bytes)`);
+    const size = imageSize(file);
+    if (!size) { warn(p, `cannot read image size: ${path}`); return; }
+    const ratio = size.width / size.height;
+    if (Math.abs(ratio - 16 / 9) > IMAGE_ASPECT_TOL) err(p, `must be 16:9 (${size.width}x${size.height})`);
+    if (size.width !== 800 || size.height !== 450) warn(p, `expected 800x450, got ${size.width}x${size.height}`);
+  };
+  for (const [scene, path] of Object.entries(PIPER_SCENE_IMAGE)) check(`piperArt.${scene}`, path);
+  check('piper_deal.image', PIPER_DEAL_EVENT.image);
+  check('piper_confiscate.image', PIPER_CONFISCATE_EVENT.image);
+}
+
 // ---------------------------------------------------------------- effect / speaker validators
 function validateVoice(v, p) {
   if (!isObj(v)) { err(p, 'must be an object'); return; }

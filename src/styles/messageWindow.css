@@ -44,7 +44,7 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  width: 92px;
+  width: 76px;
 }
 
 .msgwin-portrait {
@@ -75,8 +75,10 @@
 }
 
 .msgwin-name {
-  max-width: 90px;
-  padding: 1px 8px;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 1px 9px 2px;
   border-radius: 99px;
   /* Fixed dark plate + white text keeps WCAG AA (≈13:1) for every character accent;
      the accent itself stays visible as the border. */
@@ -85,10 +87,14 @@
   color: #ffffff;
   font-size: 11px;
   font-weight: 800;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
+  text-align: left;
+  /* Speaker names are never abbreviated: the ribbon takes the full text-column
+     width and wraps to as many lines as the longest name needs. */
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .msgwin-copy {
@@ -158,24 +164,23 @@
   }
 
   .msgwin-body {
-    gap: 8px;
-    padding: 7px 10px 7px 7px;
+    gap: 4px;
+    padding: 5px 7px 5px 5px;
     min-height: 82px;
   }
 
   .msgwin-face {
-    width: 76px;
+    width: 50px;
   }
 
   .msgwin-name {
-    max-width: 76px;
-    padding: 1px 4px;
-    font-size: 9.5px;
+    padding: 1px 6px 2px;
+    font-size: 11px;
   }
 
   .msgwin-portrait {
-    width: 56px;
-    height: 54px;
+    width: 48px;
+    height: 46px;
   }
 
   .msgwin-text {
@@ -209,13 +214,12 @@
   }
 
   .msgwin-face {
-    width: 76px;
+    width: 52px;
   }
 
   .msgwin-name {
-    max-width: 76px;
-    padding: 1px 4px;
-    font-size: 9.5px;
+    padding: 1px 6px 2px;
+    font-size: 11px;
   }
 
   .msgwin-text {
@@ -259,12 +263,12 @@
 
   .game-screen.event-open .msgwin-body {
     min-height: 96px;
-    padding: 8px 12px 8px 8px;
+    padding: 6px 8px 6px 6px;
   }
 }
 
 /* 横向き: 台詞ウィンドウは右半分（左は絵）。 */
-@media (max-height: 520px) and (min-width: 700px) {
+@media (max-height: 520px) and (min-width: 600px) {
   .game-screen.event-open .msgwin,
   .game-screen.event-open:has(.msgwin) .msgwin {
     left: calc(46% + 14px);
@@ -424,14 +428,36 @@ spoken-line window. On phones those panels sit at the same bottom band, so the w
   }
 }
 
-/* 物件購入の台詞: 購入シートより前（z-index 96 > modal 90）に出しつつ、シート下端の
-   購入ボタンを覆わないよう上段へ。上段の窓自体だけタップで送れるようにし、それ以外の
-   シート操作は下へ通す（窓の矩形の外は従来どおりシートが受け取る）。 */
+/* 物件購入の台詞: 通常のメッセージ窓と同じ下端位置に出す（報告166）。購入シートは
+   `--msgwin-reserve` のぶん下に余白を取り、行がシートのボタンや行に重ならないようにする。
+   窓の矩形の中だけタップで送れ、外側は従来どおりシートが受け取る。 */
 .msgwin.is-over-sheet {
-  top: calc(10px + var(--safe-top));
-  bottom: auto;
+  top: auto;
+  bottom: calc(16px + var(--safe-bottom));
+  left: 50%;
+  right: auto;
+  width: min(740px, calc(100vw - 210px));
+  transform: translateX(-50%);
   pointer-events: auto;
   cursor: pointer;
+}
+
+/* 予約帯の既定値（PC / phone / landscape）。実際の窓の高さがこれを超えた場合だけ
+   game.ts が `--msgwin-reserve` を引き上げる。 */
+:root {
+  --msgwin-reserve: 170px;
+}
+
+@media (max-width: 899px) {
+  :root {
+    --msgwin-reserve: 160px;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 700px) {
+  :root {
+    --msgwin-reserve: 110px;
+  }
 }
 
 @media (max-width: 899px) {
@@ -440,5 +466,23 @@ spoken-line window. On phones those panels sit at the same bottom band, so the w
     right: calc(8px + var(--safe-right));
     width: auto;
     transform: none;
+    bottom: calc(14px + var(--safe-bottom));
   }
+}
+
+/* 購入シート / ショップが開いている間は、下端にメッセージ窓の帯を予約する。
+   `--msgwin-reserve` は game.ts が窓の実測高さから設定する（行の有無で高さが変わっても
+   シートが跳ねないよう、開いている間は常に確保する）。 */
+.app-root.reserve-msgwin .modal-backdrop {
+  padding-bottom: calc(18px + var(--msgwin-reserve, 0px) + var(--safe-bottom));
+}
+
+/* パネルは予約帯を引いた高さに収める（中のスクロール領域は従来どおり `.city-sheet` /
+   `.shop-scroll` が持つ）。 */
+.app-root.reserve-msgwin:has(.city-modal) .city-modal.modal-panel {
+  height: min(90dvh, 860px, calc(100dvh - var(--msgwin-reserve, 0px) - 40px - var(--safe-top) - var(--safe-bottom)));
+}
+
+.app-root.reserve-msgwin:has(.shop-modal) .shop-modal.modal-panel {
+  height: min(90dvh, 900px, calc(100dvh - var(--msgwin-reserve, 0px) - 40px - var(--safe-top) - var(--safe-bottom)));
 }

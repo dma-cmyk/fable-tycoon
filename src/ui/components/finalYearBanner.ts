@@ -3,6 +3,7 @@
 
 import { Audio } from '../../audio/audio';
 import { h } from '../dom';
+import { displayNumerals } from '../displayNumerals';
 import { motionReduced } from '../motion';
 import { tapWord } from '../pointer';
 import { finalYearExtras } from '../fx/fxCeremony';
@@ -54,7 +55,7 @@ export function showFinalYearBanner(options: FinalYearBannerOptions): FinalYearB
       ),
     ),
   );
-  const caption = h('p', { class: 'final-year-caption', text: options.narration });
+  const caption = h('p', { class: 'final-year-caption', text: displayNumerals(options.narration) });
   const root = h(
     'div',
     {

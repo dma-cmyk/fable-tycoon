@@ -4,6 +4,10 @@
 //   piper_roulette  … 3 体の肖像ルーレットが回って止まる（憑依・変身・月替わり）
 //   piper_disaster  … キングの大災害。赤フラッシュ + 画面揺れ + 巨大タイトル + 被害額のカウントアップ
 //   piper_gift      … 気まぐれな善行。キラキラのカードで風刺タイトルと獲得額
+//   piper (fx)      … 憑依・押し付けの舞台絵（報告168。`showScene()`）
+//
+// 大災害・善行・憑依の「場面絵」はイベント舞台と同じ 800×450 の絵を
+// `src/ui/piperArt.ts` の表から引く（16:9 の枠を固定して、文字で縮まないようにする）。
 //
 // どの演出も `PlaybackControl.wait()` の予算内で必ず終わる。実時間の内訳は
 // `FX_MS[fx.t] / control.speed` から計算し、`onSkip` でタイマーと DOM を必ず片付ける。
@@ -15,6 +19,13 @@ import { FX_MS } from '../../net/session-types';
 import { h } from '../dom';
 import { animateCounter, motionReduced } from '../motion';
 import { assetUrl, formatOkuShort } from '../format';
+import { prefetchEventArt } from '../assetPreload';
+import {
+  piperDisasterScene,
+  piperGiftScene,
+  piperScenePath,
+  type PiperSceneKey,
+} from '../piperArt';
 
 /** FxPlayer の PlaybackControl のうち、この部品が使う面だけ。 */
 export interface PiperShowControl {
@@ -70,6 +81,13 @@ export class PiperShow {
   private readonly giftTitle: HTMLElement;
   private readonly giftAmount: HTMLElement;
   private readonly giftNote: HTMLElement;
+  /** 憑依・押し付けの場面絵（メッセージウィンドウに重ねない小さな舞台）。 */
+  private readonly scene: HTMLElement;
+  private readonly sceneImg: HTMLImageElement;
+  private readonly sceneKicker: HTMLElement;
+  /** 大災害・善行カードの 16:9 の場面絵。文字が増えても枠は縮まない。 */
+  private readonly disasterArt: HTMLImageElement;
+  private readonly giftArt: HTMLImageElement;
   private timers = new Set<ReturnType<typeof globalThis.setTimeout>>();
   private disposed = false;
 
@@ -91,6 +109,23 @@ export class PiperShow {
       return { level: form.level as 1 | 2 | 3, root };
     });
     this.reel = h('div', { class: 'piper-show-reel' }, ...this.cells.map((cell) => cell.root));
+    const artImg = (cls: string): HTMLImageElement =>
+      h('img', {
+        class: cls,
+        attrs: { alt: '', draggable: 'false', hidden: 'hidden' },
+        // 絵が欠けても壊れた画像アイコンを出さない（カードのアイコンが残る）。
+        on: { error: (event) => { (event.currentTarget as HTMLImageElement).hidden = true; } },
+      });
+    this.disasterArt = artImg('piper-show-art piper-show-disaster-art');
+    this.giftArt = artImg('piper-show-art piper-show-gift-art');
+    this.sceneImg = artImg('piper-show-scene-img');
+    this.sceneKicker = h('span', { class: 'piper-show-scene-kicker' });
+    this.scene = h(
+      'div',
+      { class: 'piper-show-scene', attrs: { hidden: 'hidden' } },
+      this.sceneImg,
+      this.sceneKicker,
+    );
     this.panel = h(
       'div',
       { class: 'piper-show-panel' },
@@ -121,6 +156,7 @@ export class PiperShow {
       h(
         'div',
         { class: 'piper-show-disaster-card' },
+        this.disasterArt,
         this.disasterIcon,
         h('span', { class: 'piper-show-disaster-kicker', text: 'キング取り立て屋の大災害' }),
         this.disasterTitle,
@@ -136,16 +172,50 @@ export class PiperShow {
     this.gift = h(
       'div',
       { class: 'piper-show-gift' },
-      h('div', { class: 'piper-show-gift-card' }, this.giftIcon, this.giftTitle, this.giftAmount, this.giftNote),
+      h(
+        'div',
+        { class: 'piper-show-gift-card' },
+        this.giftArt,
+        this.giftIcon,
+        this.giftTitle,
+        this.giftAmount,
+        this.giftNote,
+      ),
     );
 
     this.el = h(
       'div',
       { class: 'piper-show', attrs: { hidden: 'hidden', 'aria-live': 'polite' } },
+      this.scene,
       this.panel,
       this.disaster,
       this.gift,
     );
+  }
+
+  /** 場面絵を差し替える。同じ絵は再取得しない（`prefetchEventArt` が共有する）。 */
+  private setArt(img: HTMLImageElement, scene: PiperSceneKey): void {
+    const path = piperScenePath(scene);
+    prefetchEventArt(path);
+    img.hidden = false;
+    img.src = assetUrl(path);
+  }
+
+  /**
+   * 憑依・押し付け・手切れ金の舞台絵。メッセージウィンドウの上の空きに出す
+   * （ルーレット・災害・善行のカードとは同時に出さない）。
+   */
+  showScene(scene: PiperSceneKey, kicker: string): void {
+    this.reset();
+    this.setArt(this.sceneImg, scene);
+    this.sceneKicker.textContent = kicker;
+    this.scene.hidden = false;
+    this.el.hidden = false;
+    this.el.dataset.kind = 'scene';
+  }
+
+  hideScene(): void {
+    this.scene.hidden = true;
   }
 
   /** 変身ルーレットを回して `fx.to` で止める。 */
@@ -229,6 +299,7 @@ export class PiperShow {
     this.el.hidden = false;
     this.el.dataset.kind = 'disaster';
     this.disaster.hidden = false;
+    this.setArt(this.disasterArt, piperDisasterScene(fx.kind));
     this.disasterIcon.textContent = DISASTER_ICON[fx.kind] ?? '👑';
     this.disasterTitle.textContent = fx.title;
     this.disasterAmount.dataset.negative = 'true';
@@ -275,6 +346,7 @@ export class PiperShow {
     this.el.hidden = false;
     this.el.dataset.kind = 'gift';
     this.gift.hidden = false;
+    this.setArt(this.giftArt, piperGiftScene());
     this.giftIcon.textContent = GIFT_ICON[fx.title] ?? '🎁';
     this.giftTitle.textContent = fx.title;
     this.giftAmount.textContent = `+${formatOkuShort(fx.amount)}`;
@@ -334,5 +406,6 @@ export class PiperShow {
     this.panel.hidden = true;
     this.disaster.hidden = true;
     this.gift.hidden = true;
+    this.scene.hidden = true;
   }
 }

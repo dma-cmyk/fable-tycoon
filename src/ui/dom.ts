@@ -1,4 +1,5 @@
 import { withDeployVersion } from './assetVersion';
+import { displayNumerals } from './displayNumerals';
 
 /** Tiny DOM builder + modal/toast hosts. No framework, no virtual DOM. */
 
@@ -417,15 +418,17 @@ export class ToastHost {
   }
 
   show(text: string, tone: ToastTone = 'info', ms = 2600): void {
+    // トーストは名前・金額・枚数を運ぶ。画面だけアラビア数字にそろえる（報告書 169）。
+    const shown = displayNumerals(text);
     if (this.held) {
-      this.pending.push({ text, tone, ms });
+      this.pending.push({ text: shown, tone, ms });
       this.trimPending();
       return;
     }
     const node = h('div', {
       class: `toast toast-${tone}`,
       role: 'status',
-      text,
+      text: shown,
     });
     this.el.append(node);
     while (this.el.childElementCount > 4) this.el.firstElementChild?.remove();

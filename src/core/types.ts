@@ -516,6 +516,12 @@ export type Action =
    */
   | { t: 'end_game'; mode: 'final_year' | 'now' };
 
+/**
+ * 取り立て屋の `piper` fx がどの場面か。UI はこの値で舞台絵を選ぶ（報告168）。
+ * 憑依=新しい持ち主に憑いた / 押し付け=すれ違い・笛の押し付け・イベントで移った。
+ */
+export type PiperFxScene = 'attach' | 'handover';
+
 /** Presentation effects emitted by the engine, played in order by the UI. */
 export type Fx =
   | { t: 'turn'; playerId: number }
@@ -535,7 +541,7 @@ export type Fx =
   | { t: 'event_close' }
   | { t: 'goal'; playerId: number; cityId: string; bonus: number }
   | { t: 'destination'; cityId: string }
-  | { t: 'piper'; holder: number | null; level: number; message: string }
+  | { t: 'piper'; holder: number | null; level: number; message: string; scene?: PiperFxScene }
   | { t: 'industry'; industry: Industry; mult: number; label: string }
   | { t: 'skip'; playerId: number }
   | { t: 'month'; year: number; month: number }

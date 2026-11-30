@@ -128,6 +128,7 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
               'span',
               { class: 'shop-hand-main' },
               h('span', { class: 'shop-hand-name', text: card.name }),
+              h('span', { class: 'shop-hand-desc', text: card.desc }),
               h('span', { class: 'shop-hand-meta muted', text: `売値 ${formatOku(sellPrice(card))} ×${count}` }),
             ),
             h('button', {

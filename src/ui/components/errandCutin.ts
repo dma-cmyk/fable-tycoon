@@ -7,6 +7,7 @@ import type { Character, Fx } from '../../core/types';
 import { Audio } from '../../audio/audio';
 import { FX_MS } from '../../net/session-types';
 import { h } from '../dom';
+import { displayNumerals } from '../displayNumerals';
 import { characterSprite, formatOku } from '../format';
 import { motionReduced } from '../motion';
 import '../../styles/errand.css';
@@ -84,7 +85,7 @@ export function showErrandCutin(options: ErrandCutinOptions): ErrandCutinHandle 
           meta,
         ),
       ),
-      h('p', { class: 'errand-cutin-line', text: options.narration }),
+      h('p', { class: 'errand-cutin-line', text: displayNumerals(options.narration) }),
     ),
   );
 

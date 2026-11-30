@@ -2076,7 +2076,7 @@
 }
 
 .paper .shop-card-desc {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .paper .shop-price-tag {
@@ -2168,7 +2168,13 @@
 }
 
 .paper .card-item-desc {
-  color: var(--ink-4);
+  color: var(--ink-3);
+}
+
+.paper .card-use-desc,
+.paper .modal-body .card-use-desc,
+.paper .shop-hand-desc {
+  color: var(--ink-3);
 }
 
 .paper .badge-kind {
@@ -2752,8 +2758,16 @@
     margin: 6px 8px 0;
   }
 
+  .paper .msgwin-face {
+    background-size: 52px auto;
+  }
+
+  .paper .msgwin-body {
+    gap: 4px;
+  }
+
   .paper .msgwin-name {
-    max-width: 82px;
+    max-width: 100%;
   }
 
   .paper .modal-panel {

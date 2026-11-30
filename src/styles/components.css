@@ -1080,10 +1080,7 @@
 }
 
 .card-use-desc {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+  color: var(--ink-3, #57442f);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -1660,25 +1657,191 @@
   font-size: 9.5px;
 }
 
-.info-log {
-  max-height: 190px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  font-size: 11.5px;
-}
-
-.info-log-line {
-  margin: 2px 0;
-  padding: 2px 0;
-  border-bottom: 1px dotted #eee4cc;
-  line-height: 1.5;
-}
-
 .info-footnote {
   margin: 0;
   font-size: 10.5px;
   text-align: right;
+}
+
+/* ---- 情報ログ（報告 164） ------------------------------------------------
+   1 行 = 1 つの行動。左の色帯で分類、金額は + / ▲ を色分けする。色は
+   theme-paper のインクに合わせ、本文と同じ紙の上で 4.5:1 以上を満たす濃さにする
+   （--log-plus #3f5a20 は 6.4:1、--log-minus #9c2a1d は 6.6:1、本文 --ink-0 は 14:1）。 */
+.info-log-section {
+  --log-ink: #241a12;
+  --log-sub: #57442f;
+  --log-plus: #3f5a20;
+  --log-minus: #9c2a1d;
+  --log-band-money: #b07f17;
+  --log-band-property: #3d6b8c;
+  --log-band-card: #7a4f9e;
+  --log-band-event: #2c7474;
+  --log-band-talk: #94805f;
+}
+
+.log-filters {
+  position: sticky;
+  top: -1px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+  padding: 4px 0 6px;
+  background: var(--paper-0, #f7efdd);
+}
+
+.log-filter {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1.5px solid rgba(43, 33, 24, 0.34);
+  border-radius: 3px;
+  background: var(--paper-2, #efe2c4);
+  color: var(--log-sub, #57442f);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.log-filter[aria-pressed='true'] {
+  border-color: #241a12;
+  background: var(--paper-0, #f7efdd);
+  color: var(--log-ink, #241a12);
+  box-shadow: inset 0 -3px 0 #d9a62e;
+}
+
+.log-filter:focus-visible {
+  outline: 3px solid #b07f17;
+  outline-offset: 2px;
+}
+
+.log-summary {
+  margin: 0 0 6px;
+  padding-left: 2px;
+  font-size: 10.5px;
+}
+
+.log-empty {
+  margin: 4px 0;
+  font-size: 11.5px;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-turn {
+  margin: 10px 0 4px;
+  padding: 3px 6px;
+  border-top: 1.5px solid rgba(43, 33, 24, 0.44);
+  border-bottom: 1px solid rgba(43, 33, 24, 0.16);
+  background: rgba(43, 33, 24, 0.06);
+  color: var(--log-ink, #241a12);
+  font-family: var(--font-heading, inherit);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.log-turn:first-child {
+  margin-top: 0;
+}
+
+.log-row {
+  position: relative;
+  display: flex;
+  gap: 7px;
+  padding: 5px 6px 5px 9px;
+  border-bottom: 1px dotted rgba(43, 33, 24, 0.2);
+}
+
+.log-row.is-mine {
+  background: rgba(217, 166, 46, 0.14);
+}
+
+.log-row.is-talk {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  opacity: 0.92;
+}
+
+.log-row-band {
+  flex: 0 0 auto;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--log-band-talk, #94805f);
+}
+
+.log-money .log-row-band { background: var(--log-band-money, #b07f17); }
+.log-property .log-row-band { background: var(--log-band-property, #3d6b8c); }
+.log-card .log-row-band { background: var(--log-band-card, #7a4f9e); }
+.log-event .log-row-band { background: var(--log-band-event, #2c7474); }
+
+.log-row-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.log-row-text {
+  margin: 0;
+  color: var(--log-ink, #241a12);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.log-row.is-talk .log-row-text {
+  color: var(--log-sub, #57442f);
+  font-size: 11.5px;
+}
+
+.log-row.is-mine .log-row-text {
+  font-weight: 700;
+}
+
+.log-row-detail {
+  margin: 2px 0 0;
+  color: var(--log-sub, #57442f);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.log-row-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 3px 0 0;
+}
+
+.log-amount {
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--log-sub, #57442f);
+}
+
+.log-amount.is-plus { color: var(--log-plus, #3f5a20); }
+.log-amount.is-minus { color: var(--log-minus, #9c2a1d); }
+.log-amount.is-mine { text-decoration: underline; text-decoration-thickness: 1.5px; }
+
+@media (max-width: 460px) {
+  .log-filter {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .log-row-text {
+    font-size: 11.5px;
+  }
 }
 
 /* ---------------------------------------------------------------- city sheet */
@@ -4001,10 +4164,6 @@
 
   .catalog-list {
     max-height: none;
-  }
-
-  .info-log {
-    max-height: 240px;
   }
 
   .target-list,

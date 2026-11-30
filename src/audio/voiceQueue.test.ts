@@ -335,6 +335,66 @@ describe('bgm lifecycle', () => {
     await Promise.all([first, skipped, next]);
   });
 
+  it('abandonVoice drops a queued line so it never starts afterwards', async () => {
+    const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(40), 'npc:piper1': 'い'.repeat(40) });
+    Audio.unlock();
+    const first = Audio.playVoice('narrator', 'あ'.repeat(40), {});
+    await advance(at.ctx, 40);
+    const startedBefore = nonScratchSources(at.ctx).length;
+    const claim = {};
+    const queued = Audio.playVoice('npc:piper1', 'い'.repeat(40), { claim });
+    await advance(at.ctx, 20);
+    // The text moved on: this line's clip must never be heard.
+    Audio.abandonVoice(claim);
+    await Promise.all([queued, (async () => { await advance(at.ctx, 5000); })()]);
+    expect(nonScratchSources(at.ctx).length).toBe(startedBefore);
+    expect(at.ctx.sources.some((s) => String(s.buffer?.duration ?? '') === '0.5')).toBe(false);
+    Audio.stopVoice();
+    await first;
+  });
+
+  it('abandonVoice marks a claim before playVoice starts it', async () => {
+    const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(10) });
+    Audio.unlock();
+    const baseline = nonScratchSources(at.ctx).length;
+    const claim = {};
+    Audio.abandonVoice(claim);
+    await Audio.playVoice('narrator', 'あ'.repeat(10), { claim });
+    await advance(at.ctx, 300);
+    expect(nonScratchSources(at.ctx).filter((s) => s.started)).toHaveLength(baseline);
+  });
+
+  it('claimIsQueued is true only while another line is speaking', async () => {
+    const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(40), 'npc:piper1': 'い'.repeat(40) });
+    Audio.unlock();
+    const first = Audio.playVoice('narrator', 'あ'.repeat(40), {});
+    await advance(at.ctx, 40);
+    const claim = {};
+    const queued = Audio.playVoice('npc:piper1', 'い'.repeat(40), { claim });
+    await advance(at.ctx, 20);
+    expect(Audio.claimIsQueued(claim)).toBe(true);
+    Audio.stopVoice();
+    await Promise.all([first, queued]);
+    expect(Audio.claimIsQueued(claim)).toBe(false);
+  });
+
+  it('resyncVoice fades the speaking line and drops the queue', async () => {
+    const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(40), 'npc:piper1': 'い'.repeat(40) });
+    Audio.unlock();
+    const baseline = nonScratchSources(at.ctx).length;
+    const first = Audio.playVoice('narrator', 'あ'.repeat(40), {});
+    await advance(at.ctx, 50);
+    const speaking = nonScratchSources(at.ctx).at(-1);
+    const claim = {};
+    const queued = Audio.playVoice('npc:piper1', 'い'.repeat(40), { claim });
+    Audio.resyncVoice();
+    await advance(at.ctx, 400);
+    expect(speaking?.stopRequested).toBe(true);
+    expect(nonScratchSources(at.ctx).filter((s) => s.started)).toHaveLength(baseline + 1);
+    Audio.stopVoice();
+    await Promise.all([first, queued]);
+  });
+
   it('prepareVoice decodes once and playback reuses it without another fetch', async () => {
     const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(10) });
     Audio.unlock();

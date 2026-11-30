@@ -91,7 +91,8 @@
   transition: opacity var(--stage-ms, 250ms) ease;
   /* 絵の幅: 画面の高さから「絵以外」を引いた 16:9。 */
   --stage-w: min(1100px, 92vw, calc((100dvh - 386px) * 16 / 9));
-  --stage-msgwin: 132px;
+  /* 台詞ウィンドウ（2 行の名前札を含む実高）＋余白。 */
+  --stage-msgwin: 150px;
 }
 
 .event-panel.is-open {
@@ -392,17 +393,38 @@
   display: none;
 }
 
+/* 右カラム: 選択肢と元ネタを縦に積む（絶対配置で重ねない）。 */
+.event-panel .event-rail {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: var(--stage-w);
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: none;
+}
+
+.event-panel .event-rail > * {
+  pointer-events: auto;
+}
+
 /* ---------------------------------------------------------------- 選択肢シート */
 
 .event-panel .event-choice-area {
   display: none;
-  flex: 0 1 auto;
-  width: min(900px, calc(100vw - 24px));
-  max-height: 22dvh;
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: none;
   min-height: 0;
-  margin: 0 auto;
+  margin: 0;
   padding: 10px 12px 12px;
-  overflow-y: auto;
+  overflow: visible;
   overscroll-behavior: contain;
   border: 2px solid rgba(255, 210, 63, 0.55);
   border-radius: 16px;
@@ -434,17 +456,14 @@
   margin-top: 7px;
 }
 
-.event-panel .event-choice-head {
-  display: flex;
-  gap: 7px;
-  align-items: stretch;
-}
-
 .event-panel .event-choice {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 54px;
   padding: 7px 10px;
+  text-align: left;
+  white-space: normal;
+  overflow: visible;
   /* 再描画のたびに opacity 0 から入り直すと「行が空」に見えるのでアニメは使わない。 */
   animation: none;
 }
@@ -453,60 +472,56 @@
   font-size: 14.5px;
 }
 
-.event-panel .event-choice-summary {
+/* 効果テキストは途中で切らない。choiceDetailParts の全行をブロックで出す。 */
+.event-panel .event-choice-detail {
   display: block;
-  margin-top: 1px;
-  font-size: 11.5px;
-  line-height: 1.35;
-  color: #6b6350;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.event-panel .event-choice-more {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 50px;
-  min-height: 54px;
-  border-radius: 11px;
-  border: 2px solid rgba(255, 210, 63, 0.75);
-  background: rgba(255, 210, 63, 0.14);
-  color: var(--gold-pale, #ffe9b0);
-  font-size: 11.5px;
-  font-weight: 800;
-}
-
-.event-panel .event-choice-full {
-  display: none;
-  margin-top: 4px;
-}
-
-.event-panel .event-choice-full.is-open {
-  display: block;
-}
-
-.event-panel .event-choice-item:has(.event-choice-full.is-open) .event-choice-summary {
-  display: none;
-}
-
-.event-panel .event-choice-full .event-choice-detail {
-  display: block;
+  margin-top: 3px;
   font-size: 12px;
   line-height: 1.45;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
-/* スクロールできることが分かる下端のフェード。 */
-.event-panel .event-choice-area::after {
-  content: '';
-  position: sticky;
-  bottom: -12px;
+.event-panel .event-choice-detail > span {
   display: block;
-  height: 16px;
-  margin: 0 -12px -12px;
-  background: linear-gradient(0deg, rgba(5, 14, 32, 0.985), rgba(5, 14, 32, 0));
-  pointer-events: none;
+}
+
+/* 他のプレイヤー／CPU が選んでいる間も、選択肢の文字は薄くしない。
+   操作できないことは「選択中」の見出しと、hover しないことで示す。 */
+.event-panel .event-choice:disabled,
+.event-panel .event-choice-area.is-fx-waiting .event-choice:disabled {
+  opacity: 1;
+  filter: none;
+  cursor: default;
+  border-color: var(--ink-3, #6b5a44);
+  border-style: solid;
+  background-color: var(--paper-2, #f3e9d2);
+  background-image: var(--paper-tex);
+  color: var(--ink-0, #241a12);
+  box-shadow: none;
+  transform: none;
+}
+
+.event-panel .event-choice:disabled .event-choice-label,
+.event-panel .event-choice:disabled .event-choice-detail,
+.event-panel .event-choice:disabled .event-choice-num {
+  color: var(--ink-0, #241a12);
+}
+
+/* CPU／他プレイヤーの「選択中」を選択肢シートの見出しとして明示する。 */
+.paper .event-panel .event-choice-area.is-waiting .event-choices-banner {
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-0);
+}
+
+.paper .event-panel .event-choice-area.is-waiting .event-choices-banner .event-choices-note {
+  color: var(--ink-0);
+  font-weight: 800;
+  font-size: 12px;
 }
 
 .event-panel .event-choices-banner {
@@ -529,8 +544,8 @@
   }
 
   .event-panel.is-choosing .event-choice-area {
-    flex: 0 1 auto;
-    max-height: 70dvh;
+    flex: 0 0 auto;
+    max-height: none;
   }
 }
 
@@ -541,18 +556,8 @@
     padding: 4px 9px;
   }
 
-  .event-panel .event-choice-more {
-    width: 46px;
-    min-height: 46px;
-    font-size: 11px;
-  }
-
   .event-panel .event-choice-label {
     font-size: 13px;
-  }
-
-  .event-panel .event-choice-summary {
-    font-size: 10.5px;
   }
 
   .event-panel .event-choose-prompt {
@@ -584,7 +589,7 @@
   }
 
   .event-panel .event-choice-area {
-    max-height: 46dvh;
+    max-height: none;
   }
 
   .event-panel .event-ribbon {
@@ -613,12 +618,12 @@
   }
 
   .event-panel .event-meta-body {
-    max-height: 26vh;
+    max-height: none;
   }
 
   .event-panel .event-choice-area {
     width: calc(100vw - 12px);
-    max-height: 46dvh;
+    max-height: none;
     padding: 8px 10px 10px;
     border-radius: 14px;
   }
@@ -630,21 +635,6 @@
 
   .event-panel .event-choice-label {
     font-size: 14px;
-  }
-
-  .event-panel .event-choice-summary {
-    font-size: 11px;
-  }
-
-  .event-panel .event-choice-more {
-    width: 46px;
-    min-height: 52px;
-    font-size: 11px;
-  }
-
-  .event-panel .event-choice-area::after {
-    bottom: -10px;
-    margin: 0 -10px -10px;
   }
 
   /* 「タップでスキップ」は台詞ウィンドウのすぐ上へ（重ねない・DOM 上は残す）。 */
@@ -667,17 +657,9 @@
     padding: 6px 8px 8px;
   }
 
-  .event-panel.is-intro .event-choice-summary {
-    display: none;
-  }
-
   .event-panel.is-intro .event-choice {
     min-height: 42px;
     padding: 3px 9px;
-  }
-
-  .event-panel.is-intro .event-choice-more {
-    min-height: 42px;
   }
 
   .event-panel.is-intro .event-choice-item + .event-choice-item {
@@ -732,7 +714,7 @@
 
 /* ---------------------------------------------------------------- スマホ横 */
 
-@media (max-height: 520px) and (min-width: 700px) {
+@media (max-height: 520px) and (min-width: 600px) {
   /* 左: 絵カード（絵＋タイトル＋出典チップ）/ 右: 台詞と選択肢。 */
   .event-panel,
   .event-panel.is-compact {
@@ -850,30 +832,11 @@
     margin-top: 5px;
   }
 
-  .event-panel .event-choice-head {
-    gap: 5px;
-  }
-
-  .event-panel .event-choice {
-    min-height: 44px;
-    padding: 4px 8px;
-  }
-
   .event-panel .event-choice-label {
     font-size: 12.5px;
   }
 
-  .event-panel .event-choice-summary {
-    font-size: 10.5px;
-  }
-
-  .event-panel .event-choice-more {
-    width: 42px;
-    min-height: 44px;
-    font-size: 10.5px;
-  }
-
-  .event-panel .event-choice-full .event-choice-detail {
+  .event-panel .event-choice-detail {
     font-size: 11px;
     line-height: 1.4;
   }
@@ -1045,6 +1008,59 @@
   background: rgba(36, 26, 18, 0.34);
 }
 
+/* 題字は実際の文字（空の棒にしない）。号外は赤帯の中、それ以外は紙面の上。 */
+.event-paper-masthead-rule,
+.event-paper-masthead-date {
+  display: none;
+}
+
+.event-paper-flag {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+  color: var(--ink-0, #241a12);
+  text-align: center;
+}
+
+.event-paper-flag-title {
+  font-family: var(--font-heading, serif);
+  font-size: clamp(15px, 1.35vw, 21px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 rgba(255, 253, 246, 0.28);
+}
+
+.event-paper-flag-date {
+  font-family: var(--font-heading, serif);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  opacity: 0.82;
+}
+
+.event-panel[data-paper='extra'] .event-paper-flag {
+  top: 15px;
+  color: #fff8ef;
+}
+
+.event-panel[data-paper='extra'] .event-paper-flag-title {
+  font-size: clamp(17px, 1.5vw, 24px);
+  letter-spacing: 0.16em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.event-panel[data-paper='extra'] .event-paper-flag-date {
+  color: #ffe9c9;
+  opacity: 0.95;
+}
+
 /* 本文の段。SVG をタイルするだけなので DOM は増えない。 */
 .event-paper-columns {
   flex: 1 1 auto;
@@ -1142,18 +1158,6 @@
   background: #a82016;
   border-bottom: 4px solid rgba(20, 16, 14, 0.95);
   box-shadow: 0 3px 0 rgba(20, 16, 14, 0.35);
-}
-
-.event-panel[data-paper='extra'] .event-paper-motif::after {
-  content: '';
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  width: 46%;
-  max-width: 720px;
-  height: 24px;
-  background: rgba(247, 239, 221, 0.96);
-  transform: translateX(-50%);
 }
 
 .event-panel[data-paper='extra'] .event-paper-masthead {
@@ -1325,15 +1329,18 @@
   height: auto;
 }
 
-/* ---- 元ネタ（出典・創作注記）はカードの外の別レイヤ --------------------- */
+/* 元ネタは右カラムの選択肢の下に流す。長いときは中でスクロールする。 */
 
 .event-panel .event-meta-body {
-  position: fixed;
-  z-index: 8;
-  top: calc(72px + var(--safe-top));
-  right: 16px;
-  bottom: calc(var(--stage-msgwin) + 24px + var(--safe-bottom));
-  width: min(400px, calc(50vw - 16px));
+  position: relative;
+  z-index: 1;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  flex: 0 0 auto;
+  min-height: 0;
+  width: 100%;
   max-height: none;
   margin: 0;
   padding: 10px 12px 14px;
@@ -1344,7 +1351,7 @@
   border-radius: 3px;
   background-color: var(--paper-0, #f7efdd);
   background-image: var(--paper-tex);
-  box-shadow: 0 18px 40px rgba(20, 14, 8, 0.42);
+  box-shadow: 0 10px 26px rgba(20, 14, 8, 0.35);
   color: var(--ink-0, #241a12);
 }
 
@@ -1399,12 +1406,6 @@
   color: var(--ink-0, #241a12);
   font-size: 11.5px;
   font-weight: 800;
-}
-
-/* カードは通常の積み順のまま。元ネタのレイヤは選択肢より手前。 */
-.event-panel.is-meta-open .event-card,
-.event-panel.is-meta-open .event-choice-area {
-  z-index: 1;
 }
 
 /* ---- リボン内の comm ボタン（スマホでチャット/エモートが移される） --------
@@ -1463,9 +1464,9 @@
   .event-panel.is-compact {
     --stage-top: calc(60px + var(--safe-top));
     --stage-bottom: var(--stage-msgwin);
-    --stage-chrome: 174px;
+    --stage-chrome: 158px;
     --stage-gap: 18px;
-    --rail-w: clamp(360px, 26vw, 420px);
+    --rail-w: clamp(380px, 27vw, 460px);
     --stage-w: min(
       980px,
       calc(100vw - var(--rail-w) - var(--stage-gap) - 30px),
@@ -1517,15 +1518,23 @@
     margin: 0;
   }
 
-  .event-panel .event-choice-area {
+  .event-panel .event-rail {
     grid-area: rail;
     justify-self: start;
     align-self: center;
     width: var(--rail-w);
-    max-width: 100%;
     max-height: 100%;
+    min-height: 0;
+  }
+
+  .event-panel .event-rail .event-choice-area {
+    width: 100%;
     margin: 0;
-    overflow-y: auto;
+  }
+
+  .event-panel .event-rail .event-meta-body {
+    width: 100%;
+    max-height: none;
   }
 
   /* 導入中も右の選択肢を「選べる前の状態」で見せる。空の列を作らず、
@@ -1549,6 +1558,16 @@
     justify-self: center;
   }
 
+  /* 選択肢が無いときの元ネタは、カードの右余白に紙片として置く（重なる相手が無い）。 */
+  .event-panel.is-compact .event-rail {
+    position: fixed;
+    top: calc(var(--stage-top) + 2px);
+    right: 12px;
+    z-index: 6;
+    width: min(var(--rail-w), calc(50vw - var(--stage-w) / 2 - 12px));
+    max-height: calc(100dvh - var(--stage-top) - var(--stage-msgwin) - 34px);
+  }
+
   /* 自動適用の効果はカードの左余白に紙片として置く（カードは中央のまま、
      絵の高さを削らない）。 */
   .event-panel.is-compact > .event-effect-summary {
@@ -1564,33 +1583,52 @@
     pointer-events: auto;
   }
 
-  .event-panel.is-compact .event-meta-body {
-    right: 12px;
-    width: min(var(--rail-w), calc(50vw - var(--stage-w) / 2 - 12px));
+  /* カードの文字帯を詰めて、メッセージウィンドウの実高（2 行の名前札を含む）
+     ぶんを下に確保しても絵を大きく保つ。 */
+  .event-panel .event-card .event-panel-scroll {
+    gap: 4px;
   }
 
-  /* 元ネタは選択肢と同じ右カラム。カードの高さには一切関与しない。
-     中身の高さに合わせ、長い出典だけスクロールさせる。 */
-  .event-panel .event-meta-body {
-    top: calc(var(--stage-top) + 2px);
-    right: max(12px, calc((100vw - (var(--stage-w) + var(--rail-w) + var(--stage-gap))) / 2));
-    bottom: auto;
-    left: auto;
-    width: var(--rail-w);
-    max-height: calc(100dvh - var(--stage-top) - var(--stage-msgwin) - 34px);
+  .event-panel .event-card .event-panel-scroll .event-hero {
+    margin-top: 4px;
+  }
+
+  .event-panel .event-card .event-panel-scroll .event-byline {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .event-panel .event-card .event-panel-scroll .event-title {
+    padding: 4px 16px 2px;
+  }
+
+  .event-panel .event-meta-toggle {
+    min-height: 26px;
+    padding-top: 1px;
+    padding-bottom: 1px;
   }
 }
 
 /* ---- スマホ縦: 選択肢は下のまま。絵は縮めない --------------------------- */
 
 @media (max-width: 899px) {
-  .event-panel .event-meta-body {
-    top: auto;
-    left: calc(8px + var(--safe-left));
-    right: calc(8px + var(--safe-right));
-    bottom: calc(var(--stage-msgwin) + 14px + var(--safe-bottom));
-    width: auto;
-    max-height: min(58dvh, calc(100dvh - var(--stage-msgwin) - 104px));
+  .event-panel .event-rail {
+    flex: 1 1 auto;
+    width: var(--stage-w);
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  .event-panel .event-rail .event-choice-area {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .event-panel .event-rail .event-meta-body {
+    width: 100%;
+    max-height: none;
   }
 
   /* 縦長・横長では元ネタの紙片が効果サマリーの上に重なる。読んでいる間は
@@ -1600,10 +1638,10 @@
   }
 }
 
-/* 縦長ではカードと選択肢を 1 つの塊として中央に置く（片方だけが上に浮かない）。 */
+/* 縦長はカードを上に、選択肢＋元ネタの右カラムを残りの高さいっぱいに置く。 */
 @media (max-width: 899px) and (min-height: 521px) {
   .event-panel {
-    justify-content: center;
+    justify-content: flex-start;
     gap: 10px;
   }
 
@@ -1612,16 +1650,51 @@
   }
 }
 
-/* ---- スマホ横: 右カラムの台詞ウィンドウの上に元ネタを置く --------------- */
+/* ---- スマホ横: 右カラムに選択肢＋元ネタを流す --------------------------- */
 
-@media (max-height: 520px) and (min-width: 700px) {
-  .event-panel .event-meta-body {
-    top: calc(8px + var(--safe-top));
-    bottom: auto;
-    left: calc(46% + 18px);
-    right: calc(8px + var(--safe-right));
+@media (max-height: 520px) and (min-width: 600px) {
+  .event-panel .event-rail {
+    flex: 1 1 auto;
+    align-self: flex-start;
     width: auto;
-    max-height: calc(100dvh - 132px - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100% - 8px - 20px);
+    margin: 8px 0 0;
+  }
+
+  .event-panel .event-rail .event-choice-area,
+  .event-panel.is-intro .event-rail .event-choice-area {
+    flex: 0 0 auto;
+    align-self: auto;
+    width: 100%;
+    max-height: none;
+    margin: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .event-panel .event-rail .event-meta-body {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: none;
+  }
+
+  /* 元ネタを開いても台詞は消さない（音声と文字の同時表示を守る）。
+     元ネタは右カラムではなく、左の絵カードの上に重ねる。選択肢と台詞はそのまま。 */
+  .event-panel.is-meta-open .event-rail .event-meta-body {
+    position: fixed;
+    left: calc(8px + var(--safe-left));
+    top: calc(8px + var(--safe-top));
+    right: auto;
+    bottom: calc(8px + var(--safe-bottom));
+    width: calc(46% - 18px);
+    max-height: none;
+    z-index: 8;
+    overflow-y: auto;
+  }
+
+  /* 元ネタが絵の上に抜けても、選択肢の列は台詞の上に残る。 */
+  .game-screen.event-open:has(.msgwin:not([hidden])) .event-rail {
+    max-height: calc(100% - 8px - 156px);
   }
 
   /* 横長の自動適用イベント: 右の空きカラム（台詞の上）に効果を置く。 */

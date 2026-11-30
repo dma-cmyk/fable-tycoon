@@ -678,10 +678,6 @@
 }
 
 .fx-card-cut-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   margin-top: 2px;
   font-family: var(--font-heading, serif);
   font-size: clamp(18px, 5.2vw, 26px);
@@ -711,6 +707,38 @@
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* Opaque backing sheet under the card: no canvas stamp can ghost through it. */
+.fx-card-mat {
+  position: absolute;
+  pointer-events: none;
+  background-color: var(--paper-1, #f3e9d2);
+  background-image: var(--paper-tex);
+  border: 1px solid rgba(43, 33, 24, 0.22);
+  border-radius: 8px;
+  box-shadow:
+    0 16px 36px rgba(20, 14, 8, 0.3),
+    inset 0 0 0 3px rgba(247, 239, 221, 0.75);
+  transform: translate(-50%, -50%) rotate(-1deg);
+  animation: fx-card-mat 760ms linear both;
+}
+
+@keyframes fx-card-mat {
+  0%,
+  6% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9) rotate(-1deg);
+  }
+  18%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9) rotate(-1deg);
   }
 }
 
@@ -825,6 +853,7 @@ html[data-fx-intensity='calm'] .fx-buyout-slab,
 html[data-fx-intensity='calm'] .fx-card-cut,
 html[data-fx-intensity='calm'] .fx-card-cut-seal,
 html[data-fx-intensity='calm'] .fx-card-veil,
+html[data-fx-intensity='calm'] .fx-card-mat,
 html[data-fx-intensity='calm'] .fx-card-cut-emblem,
 body.reduced-motion .fx-mono-ribbon,
 body.reduced-motion .fx-mono-tag,
@@ -832,6 +861,7 @@ body.reduced-motion .fx-buyout-slab,
 body.reduced-motion .fx-card-cut,
 body.reduced-motion .fx-card-cut-seal,
 body.reduced-motion .fx-card-veil,
+body.reduced-motion .fx-card-mat,
 body.reduced-motion .fx-card-cut-emblem {
   animation: none;
   opacity: 1;

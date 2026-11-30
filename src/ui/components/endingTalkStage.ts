@@ -22,6 +22,7 @@ import { motionReduced } from '../motion';
 import { currentFxProfile } from '../fx/fxIntensity';
 import { activeParticleCount, spawnParticles } from '../fx/fxParticles';
 import { MessageWindow } from './messageWindow';
+import { displayNumerals } from '../displayNumerals';
 import '../../styles/endingTalk.css';
 
 /** 声が終わってから次の行に送るまでの小休止（標準）。 */
@@ -455,7 +456,8 @@ export class EndingTalkStage {
   private showNarrator(line: EndingLine): void {
     this.hero.hidden = true;
     this.vignette.hidden = false;
-    this.vignetteHeadline.textContent = line.text;
+    // 画面だけ数字をアラビア数字にそろえる（報告書 169）。`line.text` は音声のキーなので触らない。
+    this.vignetteHeadline.textContent = displayNumerals(line.text);
     this.vignetteDateline.textContent = `第${this.options.state.year}年 決算号`;
     // 賞導入の行は当日の賞を、それ以外は実際の決算メモを右カラムに組む（空白の詰め物を置かない）。
     const awardMode = line.kind === 'awardIntro' && this.awardTitles.length > 0;
@@ -484,7 +486,7 @@ export class EndingTalkStage {
       return;
     }
     this.awardCard.hidden = false;
-    this.awardTitle.textContent = line.award.title;
+    this.awardTitle.textContent = displayNumerals(line.award.title);
     const speaker = typeof line.speaker === 'object' ? line.speaker : null;
     if (line.kind === 'awardLine' && speaker) {
       const player = this.options.state.players[speaker.seat];
@@ -554,16 +556,34 @@ export class EndingTalkStage {
       await raceWithTimeout(Audio.prepareVoice(line.voiceKey, line.text).then(() => undefined), 400);
     }
     let voiceStarted = false;
+    const voiceClaim: object | null = muted || speed >= 4 ? null : {};
     const voice =
       muted || speed >= 4
         ? Promise.resolve()
         : Audio.playVoice(line.voiceKey, line.text, {
             rate: speed,
             handover: 'wait',
+            ...(voiceClaim ? { claim: voiceClaim } : {}),
             onStart: () => {
               voiceStarted = true;
             },
           });
+    // Same 1500 ms late-start gate as the message window: a clip that has not begun by then is
+    // dropped for good (`late-drop`) and the conversation advances on its reading floor.
+    let gate: ReturnType<typeof globalThis.setTimeout> | null = null;
+    if (voiceClaim) {
+      gate = globalThis.setTimeout(() => {
+        gate = null;
+        if (voiceStarted) return;
+        Audio.abandonVoice(voiceClaim);
+      }, 1500);
+    }
+    const clearGate = (): void => {
+      if (gate === null) return;
+      globalThis.clearTimeout(gate);
+      gate = null;
+    };
+    void voice.finally(clearGate);
     const shown = this.msgWindow.show({
       speaker: line.voiceKey,
       name: speaker ? displayPlayerName(player) : 'ナレーター',
