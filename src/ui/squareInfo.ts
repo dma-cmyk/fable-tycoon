@@ -4,6 +4,7 @@ import type { PublicState } from '../core/engine';
 import type { BoardEdge, BoardNode, City, RealmId, SquareKind } from '../core/types';
 import { GAME_DATA } from '../data/index';
 import { h } from './dom';
+import { tapWord } from './pointer';
 import { assetUrl, citiesById, displayPlayerName } from './format';
 
 declare const __CITY_TILE_IDS__: readonly string[] | undefined;
@@ -303,7 +304,7 @@ export function describeBoardNode(node: BoardNode, state?: PublicState | null): 
         badge,
         iconUrl: cityTileUrl(city, true),
         description: `${status}。止まると物件を買えます（独占で決算収益 2 倍）。${modNote}`,
-        extra: modLine ? `${modLine} ・ タップで物件シートを見る` : 'タップで物件シートを見る',
+        extra: modLine ? `${modLine} ・ ${tapWord()}で物件シートを見る` : `${tapWord()}で物件シートを見る`,
       };
     }
   }

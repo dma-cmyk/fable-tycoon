@@ -951,3 +951,84 @@ describe('rename and delete', () => {
     }
   });
 });
+// ---------------------------------------------------------------- card-rule revision
+
+describe('card-rule revision saves', () => {
+  it('migrates the previous same-board key without refilling a held card_target card', () => {
+    const fake = installStorage();
+    const phase = { t: 'card_target', cardId: 'takeover', options: ['p:tokyo-tower'] } as PublicState['phase'];
+    const state = fakeState({ phase });
+    state.players[0].cards = ['shield'];
+    const written = writeManualSave({
+      slot: 1,
+      gameId: 'migrate-card-target',
+      room: fakeRoom(state),
+      state,
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    expect(written.ok).toBe(true);
+    const previousKey = BOARD_VERSION.replace(/-c\d+$/, '');
+    const id = manualSaveId(1);
+    const key = `${SAVE_KEY_PREFIX}${id}`;
+    const payload = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
+    payload.summary.boardVersion = previousKey;
+    fake.map.set(key, JSON.stringify(payload));
+    const index = JSON.parse(fake.map.get('fable.save.v2.index') as string) as {
+      saves: { boardVersion: string }[];
+    };
+    for (const entry of index.saves) entry.boardVersion = previousKey;
+    fake.map.set('fable.save.v2.index', JSON.stringify(index));
+
+    const read = readSave(id);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.migratedFrom).toBe(previousKey);
+    expect(read.payload.summary.boardVersion).toBe(BOARD_VERSION);
+    const stored = JSON.parse(read.payload.room) as { state: { players: { cards: string[] }[]; phase: { t: string } } };
+    // The held card was already removed from the hand; migration must not add it back.
+    expect(stored.state.players[0].cards).toEqual(['shield']);
+    expect(stored.state.phase.t).toBe('card_target');
+    const promoted = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
+    expect(promoted.summary.boardVersion).toBe(BOARD_VERSION);
+    const promotedIndex = JSON.parse(fake.map.get('fable.save.v2.index') as string) as {
+      saves: { boardVersion: string }[];
+    };
+    expect(promotedIndex.saves[0]?.boardVersion).toBe(BOARD_VERSION);
+  });
+
+  it('still refuses a different board, and allows an explicit import from the previous key', () => {
+    const fake = installStorage();
+    writeManualSave({
+      slot: 1,
+      gameId: 'migrate-import',
+      room: fakeRoom(),
+      state: fakeState(),
+      context: { mode: 'solo', years: 20, label: 'old' },
+    });
+    const id = manualSaveId(1);
+    const key = `${SAVE_KEY_PREFIX}${id}`;
+    const payload = JSON.parse(fake.map.get(key) as string) as {
+      summary: { boardVersion: string };
+      room: string;
+    };
+    const previousKey = BOARD_VERSION.replace(/-c\d+$/, '');
+
+    const other = structuredClone(payload);
+    other.summary.boardVersion = 'b-deadbeef';
+    fake.map.set(key, JSON.stringify(other));
+    expect(readSave(id).ok).toBe(false);
+
+    const imported = importSaves(
+      JSON.stringify({
+        app: 'fable-tycoon',
+        v: SAVE_FORMAT_VERSION,
+        kind: 'saves',
+        exportedAt: Date.now(),
+        saves: [{ ...payload, summary: { ...payload.summary, id: 'manual:5', slot: 5, boardVersion: previousKey } }],
+      }),
+    );
+    expect(imported.ok).toBe(true);
+    expect(imported.migrated).toBe(1);
+    expect(listSaves().some((save) => save.boardVersion === BOARD_VERSION)).toBe(true);
+  });
+});

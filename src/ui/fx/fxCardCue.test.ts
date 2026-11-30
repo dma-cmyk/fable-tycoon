@@ -33,6 +33,10 @@ describe('cardUseSfx (F13)', () => {
     expect(cardUseSfx('insider', 'special')).toBe('stamp');
   });
 
+  it('uses the inspection stamp for the dwarf branch tour', () => {
+    expect(cardUseSfx('dwarf_branch_tour', 'move')).toBe('stamp');
+  });
+
   it('only picks SE that exist in the audio bank', () => {
     const known = new Set(['train_horn', 'plane_whoosh', 'portal', 'rocket_launch', 'throw', 'coin_gain', 'stamp']);
     for (const [id, kind] of [

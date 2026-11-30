@@ -1,5 +1,6 @@
 import { Audio, bgmForEvent, voiceKeyOf, type BgmName } from '../../audio/audio';
-import { destination as destinationNarration, errandNarration, NARRATION } from '../../audio/narration';
+import { cardNarrationFor, destination as destinationNarration, errandNarration, NARRATION } from '../../audio/narration';
+import { cardHandNote, cardUseBlockReason, isAutoCard } from '../../core/cardRules';
 import { piperMessageNarration } from '../../core/eventSpeech';
 import {  actorOf, annualIncome, distance, netWorth, type PublicState } from '../../core/engine';
 import { REALMS } from '../../core/realm';
@@ -10,9 +11,10 @@ import type { EmoteEvent, LobbyView, ServerMsg } from '../../net/protocol';
 import { FX_MS, type ConnectionState, type Session } from '../../net/session-types';
 import { MapView, moveKindChip, type MapAssets, type MapCameraState, type SquareInspectEvent } from '../../render/map';
 import { loadMapAssets, type AssetProgress } from '../../render/assets';
-import { loadingLine } from '../assetPreload';
+import { loadingLine, prefetchCardArt, prefetchEventArt } from '../assetPreload';
 import {
   assetUrl,
+  cardArtUrl,
   characterSprite,
   charsById,
   displayPlayerName,
@@ -43,6 +45,7 @@ import {
 import { avatar, h, iconButton, uiIcon, type ModalHandle } from '../dom';
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from '../fullscreen';
 import { rubyName } from '../ruby';
+import { tapWord } from '../pointer';
 import { fitTextOneLine } from '../fitText';
 import { placeDestinationArrow } from '../destArrow';
 import {
@@ -77,7 +80,7 @@ import { FINAL_YEAR_BANNER_MS, showFinalYearBanner, type FinalYearBannerHandle }
 import { showErrandCutin, type ErrandCutinHandle } from '../components/errandCutin';
 import { MapScreen } from '../components/mapScreen';
 import { isPointOutsideBox, placeEdgeHint } from '../edgeHint';
-import { canUseUnderdog, finalYearNarration, isFinalYearActive, isFinalStretch } from '../../core/showdown';
+import { buyoutQuote, canUseUnderdog, finalYearNarration, isFinalYearActive, isFinalStretch } from '../../core/showdown';
 import { endGameFinalYear, isUnlimitedYears, plannedFinalYear } from '../../core/years';
 import { buildEndingTalk } from '../../core/endingTalk';
 import { describeBoardNode, squareInfoOf, squareTileUrl, tileThumb } from '../squareInfo';
@@ -85,7 +88,7 @@ import { JOY_SPRITE_IDS, LANDMARK_FILES, SAD_SPRITE_IDS } from '../assetManifest
 import { animateCounter, confettiBurst, motionReduced, watchMotionPreference } from '../motion';
 import { extraMapView, type MapViewId } from '../mapMotion';
 import { myPlayerIds, playerToSeat, seatToPlayer } from '../session-map';
-import { cardDepartureText, cardVehicle, vehicleBadge, vehicleForDice } from '../vehicles';
+import { cardDepartureText, vehicleForDice } from '../vehicles';
 import {
   openCardTargetDialog,
   openDiscardDialog,
@@ -123,7 +126,6 @@ import {
   eventSayBudgetMs,
   eventVoiceTailMs,
   isEventUpdate,
-  isRoutineCpuSay,
   SAY_VOICE_TAIL_MS,
   sayHoldMs,
 } from '../cpuPacing';
@@ -204,6 +206,8 @@ export class GameScreen implements ScreenHandle {
   private sessionBound = false;
   private initialFocused = false;
   private fxBusy = false;
+  /** Event id whose art has already been started ahead of the stage opening. */
+  private prefetchedEventId: string | null = null;
   private lastHumanTurn: number | null = null;
   private readonly unsubscribeFns: (() => void)[] = [];
   private readonly muteCache = new Map<number, MuteFlags>();
@@ -303,6 +307,8 @@ export class GameScreen implements ScreenHandle {
   private eventOpenedByCpu = false;
   private suppressMapTapUntil = 0;
   private pendingPhaseEnd: 'end_buy' | 'end_shop' | null = null;
+  /** 何も買えない駅の通知: トーストを読ませてから end_buy を送るための保留。 */
+  private emptyBuyNudge: { cityId: string; timer: number } | null = null;
   /** Local/solo: a choice clicked while the intro lines played, sent once the fx queue drains. */
   private pendingEventChoice: number | null = null;
   private handoffResolve: (() => void) | null = null;
@@ -554,7 +560,7 @@ export class GameScreen implements ScreenHandle {
     );
     this.stepsCounter = h('div', { class: 'steps-counter', attrs: { hidden: 'hidden' } });
     this.confettiHost = h('div', { class: 'confetti-host', attrs: { 'aria-hidden': 'true' } });
-    this.cityPickText = h('span', { class: 'city-pick-text', text: '地図の都市をタップして対象を選ぶ' });
+    this.cityPickText = h('span', { class: 'city-pick-text', text: `地図の都市を${tapWord()}して対象を選ぶ` });
     this.cityPickBanner = h(
       'div',
       { class: 'city-pick-banner', attrs: { hidden: 'hidden', role: 'status' } },
@@ -580,7 +586,7 @@ export class GameScreen implements ScreenHandle {
 
     this.miniMapCanvas = h('canvas', {
       class: 'game-minimap',
-      attrs: { 'aria-label': 'ミニマップ。タップで now その地点へ移動' },
+      attrs: { 'aria-label': `ミニマップ。${tapWord()}で now その地点へ移動` },
     });
     this.recenterPortrait = h('span', { class: 'map-home-portrait' });
     this.recenterButton = h(
@@ -620,7 +626,7 @@ export class GameScreen implements ScreenHandle {
       'button',
       {
         class: 'map-edge-hint',
-        attrs: { type: 'button', hidden: 'hidden', 'aria-label': '自分のコマは画面の外。タップで戻る' },
+        attrs: { type: 'button', hidden: 'hidden', 'aria-label': `自分のコマは画面の外。${tapWord()}で戻る` },
         on: { click: () => this.recenterOnOwn() },
       },
       this.edgeHintPortrait,
@@ -676,6 +682,9 @@ export class GameScreen implements ScreenHandle {
     );
     this.msgWindow = new MessageWindow({
       speed: () => effectiveUiSettings().fxSpeed,
+      // A player sending a line cuts its voice; on a purchase line the sheet lock must end too
+      // (the line is the last beat of that purchase's fx batch).
+      onPlayerAdvance: () => this.onMessageAdvance(),
       onStateChange: () => {
         this.syncMessageWindowLayer();
         // 行と行の間（メッセージ窓が空の瞬間）も、ステージが「止まって」見えないようにする。
@@ -731,7 +740,7 @@ export class GameScreen implements ScreenHandle {
         attrs: { type: 'button', 'aria-label': 'チャットとエモート', title: 'チャット・エモート' },
         on: { click: () => this.toggleCommChooser() },
       },
-      uiIcon('chat', '💬', 'icon-btn-icon'),
+      uiIcon('menu', '☰', 'icon-btn-icon'),
       h('span', { class: 'icon-btn-label', text: 'チャット' }),
     );
     const iconRow = h(
@@ -933,7 +942,7 @@ export class GameScreen implements ScreenHandle {
     this.handoffName = h('span', { class: 'handoff-name', text: '' });
     this.handoffStartBtn = h('button', {
       class: 'btn btn-gold handoff-start-btn',
-      text: '▶ タップしてはじめる',
+      text: `▶ ${tapWord()}してはじめる`,
       attrs: { type: 'button' },
       on: {
         click: (event) => {
@@ -950,7 +959,7 @@ export class GameScreen implements ScreenHandle {
         'div',
         { class: 'handoff-text' },
         this.handoffName,
-        h('span', { class: 'handoff-sub', text: '端末を渡して、準備ができたらタップしてください' }),
+        h('span', { class: 'handoff-sub', text: `端末を渡して、準備ができたら${tapWord()}してください` }),
       ),
       this.handoffStartBtn,
     );
@@ -965,7 +974,7 @@ export class GameScreen implements ScreenHandle {
       },
       this.handoff,
     );
-    this.skipHint = h('div', { class: 'skip-hint', attrs: { hidden: 'hidden' }, text: 'タップでスキップ ▶▶' });
+    this.skipHint = h('div', { class: 'skip-hint', attrs: { hidden: 'hidden' }, text: `${tapWord()}でスキップ ▶▶` });
     this.chat.fab.classList.add('hud-comm-button');
     this.emotes.fab.classList.add('hud-comm-button');
     this.commDock.append(this.chat.fab, this.emotes.fab, this.commMergedButton);
@@ -1087,7 +1096,20 @@ export class GameScreen implements ScreenHandle {
     this.bindClickToSkip();
     const onConn = this.session.onConnection((state) => this.renderConnection(state));
     this.unsubscribeFns.push(onConn);
-    this.unsubscribeFns.push(this.app.modal.onChange(() => this.syncMessageWindowLayer()));
+    this.unsubscribeFns.push(this.app.modal.onChange(() => {
+      this.syncMessageWindowLayer();
+      this.syncAmbientPause();
+      // A closing sheet can leave its old area as a stale compositor tile over the canvas,
+      // which showed as a cream band under the F13 card (報告157). Repaint now and once after
+      // the 120 ms close animation.
+      this.map?.refresh();
+      window.setTimeout(() => this.map?.refresh(), 160);
+    }));
+    // The event stage is not a modal: it is a sibling panel that adds `is-open` to itself, so
+    // watch it directly. Both paths feed the same map pause.
+    const stageWatch = new MutationObserver(() => this.syncAmbientPause());
+    stageWatch.observe(this.eventPanel.el, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    this.unsubscribeFns.push(() => stageWatch.disconnect());
     this.renderConnection(this.session.connection());
 
     const onUnlocked = () => this.updateBgm();
@@ -1163,6 +1185,19 @@ export class GameScreen implements ScreenHandle {
           hornStandard: trainHornDue(3, 0, 'standard'),
         }),
       };
+      // Voice seam for the text/voice sync probe: a headless run can start/cut a line and read
+      // the module's own timeline without faking Web Audio.
+      (globalThis as { __fableVoice?: unknown }).__fableVoice = {
+        play: (key: string, text: string, rate = 1) => Audio.playVoice(key, text, { rate }),
+        cut: () => Audio.cutVoice(),
+        stop: () => Audio.stopVoice(),
+        prepare: (key: string, text: string) => Audio.prepareVoice(key, text),
+        state: () => (globalThis as { __audioDebug?: () => unknown }).__audioDebug?.() ?? null,
+        log: () => (globalThis as { __fableVoiceLog?: () => readonly unknown[] }).__fableVoiceLog?.() ?? [],
+        // The probe can disable prefetch/sync-hold to measure the pre-fix behaviour in the same build.
+        module: Audio,
+        clearLog: () => (globalThis as { __fableVoiceLogClear?: () => void }).__fableVoiceLogClear?.(),
+      };
       // 決算パーティー（エンディング会話）の単体確認用。結果ボードとは独立に開閉できる。
       (globalThis as { __fableEnding?: unknown }).__fableEnding = {
         play: (state?: PublicState) => {
@@ -1234,6 +1269,8 @@ export class GameScreen implements ScreenHandle {
     window.clearTimeout(this.turnBannerTimer);
     window.clearTimeout(this.monthFlipTimer);
     if (this.stepsTimer) cancelAnimationFrame(this.stepsTimer);
+    if (this.emptyBuyNudge) window.clearTimeout(this.emptyBuyNudge.timer);
+    this.emptyBuyNudge = null;
     this.clearCityPick();
     this.cancelRoulette();
     this.canvas.removeEventListener('pointerdown', this.onMapInteract);
@@ -1242,7 +1279,7 @@ export class GameScreen implements ScreenHandle {
     window.removeEventListener('resize', this.onWindowResize);
     // Never leave the shared toast host held after this screen goes away.
     this.app.toasts.release();
-    Audio.stopVoice();
+    Audio.stopVoice('leave');
     this.el.remove();
   }
 
@@ -1360,7 +1397,9 @@ export class GameScreen implements ScreenHandle {
    * the snapshot, while the old presentation is still coherent.
    */
   private interruptInFlightFx(): void {
-    Audio.stopVoice();
+    // A host snapshot replaces the state, but the invariant is that an unskipped line finishes
+    // reading: the voice is deliberately NOT stopped here. The window itself is cleared and the
+    // next lines are queued by the fresh presentation.
     this.dice.cancel();
     this.piperShow.hide();
     this.skillCutin.hide();
@@ -1465,6 +1504,7 @@ export class GameScreen implements ScreenHandle {
         this.deadline = msg.deadline;
         this.actionPending = false;
         this.clearPendingTimer();
+        this.prefetchSayVoices(msg.fx, msg.state);
         this.fxPlayer.enqueue({ seq: msg.seq, fx: msg.fx, state: msg.state, deadline: msg.deadline, gen });
         this.updateHud();
         break;
@@ -1566,6 +1606,20 @@ export class GameScreen implements ScreenHandle {
 
   // ---------------------------------------------------------------- state & hud
 
+  /**
+   * The host names an event in the state the moment it draws it, which is before the movement fx
+   * plays; the stage opens afterwards. That gap is the only chance to get the 800×450 art
+   * (≈95 KB) and its decode done off the critical path, so start it here.
+   */
+  private prefetchActiveEventArt(state: PublicState): void {
+    const id = state.activeEventId;
+    if (!id || id === this.prefetchedEventId) return;
+    const event = eventsById.get(id);
+    if (!event?.image) return;
+    this.prefetchedEventId = id;
+    prefetchEventArt(event.image);
+  }
+
   private applyState(state: PublicState, deadline: number | null, seq: number, instant = false, gen = this.latestGen): void {
     if (gen < this.appliedGen) return;
     if (gen === this.appliedGen && seq < this.appliedSeq) return;
@@ -1577,6 +1631,7 @@ export class GameScreen implements ScreenHandle {
     this.appliedSeq = seq;
     this.seq = Math.max(this.seq, seq);
     this.appliedWatermark = { gen, seq, state };
+    this.prefetchActiveEventArt(state);
     const previousYear = this.state?.year;
     this.state = state;
     const pendingTimer = this.pendingTurnTimer && this.pendingTurnTimer.seq === seq ? this.pendingTurnTimer : null;
@@ -1778,7 +1833,7 @@ export class GameScreen implements ScreenHandle {
     const destFullName = inRealm ? '出口' : destination ? destination.nameJa : state.destination;
     const stepsLabel = Number.isFinite(steps) ? `あと${steps}マス` : '距離不明';
     this.destChip.title = `${destFullName}（${stepsLabel}）`;
-    this.destChip.setAttribute('aria-label', `目的地 ${destFullName}、${stepsLabel}。タップでマップ表示`);
+    this.destChip.setAttribute('aria-label', `目的地 ${destFullName}、${stepsLabel}。${tapWord()}でマップ表示`);
     if (this.hudPlateDestKey !== destLabel) {
       this.hudPlateDestKey = destLabel;
       this.playerPlateDestName.replaceChildren(
@@ -1808,6 +1863,10 @@ export class GameScreen implements ScreenHandle {
       });
     }
     const hand = privateSeat !== null ? state.players[privateSeat]?.cards.length ?? 0 : 0;
+    // A card in hand is about to be used: decode its art now, so F13 and the hand never pop in.
+    if (privateSeat !== null) {
+      for (const cardId of new Set(state.players[privateSeat]?.cards ?? [])) prefetchCardArt(cardId);
+    }
     setText(this.cardBadge, String(hand));
     setHidden(this.cardBadge, hand === 0);
     requestAnimationFrame(() => {
@@ -2051,7 +2110,15 @@ export class GameScreen implements ScreenHandle {
   private renderMoveOptions(state: PublicState, actor: number | null): void {
     const canAct = actor !== null && this.myPlayerIds().includes(actor) && !this.fxBusy && !this.actionPending;
     if (state.phase.t !== 'choose_dest' || !canAct) {
-      this.moveSelection = null;
+      // Only a phase change invalidates the pick. An fx/action lock that clears `canAct` for a
+      // beat must not silently drop a chip the player just pressed (report 158 U-15): the tray
+      // is hidden here and re-applied with the same pick when the lock clears.
+      if (state.phase.t !== 'choose_dest') {
+        this.moveSelection = null;
+      } else if (this.moveSelection && !state.phase.options.some((option) => option.nodeId === this.moveSelection)) {
+        this.moveSelection = null;
+      }
+      this.syncMoveKeyHints(false);
       this.moveOptionsCache = [];
       this.moveOptionsKey = '';
       this.moveOnlyCities = false;
@@ -2145,13 +2212,18 @@ export class GameScreen implements ScreenHandle {
         this.moveOptionsCache[0]?.nodeId ??
         null;
       // 候補が出た時点で「おすすめ」を選択済みにし、主ボタンを即有効化する（未選択の金枠で迷わせない）。
+      // ただしプレイヤーが既に選んだチップは上書きしない: 同じ瞬間に届いた state で
+      // 最初のクリックが消えるレース（報告158 U-15）を防ぐ。
       const preferred = this.recommendedMoveNodeId ?? this.moveOptionsCache[0]?.nodeId ?? null;
-      if (preferred && this.moveOptionsCache.some((option) => option.nodeId === preferred)) {
+      if (this.moveSelection) {
+        this.map?.selectMoveOption(this.moveSelection, { frame: false });
+      } else if (preferred && this.moveOptionsCache.some((option) => option.nodeId === preferred)) {
         this.moveSelection = preferred;
         this.map?.selectMoveOption(preferred, { frame: false });
       }
     }
     this.moveOptionsHost.hidden = false;
+    this.syncMoveKeyHints(true);
     const many = this.moveOptionsCache.length >= 7;
     const veryMany = this.moveOptionsCache.length >= 12;
     this.moveOptionsHost.classList.toggle('is-many', many);
@@ -2198,6 +2270,13 @@ export class GameScreen implements ScreenHandle {
       this.recommendedMoveNodeId,
       visibleEntries.map(({ option }) => option.nodeId),
     );
+    // 絞り込みで選択中のチップが消えたら、選択も解除する（報告158 U-03）。
+    // 見えていない行き先を「ここへ移動」で確定させない。
+    if (this.moveSelection && !visibleEntries.some(({ option }) => option.nodeId === this.moveSelection)) {
+      this.moveSelection = null;
+      this.map?.clearMoveSelection();
+      if (this.state) this.updatePrimary(this.state, actorOf(this.state));
+    }
     this.map?.setRecommendedMoveOption(shownRecommendation);
 
     visibleEntries.forEach(({ option, index }) => {
@@ -2398,6 +2477,19 @@ export class GameScreen implements ScreenHandle {
     const promptText = many
       ? `${targetName}に近い順（${visibleEntries.length}${this.moveOnlyCities ? `駅 / 全${options.length}` : 'か所'}${filterNote}）`
       : `光っているマスから行き先をえらぼう（${options.length}か所）`;
+    // 移動先パネル表示中は数字キーがチップ選択になる（コマンドバーの 2〜6 はこの間オフ）。
+    // 何が効くかをパネル内に明記し、コマンドバーの数字バッジは syncMoveKeyHints で隠す。
+    const keyHintMax = Math.min(8, this.moveOptionsCache.length);
+    const keyHint =
+      this.isPcLayout() && keyHintMax > 1
+        ? h('span', {
+            class: 'move-options-label move-key-hint',
+            text: `1〜${keyHintMax}: 行き先 ・ Space: 決定`,
+            attrs: {
+              title: '移動先パネル表示中は数字キーが行き先の選択になります（コマンドバーの 2〜6 はこの間オフ）',
+            },
+          })
+        : null;
     this.moveOptionsHost.replaceChildren(
       h(
         'div',
@@ -2407,6 +2499,7 @@ export class GameScreen implements ScreenHandle {
           class: 'move-options-prompt',
           text: promptText,
         }),
+        keyHint,
         jumpTopBtn,
         cityFilterBtn,
         quickFilterBtns.length > 0
@@ -2480,8 +2573,25 @@ export class GameScreen implements ScreenHandle {
     this.moveOptionsKey = '';
     this.moveOptionsHost.hidden = true;
     this.moveOptionsHost.replaceChildren();
+    this.syncMoveKeyHints(false);
     this.map?.setMoveOptions(null, () => undefined);
     this.sendAction({ t: 'move', nodeId: target });
+  }
+
+  /** 移動先パネルが数字キーを占有している間、コマンドバーの 2〜6 バッジは隠す。 */
+  private syncMoveKeyHints(active: boolean): void {
+    this.hudIcons.querySelectorAll<HTMLElement>('kbd.pc-key-hint').forEach((hint) => {
+      hint.hidden = active;
+    });
+  }
+
+  /** チップに振られた番号（move-chip-num）から、いま画面にあるチップを引く。 */
+  private moveChipByNumber(num: number): HTMLButtonElement | null {
+    const chips = this.moveOptionsHost.querySelectorAll<HTMLButtonElement>('.move-chip');
+    for (const chip of chips) {
+      if (chip.querySelector('.move-chip-num')?.textContent?.trim() === String(num)) return chip;
+    }
+    return null;
   }
 
   private updateMoveSelectionUi(): void {
@@ -2573,6 +2683,8 @@ export class GameScreen implements ScreenHandle {
     this.primaryLabel.textContent = label;
     this.primary.disabled = disabled;
     this.primary.className = className;
+    // 移動先パネル表示中は 1〜8 がチップ選択に割り当てられるので、主ボタンは Space だけ。
+    this.primaryKeyHint.textContent = state.phase.t === 'choose_dest' ? 'Space' : 'Space / 1';
     this.primaryKeyHint.hidden = disabled;
     const isGameOver = state.phase.t === 'game_over' || this.resultScreen !== null;
     const isMyTurn = mine && !isGameOver;
@@ -2682,10 +2794,43 @@ export class GameScreen implements ScreenHandle {
         return;
       }
       const cityId = state.phase.cityId;
-      if (!citiesById.has(cityId)) {
+      const city = citiesById.get(cityId);
+      if (!city) {
         if (canAct && !this.actionPending) {
           this.app.toasts.show('この駅は開業準備中です。手番を終了します。', 'warn', 3000);
           this.sendAction({ t: 'end_buy' });
+        }
+        return;
+      }
+      // 空き物件が 1 つも買えない駅では購入パネルを開かない（報告158 U-12）。
+      // 買収できる相手物件があるときはパネルに意味があるので従来どおり開く。
+      // 手番は通常どおり end_buy をホストへ送って終える（フェーズを飛ばさない）。
+      const buyer = state.players[state.current];
+      const plan = buyer ? planBulkPurchase(city, state, buyer.cash) : null;
+      const buyoutPossible =
+        state.phase.boughtOut !== true &&
+        city.properties.some((property) => {
+          const owner = state.owner[property.id];
+          if (owner === undefined || owner === state.current) return false;
+          const quote = buyoutQuote(GAME_DATA, state, property.id);
+          return quote !== null && buyer !== undefined && buyer.cash >= quote.price;
+        });
+      if (!this.citySheet && plan && plan.vacantCount > 0 && plan.items.length === 0 && !buyoutPossible) {
+        // トーストは手番交代（syncTurnPresentation）で消えるため、読める時間だけ置いてから
+        // 通常の「購入を終える」経路（requestPhaseEnd）で end_buy を送る。
+        if (canAct && !this.actionPending && this.emptyBuyNudge?.cityId !== cityId) {
+          this.app.toasts.show(
+            `買える物件がありません（不足 ${formatOkuShort(plan.cheapestShortfall)}）。手番を終了します`,
+            'warn',
+            2600,
+          );
+          const timer = window.setTimeout(() => {
+            this.emptyBuyNudge = null;
+            const current = this.state;
+            if (this.destroyed || !current || current.phase.t !== 'buy' || current.phase.cityId !== cityId) return;
+            this.requestPhaseEnd('end_buy');
+          }, 1800);
+          this.emptyBuyNudge = { cityId, timer };
         }
         return;
       }
@@ -2886,7 +3031,7 @@ export class GameScreen implements ScreenHandle {
           this.transient = null;
           // PC のホバー preview が閉じ際に予約する「現在地へ戻る」が、候補への寄せを打ち消さないように。
           this.cancelReturnToActor();
-          this.cityPickText.textContent = `金色の候補をタップ（${cityTargets.length}）`;
+          this.cityPickText.textContent = `金色の候補を${tapWord()}（${cityTargets.length}）`;
           this.cityPickBanner.hidden = false;
           // 候補は目的地から 5〜10 マス。プレイヤーの現在地を映したままだと
           // スマホでは候補が画面外で「選べない」ように見えるため、目的地周辺へ寄せる。
@@ -2918,6 +3063,7 @@ export class GameScreen implements ScreenHandle {
         modal: this.app.modal,
         state,
         canAct,
+        isSelf: this.myPlayerIds().includes(state.current),
         onSell: (propertyId) => this.sendAction({ t: 'sell', propertyId }),
       });
       if (handle) this.transient = { kind: 'sell', cardId: null, handle };
@@ -2943,7 +3089,7 @@ export class GameScreen implements ScreenHandle {
     }
     this.pendingPhaseEnd = kind;
     if (this.fxBusy) {
-      Audio.stopVoice();
+      Audio.stopVoice('skip');
       this.msgWindow.clear();
       this.fxPlayer.skipUpdate();
     }
@@ -2997,9 +3143,20 @@ export class GameScreen implements ScreenHandle {
     );
   }
 
+  /**
+   * Player sent the current message (tap on the window, ▼, Enter, Space, or a skip control).
+   * The voice is cut with a short fade; on a purchase line the fx batch ends so the sheet's
+   * controls unlock at once (report 110 left them disabled until the batch finished).
+   */
+  private onMessageAdvance(): void {
+    // A purchase line is the last fx of its update: resolving the line lets the fx player finish
+    // that update, and setBusy(false) then releases the sheet lock / starts the next bulk buy.
+    Audio.cutVoice();
+  }
+
   private skipEventIntro(): void {
     if (!this.fxBusy) return;
-    Audio.stopVoice();
+    Audio.stopVoice('skip');
     this.msgWindow.clear();
     this.fxPlayer.skipUpdate();
   }
@@ -3029,6 +3186,16 @@ export class GameScreen implements ScreenHandle {
     }
     this.msgWindow.el.classList.toggle('is-over-sheet', overSheet);
     if (this.map) this.syncRecenterUi();
+  }
+
+  /**
+   * The board keeps a 30 fps ambient repaint. Under a full-screen stage or a modal backdrop the
+   * compositor has to redo that backdrop's blur every time the canvas changes (measured: 18 fps
+   * with the event stage open, 55–60 fps once the canvas is still). Nothing behind those scrims
+   * is readable, so the ambient clock stops; state-driven redraws still go through.
+   */
+  private syncAmbientPause(): void {
+    this.map?.setAmbientPaused(this.eventPanel.isOpen || this.app.modal.isOpen());
   }
 
   // ---------------------------------------------------------------- turn / actions
@@ -3140,7 +3307,7 @@ export class GameScreen implements ScreenHandle {
     }
     if (state.phase.t === 'choose_dest') {
       if (this.moveSelection) this.confirmMoveOption(this.moveSelection);
-      else this.app.toasts.show('マップの候補か行き先チップを1回タップして選んでください', 'info');
+      else this.app.toasts.show(`マップの候補か行き先チップを1回${tapWord()}して選んでください`, 'info');
     }
   }
 
@@ -3832,7 +3999,7 @@ export class GameScreen implements ScreenHandle {
     const ay = Math.sin(placement.angle) * reach;
     this.edgeHintArrow.style.transform =
       `translate(-50%, -50%) translate(${ax.toFixed(1)}px, ${ay.toFixed(1)}px) rotate(${placement.angle}rad)`;
-    this.edgeHint.setAttribute('aria-label', '自分のコマは画面の外。タップで戻る');
+    this.edgeHint.setAttribute('aria-label', `自分のコマは画面の外。${tapWord()}で戻る`);
     this.liftEdgeHintAbovePanels(box);
   }
 
@@ -4204,11 +4371,14 @@ export class GameScreen implements ScreenHandle {
   }
 
   private showCardFlash(card: { id: string; name: string; desc: string }, mode: 'draw' | 'use'): void {
-    const vehicle = cardVehicle(card.id);
     const flash = h(
       'div',
       { class: `card-flash ${mode === 'draw' ? 'is-draw' : 'is-use'}` },
-      vehicle ? vehicleBadge(vehicle, 54) : h('span', { class: 'card-flash-emoji', text: '🃏' }),
+      h(
+        'span',
+        { class: 'card-flash-art' },
+        h('img', { attrs: { src: cardArtUrl(card.id), alt: '', draggable: 'false', decoding: 'async' } }),
+      ),
       h('div', { class: 'card-flash-text' }, h('strong', { text: card.name }), h('span', { text: card.desc })),
     );
     this.el.append(flash);
@@ -4274,7 +4444,7 @@ export class GameScreen implements ScreenHandle {
         ...(boundedVoice ? { voiceDone: boundedVoice, voiceStarted: () => voiceStarted } : {}),
       });
       control.onSkip(() => {
-        Audio.stopVoice();
+        Audio.stopVoice('skip');
         this.msgWindow.skipLine();
       });
       if (!autoAdvance) control.setManualWait(true);
@@ -4352,7 +4522,7 @@ export class GameScreen implements ScreenHandle {
         this.rouletteLandmark.src = assetUrl(`assets/landmarks/${city.landmark}.webp`);
       }
       Audio.sfx('stamp');
-      if (skipped) Audio.stopVoice();
+      if (skipped) Audio.stopVoice('skip');
       resolve();
     };
     this.rouletteFinish = finish;
@@ -4560,7 +4730,25 @@ export class GameScreen implements ScreenHandle {
       state,
       seat,
       canAct: canUse,
-      canUseCard: (cardId) => cardId !== 'underdog' || canUseUnderdog(GAME_DATA, state, seat),
+      canUseCard: (cardId) => {
+        if (cardId === 'underdog') return canUseUnderdog(GAME_DATA, state, seat);
+        if (isAutoCard(cardId)) return false;
+        return cardUseBlockReason(GAME_DATA, state, seat, cardId) === null;
+      },
+      cardUseNote: (cardId) => {
+        if (cardId === 'underdog') {
+          return canUseUnderdog(GAME_DATA, state, seat)
+            ? { text: '最下位のときだけ使えます（現在は使用可）', warn: false }
+            : { text: '最下位のときだけ使えます', warn: true };
+        }
+        return cardHandNote(
+          GAME_DATA,
+          state,
+          seat,
+          cardId,
+          GAME_DATA.cards.find((c) => c.id === cardId)?.needsTarget != null,
+        );
+      },
       onUse: (cardId) => {
         handle?.close();
         this.sendAction({ t: 'use_card', cardId });
@@ -4610,8 +4798,8 @@ export class GameScreen implements ScreenHandle {
     this.errandChip.setAttribute(
       'aria-label',
       Number.isFinite(steps)
-        ? `寄り道の依頼 ${errand.title}。${name}まであと${steps}マス、報酬${formatOku(errand.bonus)}。タップでマップ表示`
-        : `寄り道の依頼 ${errand.title}。${name}、報酬${formatOku(errand.bonus)}。タップでマップ表示`,
+        ? `寄り道の依頼 ${errand.title}。${name}まであと${steps}マス、報酬${formatOku(errand.bonus)}。${tapWord()}でマップ表示`
+        : `寄り道の依頼 ${errand.title}。${name}、報酬${formatOku(errand.bonus)}。${tapWord()}でマップ表示`,
     );
   }
 
@@ -4698,7 +4886,7 @@ export class GameScreen implements ScreenHandle {
         this.clearCityPick();
         this.sendAction({ t: 'card_target', target: nodeId });
       } else {
-        this.app.toasts.show('その都市は対象に選べません。光っている都市をタップしてください。', 'warn', 2600);
+        this.app.toasts.show(`その都市は対象に選べません。光っている都市を${tapWord()}してください。`, 'warn', 2600);
       }
       return;
     }
@@ -4795,7 +4983,11 @@ export class GameScreen implements ScreenHandle {
     body.append(
       h('p', {
         class: 'game-menu-room',
-        text: `モード: ${this.session.mode === 'local' ? 'ローカル' : 'オンライン'} ・ ルーム ${this.session.roomId}`,
+        // ローカル対戦にルーム ID は無い。空欄や「undefined」を出さない。
+        text:
+          this.session.mode === 'local'
+            ? 'モード: ローカル'
+            : `モード: オンライン ・ ルーム ${this.session.roomId}`,
       }),
       item('property', '持ち物', '所有している物件の一覧と収益見込み', () => this.openOwned()),
       item('chart', '情報', '業種倍率・目的地・経済ニュース・行動ログ', () => this.openInfo()),
@@ -5308,7 +5500,10 @@ export class GameScreen implements ScreenHandle {
       case 'card_get': {
         const card = GAME_DATA.cards.find((c) => c.id === fx.cardId);
         Audio.sfx('card_get');
-        if (card) this.showCardFlash(card, 'draw');
+        if (card) {
+          prefetchCardArt(card.id);
+          this.showCardFlash(card, 'draw');
+        }
         this.app.toasts.show(`🃏 カード獲得: ${card?.name ?? fx.cardId}`, 'good');
         this.addLog(`🃏 ${this.playerName(fx.playerId)} が ${card?.name ?? fx.cardId} を獲得`);
         await control.wait(FX_MS.card_get);
@@ -5318,11 +5513,27 @@ export class GameScreen implements ScreenHandle {
         const card = GAME_DATA.cards.find((c) => c.id === fx.cardId);
         Audio.sfx('card_use');
         if (card) this.showCardFlash(card, 'use');
+        // Report 156 §5: one fixed narrator line per confirmed card_use, started with F13.
+        // Never awaited (the 480 ms budget does not grow); takeover/underdog are voiced by the
+        // engine after the outcome, so `cardNarrationFor` returns null for them.
+        const cardVoice = cardNarrationFor(fx.cardId);
+        if (cardVoice && !control.skipped && control.speed < 4) {
+          const voiceSeat = this.seatOfPlayer(fx.playerId);
+          const voiceMuted = voiceSeat !== null && this.muteOf(voiceSeat).voice;
+          if (!voiceMuted) void Audio.playVoice('narrator', cardVoice, { rate: control.speed });
+        }
         const departure = cardDepartureText(fx.cardId);
         this.showGameBanner(`🃏 ${departure ?? `${card?.name ?? fx.cardId} 発動！`}`);
         // F13: kind-tinted ticket across the screen + the card's own sound, inside the wait.
         this.fx.play(
-          { kind: 'cardUse', cardId: fx.cardId, cardKind: card?.kind ?? 'special', name: card?.name ?? fx.cardId },
+          {
+            kind: 'cardUse',
+            cardId: fx.cardId,
+            cardKind: card?.kind ?? 'special',
+            name: card?.name ?? fx.cardId,
+            playerId: fx.playerId,
+            playerName: this.playerName(fx.playerId),
+          },
           control,
         );
         this.addLog(`🃏 ${this.playerName(fx.playerId)} が ${card?.name ?? fx.cardId} を使用`);
@@ -5407,8 +5618,8 @@ export class GameScreen implements ScreenHandle {
         // CPU のイベントは「自分が選ぶ番」ではないので、早送りの案内を出す（ローカル/ソロ）。
         this.skipHint.textContent =
           this.session.mode !== 'online' && pending.players[fx.playerId]?.isCpu === true
-            ? 'タップで早送り ▶▶'
-            : 'タップでスキップ ▶▶';
+            ? `${tapWord()}で早送り ▶▶`
+            : `${tapWord()}でスキップ ▶▶`;
         await control.wait(FX_MS.event_open);
         return;
       }
@@ -5485,7 +5696,7 @@ export class GameScreen implements ScreenHandle {
         if (requester) {
           control.onSkip(() => {
             this.errandCutin?.close();
-            Audio.stopVoice();
+            Audio.stopVoice('skip');
           });
           // イベントステージの上にはカットインを重ねない。ステージが閉じてから出す。
           const showCutin = (): void => {
@@ -5827,8 +6038,23 @@ export class GameScreen implements ScreenHandle {
 
   /** A clip that has not started within this long must not hold the event stage (標準). */
   private static readonly EVENT_LATE_VOICE_MS = 1000;
+  /** Upper bound for holding a line's text while its voice decodes (text/voice sync). */
+  private static readonly VOICE_SYNC_HOLD_MS = 400;
 
-  /** Prefetches every voiced line of an event so the first line does not wait on the network. */
+  /** Prefetches the first few spoken lines of an incoming update (small, bounded window). */
+  private prefetchSayVoices(fx: readonly Fx[], state: PublicState): void {
+    let budget = 3;
+    for (const item of fx) {
+      if (item.t !== 'say') continue;
+      if (budget-- <= 0) return;
+      const seat = this.speakerSeat(item.speaker, item.playerId, state);
+      const charId = seat !== null ? state.players[seat]?.characterId ?? null : null;
+      const key = item.speaker === 'self' ? voiceKeyOf('self', charId ?? undefined) : voiceKeyOf(item.speaker);
+      Audio.prefetchVoice(key, item.text);
+    }
+  }
+
+  /** Prefetches every voiced line of an event so its first line does not wait on the network. */
   private prefetchEventVoices(event: GameEventDef, state: PublicState, actor: number): void {
     const seatChar = state.players[actor]?.characterId ?? null;
     const add = (speaker: SpeakerRef, text: string): void => {
@@ -5910,16 +6136,15 @@ export class GameScreen implements ScreenHandle {
     const inEvent = isEventUpdate(update) || this.eventPanel.isOpen;
     // 4x/8x は演出の時間が無い。声を途中で切るのではなく、そもそも鳴らさない。
     const fastForward = speed >= 4;
-    // A CPU's routine quips are scenery: play the clip as colour only, never block on it.
-    // A compact beat (CPU-only 固有技, CPU-to-CPU 買収, a repeated CPU goal/monopoly/roulette/
-    // mischief) is colour the same way — the banner already carried the news.
-    const routine = !inEvent && isRoutineCpuSay(fx, state);
+    // CPU のルーチン台詞（turn/buy/blue/red/card）とコンパクト beat も、クリップがあるなら
+    // 他と同じ有声行として最後まで読む（ユーザー要望「キャラの声が無いものも」・報告155 §7）。
+    // テンポ設計（報告91）の無音扱いはここで解除した。声を出さないのは 4x/8x とミュートだけ。
     // 標準/じっくりは声を切らない: 音声側は直前の台詞が終わるまで待ってから鳴らす。
     // さくさくだけが 180 ms のフェードで受け渡す（読み時間で先へ進むテンポだから）。
     const handover = cutsVoice(level) ? 'fade' : 'wait';
-    const speaks = !muted && !routine && !fastForward;
+    const speaks = !muted && !fastForward;
     // Voice playback rate is capped at 1.2x for intelligibility; at 4x/8x we do not start a line
-    // at all (see `fastForward`). Routine quips never play a voice, so they are exempt.
+    // at all (see `fastForward`).
     const waitForVoice = speaks && autoAdvance && !fastForward && (inEvent || control.backlog === 0);
     // さくさくだけが声を切る: 11 文字/秒の読み時間で送り、クリップは次の台詞が 180 ms で
     // フェードアウトする。イベントの台詞はさくさくでも声を切らない。
@@ -5927,6 +6152,11 @@ export class GameScreen implements ScreenHandle {
     const holdMs = clipVoice
       ? sayHoldMs(fx.text, { level, compact: control.compact !== null })
       : null;
+    // Text and voice start together: if this line's clip is not decoded yet, hold the first page
+    // briefly (bounded) instead of showing text over silence. A prefetched line resolves at once.
+    if (speaks) {
+      await raceWithTimeout(Audio.prepareVoice(voiceKey, fx.text).then(() => undefined), GameScreen.VOICE_SYNC_HOLD_MS);
+    }
     let voiceStarted = false;
     const voicePromise = speaks
       ? Audio.playVoice(voiceKey, fx.text, {
@@ -6018,7 +6248,7 @@ export class GameScreen implements ScreenHandle {
     // F14: the window's face follows the line's mood; the name plate hops once per line.
     if (mood) bounceSpeakerPlate(this.msgWindow.el);
     control.onSkip(() => {
-      Audio.stopVoice();
+      Audio.stopVoice('skip');
       this.msgWindow.skipLine();
     });
     if (!autoAdvance || manualResult) control.setManualWait(true);
@@ -6537,8 +6767,27 @@ export class GameScreen implements ScreenHandle {
       if (this.msgWindow.isManualWaiting && (event.key === ' ' || event.key === 'Enter')) {
         if (this.msgWindow.handleKey(event)) return;
       }
+      // 移動先パネル表示中は数字キー 1〜8 がチップ選択。コマンドバーの 2〜6 より優先し、
+      // パネルのキー案内と主ボタンのヒントから読み取れるようにする（報告158 U-02）。
+      const moveKeysActive =
+        !this.eventPanel.isOpen &&
+        this.state?.phase.t === 'choose_dest' &&
+        !this.moveOptionsHost.hidden &&
+        this.moveOptionsCache.length > 0;
+      if (moveKeysActive && /^[1-8]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        const chip = this.moveChipByNumber(Number(event.key));
+        const nodeId = chip?.dataset.nodeId;
+        if (nodeId) {
+          this.selectMoveOption(nodeId);
+          chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+        return;
+      }
       const active = document.activeElement;
-      if (active instanceof HTMLElement && active.closest('button, a, [role="button"], input, textarea, select, .modal-panel, .chat-panel, .emote-palette')) return;
+      // チップにフォーカスが残っていても Space / Enter で確定できるようにする（早期 return の例外）。
+      const onMoveChip = active instanceof HTMLElement && active.closest('.move-chip') !== null;
+      if (active instanceof HTMLElement && !onMoveChip && active.closest('button, a, [role="button"], input, textarea, select, .modal-panel, .chat-panel, .emote-palette')) return;
       if (this.fxBusy && (event.key === ' ' || event.key === 'Enter')) {
         event.preventDefault();
         // Finish the window reveal / page first; the next press skips the cutscene.

@@ -2,6 +2,7 @@ import {  currentPrice, type PublicState } from '../../core/engine';
 import type {City} from '../../core/types';
 import { GAME_DATA } from '../../data/index';
 import { h, type ModalHost } from '../dom';
+import { tapWord } from '../pointer';
 import {
   countryFlag,
   formatOku,
@@ -128,7 +129,7 @@ export function openPropertyCatalog(options: PropertyCatalogOptions): void {
     ),
     {
       title: '🏙️ 物件カタログ',
-      subtitle: '全都市の物件・所有者・現在価格。都市名をタップで開く。',
+      subtitle: `全都市の物件・所有者・現在価格。都市名を${tapWord()}で開く。`,
       className: 'modal-wide catalog-modal',
     },
   );

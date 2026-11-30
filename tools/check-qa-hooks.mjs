@@ -23,6 +23,9 @@ const HOOKS = [
   '__fableMood',
   '__fableMapView',
   '__fableNetDebug',
+  '__fableVoice',
+  '__fableVoiceLog',
+  '__fableVoiceLogClear',
   '__audioDebug',
 ];
 

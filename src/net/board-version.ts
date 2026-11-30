@@ -1,5 +1,10 @@
-// Stable version of the world board + cities, used to reject saves/peers built against a different
-// map. Runtime FNV-1a is enough: this is a compatibility marker, not a security boundary.
+// Compatibility key for saves and peers (report 156 §3 note 5).
+//
+// The world board hash alone is not enough: the card pool changed from 15 to 23 ids, so a build
+// with the old rules would show unknown cards and run different effects on the same state. The
+// key therefore mixes the board hash with a card-rules revision. Saves written by the previous
+// card revision are listed with a reason; `migratableBoardVersion` is the explicit, same-board
+// allowance the save store uses to upgrade them (never a different board).
 import { GAME_DATA } from '../data/index';
 
 function fnv1a(text: string): string {
@@ -36,4 +41,22 @@ const payload = {
   })),
 };
 
-export const BOARD_VERSION = `b${fnv1a(JSON.stringify(payload))}`;
+const BOARD_HASH = `b${fnv1a(JSON.stringify(payload))}`;
+
+/**
+ * Card-rule revision: bump whenever the engine's card set or card rules change in a way an older
+ * build cannot honour. 1 = the 23-card pool (report 156); the pre-revision key was the bare hash.
+ */
+export const CARD_RULES_REVISION = 1;
+
+export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}`;
+
+/**
+ * Same-board keys whose card rules we can explicitly upgrade on load. Only the immediately
+ * previous revision of THIS board: the bare hash is the 15-card build.
+ */
+const MIGRATABLE_CARD_VERSIONS: readonly string[] = [BOARD_HASH];
+
+export function isMigratableBoardVersion(version: string): boolean {
+  return MIGRATABLE_CARD_VERSIONS.includes(version);
+}

@@ -55,6 +55,22 @@ import {
   removeCard,
 } from './cards';
 import {
+  cardUseBlockReason,
+  dwarfTourQuote,
+  dwarfTourTargets,
+  isAutoCard,
+  piperSettlementBlockReason,
+  piperSettlementCost,
+  pumpkinReliefQuote,
+  rabbitCandidateWeight,
+  rabbitDeadlinePlan,
+  strawLiquidationQuote,
+  strawLiquidationTargets,
+  wolfMonopolyLevyQuote,
+  wolfMonopolyLevyTargets,
+} from './cardRules';
+import { NARRATION } from '../audio/narration';
+import {
   applyEffects,
   emitEventOpening,
   markEventUsed,
@@ -426,22 +442,22 @@ function useCard(data: GameData, state: GameState, fx: Fx[], cardId: string): vo
   const player = state.players[state.current];
   if (!player.cards.includes(cardId)) illegal('card not in hand');
   if (!isCardId(cardId)) illegal('card is not implemented');
-  if (cardId === 'shield') illegal('shield is consumed automatically, not played');
+  if (isAutoCard(cardId)) illegal(`${cardId} is consumed automatically, not played`);
+  const reason = cardUseBlockReason(data, state, player.id, cardId);
+  if (reason) illegal(reason);
 
   const targetKind = CARD_TARGETS[cardId];
   if (targetKind !== null) {
     const options = cardTargetOptions(data, state, cardId);
     if (options.length === 0) illegal('card has no legal target');
     removeCard(player.cards, cardId);
-    fx.push({ t: 'card_use', playerId: player.id, cardId });
-    sayCharacterLine(data, state, player.id, 'card', fx);
+    // 対象札の使用カットイン・音声は確定時（onCardTarget）に出す。取消では再生しない。
     state.phase = { t: 'card_target', cardId, options };
     return;
   }
 
   removeCard(player.cards, cardId);
   fx.push({ t: 'card_use', playerId: player.id, cardId });
-  sayCharacterLine(data, state, player.id, 'card', fx);
 
   switch (cardId) {
     case 'express2':
@@ -454,8 +470,10 @@ function useCard(data: GameData, state: GameState, fx: Fx[], cardId: string): vo
       let gained = 0;
       for (const other of state.players) {
         if (other.id === player.id) continue;
-        if (consumeShield(state, other.id, fx)) continue;
+        // 徴収額が0の相手では防御を焼かない（report 156 §3 note 2）。ゼロ額の cash も出さない。
         const amount = Math.max(0, other.cash) * 0.05;
+        if (amount <= 0) continue;
+        if (consumeShield(state, other.id, fx, 'hostile')) continue;
         other.cash -= amount;
         player.cash += amount;
         gained += amount;
@@ -504,6 +522,43 @@ function useCard(data: GameData, state: GameState, fx: Fx[], cardId: string): vo
       resolveRoll(data, state, fx, 1);
       return;
     }
+    case 'pumpkin_relief': {
+      const quote = pumpkinReliefQuote(data, state, player.id);
+      if (quote.reason || !(quote.amount > 0)) illegal(quote.reason ?? '生活給付を受け取れません');
+      player.cash += quote.amount;
+      fx.push({ t: 'cash', playerId: player.id, delta: quote.amount, reason: '生活給付' });
+      fx.push({ t: 'toast', text: `かぼちゃの生活給付で ${formatOku(quote.amount)}を受け取った。` });
+      resolveRoll(data, state, fx, 1);
+      return;
+    }
+    case 'rabbit_deadline': {
+      const plan = rabbitDeadlinePlan(data, state, player.id);
+      if (!plan.legal) illegal(plan.reason ?? '締切を延長できません');
+      // 候補は ASCII 都市ID順のまま1回だけ抽選する（report 156 §3 note 3）。
+      const chosen = weightedPick(state, plan.candidates, rabbitCandidateWeight) ?? plan.candidates[0];
+      if (!chosen) illegal('条件を満たす目的地がありません');
+      state.destination = chosen.cityId;
+      state.destinationStartDistance = chosen.dist;
+      fx.push({ t: 'destination', cityId: chosen.cityId });
+      const city = data.cities.find((c) => c.id === chosen.cityId);
+      fx.push({
+        t: 'toast',
+        text: `締切延長。新しい目的地は ${city?.nameJa ?? chosen.cityId}（最短 ${chosen.dist} 歩）。`,
+      });
+      resolveRoll(data, state, fx, 1);
+      return;
+    }
+    case 'piper_settlement': {
+      const blocked = piperSettlementBlockReason(state, player.id);
+      if (blocked) illegal(blocked);
+      const cost = piperSettlementCost(state);
+      player.cash -= cost;
+      fx.push({ t: 'cash', playerId: player.id, delta: -cost, reason: '手切れ金' });
+      transferPiper(state, fx, null, `${player.name} は手切れ金 ${formatOku(cost)}を払い、取り立て屋を帰した。`);
+      fx.push({ t: 'toast', text: `手切れ金 ${formatOku(cost)}で、取り立て屋の縁を切った。` });
+      resolveRoll(data, state, fx, 1);
+      return;
+    }
     case 'underdog': {
       if (!playUnderdogCard(data, state, fx, player.id)) {
         illegal('下剋上の豆は最下位のときだけ使える');
@@ -519,8 +574,8 @@ function useCard(data: GameData, state: GameState, fx: Fx[], cardId: string): vo
 /**
  * `Phase.card_target.options` encoding (UI / CPU contract):
  *  - stop / piper_pass: player id as a string ("0".."3")
- *  - takeover: "p:<propertyId>"
- *  - pegasus / carpet: city board node id ("c:<cityId>")
+ *  - takeover / straw_liquidation: "p:<propertyId>"
+ *  - pegasus / carpet / rocket / dwarf_branch_tour / wolf_monopoly_levy: city board node id ("c:<cityId>")
  */
 function cardTargetOptions(data: GameData, state: GameState, cardId: string): string[] {
   const player = state.players[state.current];
@@ -533,6 +588,12 @@ function cardTargetOptions(data: GameData, state: GameState, cardId: string): st
         .map((p) => String(p.id))
         .sort();
     }
+    case 'straw_liquidation':
+      return strawLiquidationTargets(data, state, player.id);
+    case 'wolf_monopoly_levy':
+      return wolfMonopolyLevyTargets(data, state, player.id);
+    case 'dwarf_branch_tour':
+      return dwarfTourTargets(data, state, player.id);
     case 'takeover': {
       const options: string[] = [];
       for (const city of data.cities) {
@@ -776,7 +837,7 @@ function processLanding(data: GameData, state: GameState, fx: Fx[]): void {
       let amount = randInt(state, 5, 15) * yearScale(state);
       if (node.realm) amount *= REALMS[node.realm].redMult;
       if (characterPerk(data, state, player.id) === 'tough') amount *= 0.6;
-      if (consumeShield(state, player.id, fx)) amount = 0;
+      if (consumeShield(state, player.id, fx, 'red')) amount = 0;
       if (amount > 0) {
         player.cash -= amount;
         fx.push({ t: 'cash', playerId: player.id, delta: -amount, reason: '赤マス' });
@@ -1100,12 +1161,16 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
   if (action.t !== 'card_target') illegal(`action ${action.t} is not legal while choosing a card target`);
   if (!phase.options.includes(action.target)) illegal('target is not one of the options');
   const player = state.players[state.current];
+  if (phase.cardId !== 'portal') {
+    // The card leaves the hand at selection but the public use (cut-in / voice) is the confirmation.
+    fx.push({ t: 'card_use', playerId: player.id, cardId: phase.cardId });
+  }
 
   switch (phase.cardId) {
     case 'stop': {
       const target = state.players[Number(action.target)];
       if (!target) illegal('invalid player target');
-      if (consumeShield(state, target.id, fx)) {
+      if (consumeShield(state, target.id, fx, 'hostile')) {
         resolveRoll(data, state, fx, 1);
         return;
       }
@@ -1117,7 +1182,7 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
     case 'piper_pass': {
       const target = state.players[Number(action.target)];
       if (!target) illegal('invalid player target');
-      if (consumeShield(state, target.id, fx)) {
+      if (consumeShield(state, target.id, fx, 'hostile')) {
         resolveRoll(data, state, fx, 1);
         return;
       }
@@ -1136,7 +1201,8 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
       const cost = takeoverCost(data, state, propertyId);
       if (player.cash < cost) illegal('not enough cash for takeover');
       const owner = state.players[ownerId];
-      if (consumeShield(state, ownerId, fx)) {
+      if (consumeShield(state, ownerId, fx, 'hostile')) {
+        fx.push({ t: 'say', speaker: 'narrator', text: NARRATION.takeoverBlocked });
         resolveRoll(data, state, fx, 1);
         return;
       }
@@ -1149,7 +1215,64 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
       const mono = ref ? monopolises(data, state, player.id, ref.cityId) : false;
       fx.push({ t: 'buy', playerId: player.id, propertyId, monopoly: mono });
       fx.push({ t: 'toast', text: `${owner.name} から ${ref?.property.name ?? propertyId} を ${formatOku(cost)}で強制買収した。` });
+      fx.push({ t: 'say', speaker: 'narrator', text: NARRATION.buyout });
       resolveRoll(data, state, fx, 1);
+      return;
+    }
+    case 'straw_liquidation': {
+      if (!action.target.startsWith('p:')) illegal('invalid liquidation target');
+      const propertyId = action.target.slice(2);
+      const quote = strawLiquidationQuote(data, state, player.id, propertyId);
+      if (!quote) illegal('property cannot be liquidated');
+      delete state.owner[propertyId];
+      player.cash += quote.gross;
+      fx.push({ t: 'sell', playerId: player.id, propertyId, amount: quote.gross });
+      fx.push({ t: 'cash', playerId: player.id, delta: quote.gross, reason: 'わらしべ換金所' });
+      const ref = findProperty(data, propertyId);
+      fx.push({
+        t: 'toast',
+        text: `${ref?.property.name ?? propertyId} を ${formatOku(quote.gross)}で換金（時価の70% + 割増 ${formatOku(quote.bonus)}）。`,
+      });
+      if (quote.breaksMonopoly && ref) {
+        fx.push({ t: 'toast', text: `${ref.city.nameJa} の独占が崩れた。` });
+      }
+      resolveRoll(data, state, fx, 1);
+      return;
+    }
+    case 'wolf_monopoly_levy': {
+      if (!action.target.startsWith('c:')) illegal('invalid levy target');
+      const cityId = action.target.slice(2);
+      const quote = wolfMonopolyLevyQuote(data, state, player.id, cityId);
+      if (!quote) illegal('city is not a levyable monopoly');
+      const owner = state.players[quote.ownerId];
+      if (!owner) illegal('invalid monopoly owner');
+      if (consumeShield(state, owner.id, fx, 'hostile')) {
+        resolveRoll(data, state, fx, 1);
+        return;
+      }
+      owner.cash -= quote.levy;
+      player.cash += quote.reward;
+      fx.push({ t: 'cash', playerId: owner.id, delta: -quote.levy, reason: '独占追徴' });
+      fx.push({ t: 'cash', playerId: player.id, delta: quote.reward, reason: '独占追徴' });
+      const city = data.cities.find((c) => c.id === cityId);
+      fx.push({
+        t: 'toast',
+        text: `${owner.name} の独占都市 ${city?.nameJa ?? cityId} から ${formatOku(quote.levy)}を追徴（手取り ${formatOku(quote.reward)}）。`,
+      });
+      resolveRoll(data, state, fx, 1);
+      return;
+    }
+    case 'dwarf_branch_tour': {
+      if (!action.target.startsWith('c:')) illegal('invalid branch tour target');
+      const cityId = action.target.slice(2);
+      const quote = dwarfTourQuote(data, state, player.id, cityId);
+      if (!quote) illegal('city is not a valid branch tour target');
+      player.nodeId = quote.nodeId;
+      player.prevNodeId = null;
+      fx.push({ t: 'warp', playerId: player.id, nodeId: quote.nodeId });
+      const city = data.cities.find((c) => c.id === cityId);
+      fx.push({ t: 'toast', text: `${city?.nameJa ?? cityId} の支店を視察。空き物件を購入できる。` });
+      processLanding(data, state, fx);
       return;
     }
     case 'portal': {
@@ -1520,6 +1643,14 @@ function endGame(
     throw new EngineError('illegal', 'CPU はゲームを終えられません');
   }
   if (mode === 'now') {
+    // 対象選択中に「即終了」が来たら、預かっている札を手札へ戻して無効果で終える。
+    // portal は手札のカードではないので戻さない（report 156 §3 note 5）。
+    if (state.phase.t === 'card_target' && state.phase.cardId !== 'portal') {
+      const holder = state.players[state.current];
+      if (holder && !holder.cards.includes(state.phase.cardId)) {
+        holder.cards.push(state.phase.cardId);
+      }
+    }
     finishGame(data, state, fx);
     return;
   }

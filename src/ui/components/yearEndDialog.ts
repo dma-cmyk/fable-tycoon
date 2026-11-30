@@ -2,11 +2,13 @@ import type { PublicState } from '../../core/engine';
 import type {YearReport} from '../../core/types';
 import { avatar, h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
 import { Audio } from '../../audio/audio';
+import { NARRATION } from '../../audio/narration';
 import { confettiBurst } from '../motion';
 import { revealYearEnd, type YearEndRevealHandle } from '../fx/fxYearEnd';
 import { characterSprite, charsById, displayPlayerName, formatDelta, formatOku, playerColor } from '../format';
 import { resolvePlayerChartColors } from '../playerChartColors';
 import { plannedFinalYear, yearsLabel } from '../../core/years';
+import { headlineSpeechOf } from '../../core/headlineSpeech';
 import { assetLegend, drawAssetChart } from './assetChart';
 
 export interface YearEndOptions {
@@ -196,6 +198,13 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
     dismissible: false,
   });
 
+  // 年度決算の声（報告書 155）: 「決算の時間です！」→ 号外の見出し。どちらも事前生成済みの
+  // narrator 音声。見出しの声は名前を落とした固定文（画面は名前入りのまま）。
+  void Audio.playVoice('narrator', NARRATION.yearEnd);
+  const headline = reportOf()?.headline;
+  const headlineSpeech = headline ? headlineSpeechOf(headline) : null;
+  if (headlineSpeech) void Audio.playVoice('narrator', headlineSpeech);
+
   return {
     get root() {
       return modalHandle?.root ?? document.createElement('div');
@@ -211,6 +220,8 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
       reveal = null;
       resizeObserver?.disconnect();
       modalHandle?.close();
+      // 決算の声はこの画面のもの。確認して閉じたら次の月へ持ち越さない。
+      Audio.stopVoice('skip');
     },
   };
 }

@@ -2,10 +2,10 @@ import type { PublicState } from '../../core/engine';
 import { shortestDistance } from '../../core/graph';
 import type {} from '../../core/types';
 import { GAME_DATA } from '../../data/index';
-import { h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
-import { cardsById, cityNodeId } from '../format';
+import { h, type ModalHandle, type ModalHost } from '../dom';
+import { cardArtUrl, cardsById, cityNodeId } from '../format';
+import { prefetchCardArt } from '../assetPreload';
 import { insiderNotice } from '../warpInfo';
-import { cardVehicle, vehicleBadge } from '../vehicles';
 
 export interface CardsDialogOptions {
   modal: ModalHost;
@@ -14,6 +14,8 @@ export interface CardsDialogOptions {
   canAct: boolean;
   /** 手札のうち、いま使えるカードか（下剋上の豆は最下位のみ）。未指定ならすべて可。 */
   canUseCard?: (cardId: string) => boolean;
+  /** Per-card reason / 自動発動 label (report 156 §3 note 4). */
+  cardUseNote?: (cardId: string) => { text: string; warn: boolean };
   onUse: (cardId: string) => void;
 }
 
@@ -28,6 +30,8 @@ const KIND_LABEL = {
 export function openCardsDialog(options: CardsDialogOptions): ModalHandle | null {
   const player = options.state.players[options.seat];
   if (!player) return null;
+  // One shared loader for the whole hand; the F13 card later finds these decoded.
+  for (const id of new Set(player.cards)) prefetchCardArt(id);
   const handLimit = player.characterId === 'momo_monkey' ? 10 : 8;
   const destinationSteps = shortestDistance(
     GAME_DATA,
@@ -77,63 +81,72 @@ export function openCardsDialog(options: CardsDialogOptions): ModalHandle | null
         options.canAct &&
         options.state.phase.t === 'turn_start' &&
         (options.canUseCard?.(cardId) ?? true);
+      const note = options.cardUseNote?.(cardId);
+      const noteWarn = note?.warn ?? (cardId === 'insider' && insider.warn);
       list.append(
         h(
           'div',
           { class: `card-item card-kind-${def.kind}` },
           h(
-            'div',
-            { class: 'card-item-top' },
-            cardVehicle(def.id)
-              ? vehicleBadge(cardVehicle(def.id)!, 30)
-              : uiIcon(CARD_KIND_ART[def.kind][0], CARD_KIND_ART[def.kind][1], 'card-item-icon'),
-            h('span', { class: 'card-item-name', text: def.name }),
-            count > 1 ? h('span', { class: 'badge', text: `×${count}` }) : null,
-            h('span', { class: 'badge badge-kind', text: KIND_LABEL[def.kind] }),
+            'span',
+            { class: 'card-item-art' },
+            h('img', {
+              attrs: { src: cardArtUrl(def.id), alt: '', draggable: 'false', decoding: 'async' },
+            }),
           ),
-          h('p', { class: 'card-item-desc', text: def.desc }),
-          cardId === 'insider'
-            ? h(
-                'div',
-                { class: `card-item-insight${insider.warn ? ' is-warn' : ''}` },
-                h('span', { class: 'insight-distance', text: insider.distanceText }),
-                h('span', { class: 'insight-rule', text: insider.ruleText }),
-                insider.warnText
-                  ? h('strong', { class: 'insight-warn', text: `⚠ ${insider.warnText}` })
-                  : null,
-              )
-            : null,
           h(
             'div',
-            { class: 'card-item-actions' },
-            h('span', {
-              class: `card-item-note${cardId === 'insider' && insider.warn ? ' is-warn' : ''}`,
-              text:
-                cardId === 'insider'
-                  ? insider.steps === null
-                    ? insider.distanceText
-                    : insider.warn
-                      ? `⚠ ${insider.warnText}（あと ${insider.steps} マス）`
-                      : `あと ${insider.steps} マスで目的地`
-                  : def.needsTarget
-                    ? '使用後に相手・都市を選びます'
-                    : options.canUseCard?.(cardId) === false
-                      ? 'いまは条件を満たしていません（最下位のときだけ使えます）'
-                      : '',
-            }),
-            h('button', {
-              class: 'btn btn-gold btn-small',
-              text: usable ? 'このカードを使う' : 'いまは使えない',
-              attrs: { type: 'button', disabled: !usable },
-              on: {
-                click: (event) => {
-                  const btn = event.currentTarget as HTMLButtonElement;
-                  btn.disabled = true;
-                  btn.textContent = '使用中…';
-                  options.onUse(cardId);
+            { class: 'card-item-main' },
+            h(
+              'div',
+              { class: 'card-item-top' },
+              h('span', { class: 'card-item-name', text: def.name }),
+              count > 1 ? h('span', { class: 'badge', text: `×${count}` }) : null,
+              h('span', { class: 'badge badge-kind', text: KIND_LABEL[def.kind] }),
+            ),
+            h('p', { class: 'card-item-desc', text: def.desc }),
+            cardId === 'insider'
+              ? h(
+                  'div',
+                  { class: `card-item-insight${insider.warn ? ' is-warn' : ''}` },
+                  h('span', { class: 'insight-distance', text: insider.distanceText }),
+                  h('span', { class: 'insight-rule', text: insider.ruleText }),
+                  insider.warnText
+                    ? h('strong', { class: 'insight-warn', text: `⚠ ${insider.warnText}` })
+                    : null,
+                )
+              : null,
+            h(
+              'div',
+              { class: 'card-item-actions' },
+              h('span', {
+                class: `card-item-note${noteWarn ? ' is-warn' : ''}`,
+                text:
+                  note?.text ??
+                  (cardId === 'insider'
+                    ? insider.steps === null
+                      ? insider.distanceText
+                      : insider.warn
+                        ? `⚠ ${insider.warnText}（あと ${insider.steps} マス）`
+                        : `あと ${insider.steps} マスで目的地`
+                    : def.needsTarget
+                      ? '使用後に対象を選びます'
+                      : ''),
+              }),
+              h('button', {
+                class: 'btn btn-gold btn-small',
+                text: usable ? 'このカードを使う' : 'いまは使えない',
+                attrs: { type: 'button', disabled: !usable },
+                on: {
+                  click: (event) => {
+                    const btn = event.currentTarget as HTMLButtonElement;
+                    btn.disabled = true;
+                    btn.textContent = '使用中…';
+                    options.onUse(cardId);
+                  },
                 },
-              },
-            }),
+              }),
+            ),
           ),
         ),
       );
@@ -147,11 +160,3 @@ export function openCardsDialog(options: CardsDialogOptions): ModalHandle | null
     className: 'cards-modal',
   });
 }
-
-const CARD_KIND_ART: Record<keyof typeof KIND_LABEL, [string, string]> = {
-  move: ['flag', '🚩'],
-  money: ['moneybag', '💰'],
-  attack: ['treasure', '⚔️'],
-  defense: ['property', '🛡️'],
-  special: ['keyart', '✨'],
-};

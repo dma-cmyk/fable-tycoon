@@ -12,6 +12,7 @@ import {
   characterPerk,
   currentPrice,
   incomeMultiplier,
+  monopolises,
   netWorth,
   ownCount,
   ownedProperties,
@@ -31,7 +32,21 @@ import {
   chooseBuyoutAction,
   chooseShowdownCardAction,
   chooseTakeoverTarget,
+  leaderOf,
 } from './showdown';
+import {
+  dwarfTourQuote,
+  isKnownFinalMarch,
+  piperSettlementBlockReason,
+  pumpkinReliefQuote,
+  rabbitDeadlinePlan,
+  strawLiquidationCpuScore,
+  strawLiquidationQuote,
+  strawLiquidationTargets,
+  wolfMonopolyLevyQuote,
+  wolfMonopolyLevyTargets,
+} from './cardRules';
+import { destinationBonus } from './economy';
 
 const CARD_VALUE: Readonly<Record<string, number>> = {
   shield: 100,
@@ -49,6 +64,15 @@ const CARD_VALUE: Readonly<Record<string, number>> = {
   carpet: 30,
   insider: 20,
   underdog: 90,
+  // report 156 §3 note 1: 新札の捨て値（既存 CARD_VALUE と同じ尺度）
+  red_hood_insurance: 65,
+  mirror_objection: 80,
+  pumpkin_relief: 45,
+  straw_liquidation: 40,
+  wolf_monopoly_levy: 55,
+  dwarf_branch_tour: 55,
+  rabbit_deadline: 35,
+  piper_settlement: 60,
 };
 
 export function cpuDecide(data: GameData, state: GameState): Action {
@@ -129,12 +153,203 @@ function chooseShop(data: GameData, state: GameState, player: PlayerState): Acti
       if (affordable(cardId)) return { t: 'buy_card', cardId };
     }
   }
+  if (player.cpuLevel >= 2) {
+    const scale = yearScale(state);
+    // 赤ずきんの赤字保険: 保険・弁護士なし、現金 40S 以下、既知の最終年度 3 月でない。1 枚まで。
+    if (
+      !player.cards.includes('red_hood_insurance') &&
+      !player.cards.includes('shield') &&
+      player.cash <= 40 * scale &&
+      !isKnownFinalMarch(state) &&
+      affordable('red_hood_insurance')
+    ) {
+      return { t: 'buy_card', cardId: 'red_hood_insurance' };
+    }
+    // 魔法の鏡: 鏡・弁護士なし、独占保有または現金 500S 以上、次の相手の行動機会がある。
+    if (
+      !player.cards.includes('mirror_objection') &&
+      !player.cards.includes('shield') &&
+      hasOpponentActionBeforeNextTurn(state) &&
+      (ownsAnyMonopoly(data, state, player.id) || player.cash >= 500 * scale) &&
+      affordable('mirror_objection')
+    ) {
+      return { t: 'buy_card', cardId: 'mirror_objection' };
+    }
+    // オオカミの独占追徴: 首位の独占に T ≥ 26S が見込める。
+    if (!player.cards.includes('wolf_monopoly_levy') && bestWolfLevy(data, state, player, 26 * scale) && affordable('wolf_monopoly_levy')) {
+      return { t: 'buy_card', cardId: 'wolf_monopoly_levy' };
+    }
+    // 小人の支店視察: 独占を完成でき、1 期の増収 ≥ 22S。
+    if (!player.cards.includes('dwarf_branch_tour') && bestDwarfTour(data, state, player) && affordable('dwarf_branch_tour')) {
+      return { t: 'buy_card', cardId: 'dwarf_branch_tour' };
+    }
+    // 笛吹きの手切れ金: Lv1 に憑かれ、見込損失 ≥ 55S。
+    if (
+      !player.cards.includes('piper_settlement') &&
+      !player.cards.includes('piper_pass') &&
+      !piperSettlementBlockReason(state, player.id) &&
+      !opponentWithin(data, state, player, 7) &&
+      piperSettlementValue(data, state, player) >= 55 * scale &&
+      affordable('piper_settlement')
+    ) {
+      return { t: 'buy_card', cardId: 'piper_settlement' };
+    }
+  }
   return { t: 'end_shop' };
 }
 
 function distanceToDestination(data: GameData, state: GameState, player: PlayerState): number {
   const destNode = nodeForCity(data, state.destination);
   return destNode ? effectiveDistance(data, player.nodeId, destNode) : 0;
+}
+
+// ---------------------------------------------------------------- 23-card heuristics
+
+/**
+ * Remaining normal turns for the CPU value estimate (report 156 §3 note 1): months until the
+ * known final settlement minus known skipped turns, never negative. Unlimited games plan 24.
+ */
+function remainingNormalTurns(state: GameState, player: PlayerState): number {
+  const finalYear = state.config.years > 0 ? state.finalYear ?? state.config.years : null;
+  const months =
+    finalYear === null ? 24 : Math.max(0, (finalYear - state.year) * 12 + (3 - state.month));
+  return Math.max(0, months - player.skipTurns);
+}
+
+/** Any other player within `steps` board steps (for 手切れ金's "next pass-by" check). */
+function opponentWithin(
+  data: GameData,
+  state: GameState,
+  player: PlayerState,
+  steps: number,
+): boolean {
+  return state.players.some(
+    (other) =>
+      other.id !== player.id && effectiveDistance(data, player.nodeId, other.nodeId) <= steps,
+  );
+}
+
+/** False only when the next action is certainly the settlement (last seat, known final March). */
+function hasOpponentActionBeforeNextTurn(state: GameState): boolean {
+  if (state.players.length < 2) return false;
+  if (isKnownFinalMarch(state) && state.current === state.players.length - 1) return false;
+  return true;
+}
+
+function ownsAnyMonopoly(data: GameData, state: GameState, playerId: number): boolean {
+  return data.cities.some(
+    (city) => city.properties.length > 0 && monopolises(data, state, playerId, city.id),
+  );
+}
+
+function piperSettlementValue(data: GameData, state: GameState, player: PlayerState): number {
+  const turns = Math.min(2, Math.max(0, remainingNormalTurns(state, player)));
+  return turns * 0.045 * Math.max(0, netWorth(data, state, player.id));
+}
+
+function shouldSettlePiper(data: GameData, state: GameState, player: PlayerState): boolean {
+  if (player.cards.includes('piper_pass')) return false;
+  if (piperSettlementBlockReason(state, player.id)) return false;
+  if (opponentWithin(data, state, player, 7)) return false;
+  return piperSettlementValue(data, state, player) >= 24 * yearScale(state);
+}
+
+interface WolfPick {
+  target: string;
+  levy: number;
+}
+
+/** Leader's monopoly city with the largest levy (CPU report: no leader target, no play). */
+function bestWolfLevy(
+  data: GameData,
+  state: GameState,
+  player: PlayerState,
+  minLevy: number,
+): WolfPick | null {
+  const leader = leaderOf(data, state);
+  let best: WolfPick | null = null;
+  for (const target of wolfMonopolyLevyTargets(data, state, player.id)) {
+    const quote = wolfMonopolyLevyQuote(data, state, player.id, target.slice(2));
+    if (!quote || quote.ownerId !== leader || quote.levy < minLevy) continue;
+    if (!best || quote.levy > best.levy || (quote.levy === best.levy && target < best.target)) {
+      best = { target, levy: quote.levy };
+    }
+  }
+  return best;
+}
+
+interface StrawPick {
+  target: string;
+  gross: number;
+  net: number;
+}
+
+/** cash < 20S, gross ≥ 25S, and gross ≥ 2×holdValue; maximise the gain. */
+function bestStrawLiquidation(
+  data: GameData,
+  state: GameState,
+  player: PlayerState,
+): StrawPick | null {
+  const scale = yearScale(state);
+  if (player.cash >= 20 * scale) return null;
+  let best: StrawPick | null = null;
+  for (const target of strawLiquidationTargets(data, state, player.id)) {
+    const quote = strawLiquidationQuote(data, state, player.id, target.slice(2));
+    if (!quote || quote.gross < 25 * scale) continue;
+    const { holdValue, net } = strawLiquidationCpuScore(data, state, player.id, quote);
+    if (quote.gross < 2 * holdValue) continue;
+    if (!best || net > best.net || (net === best.net && target < best.target)) {
+      best = { target, gross: quote.gross, net };
+    }
+  }
+  return best;
+}
+
+interface DwarfPick {
+  target: string;
+  gain: number;
+}
+
+/** Completes a monopoly this visit, respects the cash reserve, and does not wreck the race. */
+function bestDwarfTour(data: GameData, state: GameState, player: PlayerState): DwarfPick | null {
+  const currentDistance = distanceToDestination(data, state, player);
+  const reserveRate = player.cpuLevel >= 3 ? 0.1 : 0.3;
+  const reserve = player.cash * reserveRate;
+  const minGain = 22 * yearScale(state);
+  let best: DwarfPick | null = null;
+  for (const city of data.cities) {
+    const quote = dwarfTourQuote(data, state, player.id, city.id, 0);
+    if (!quote || !quote.completesMonopoly) continue;
+    if (player.cash - quote.emptyTotal < reserve) continue;
+    if (Number.isFinite(currentDistance) && quote.stepsToDestination > currentDistance + 4) continue;
+    if (quote.monopolyGain < minGain) continue;
+    const target = `c:${city.id}`;
+    if (!best || quote.monopolyGain > best.gain || (quote.monopolyGain === best.gain && target < best.target)) {
+      best = { target, gain: quote.monopolyGain };
+    }
+  }
+  return best;
+}
+
+function shouldUseRabbitDeadline(data: GameData, state: GameState, player: PlayerState): boolean {
+  const plan = rabbitDeadlinePlan(data, state, player.id);
+  if (!plan.legal || plan.selfDistance < 16) return false;
+  if (plan.nearestOpponent === null || plan.nearestOpponent > 5) return false;
+  const destNode = nodeForCity(data, state.destination);
+  if (!destNode) return false;
+  let nearest: PlayerState | null = null;
+  let nearestDistance = Infinity;
+  for (const other of state.players) {
+    if (other.id === player.id || other.skipTurns > 0) continue;
+    const d = effectiveDistance(data, other.nodeId, destNode);
+    if (d < nearestDistance || (d === nearestDistance && nearest !== null && other.id < nearest.id)) {
+      nearest = other;
+      nearestDistance = d;
+    }
+  }
+  if (!nearest) return false;
+  const raceBonus = destinationBonus(state, state.destinationStartDistance ?? 20);
+  return nearest.id === leaderOf(data, state) || netWorth(data, state, nearest.id) >= raceBonus / 2;
 }
 
 // ---------------------------------------------------------------- cards
@@ -144,6 +359,7 @@ function chooseCard(data: GameData, state: GameState, player: PlayerState): Acti
   if (level === 1) return null;
   const hand = new Set(player.cards);
   const others = state.players.filter((p) => p.id !== player.id);
+  const scale = yearScale(state);
 
   if (player.cash < 0 && hand.has('bailout')) return { t: 'use_card', cardId: 'bailout' };
   const showdownCard = chooseShowdownCardAction(data, state, player);
@@ -153,10 +369,29 @@ function chooseCard(data: GameData, state: GameState, player: PlayerState): Acti
   }
   if (hand.has('subsidy')) return { t: 'use_card', cardId: 'subsidy' };
 
+  if (hand.has('pumpkin_relief')) {
+    const quote = pumpkinReliefQuote(data, state, player.id);
+    if (quote.amount >= 12 * scale || (player.cash < 0 && player.cash + quote.amount >= 0)) {
+      return { t: 'use_card', cardId: 'pumpkin_relief' };
+    }
+  }
+  if (hand.has('straw_liquidation') && bestStrawLiquidation(data, state, player)) {
+    return { t: 'use_card', cardId: 'straw_liquidation' };
+  }
+  if (hand.has('piper_settlement') && shouldSettlePiper(data, state, player)) {
+    return { t: 'use_card', cardId: 'piper_settlement' };
+  }
+
   const othersCash = others.reduce((sum, p) => sum + Math.max(0, p.cash), 0);
   if (hand.has('tariff') && othersCash >= 40) return { t: 'use_card', cardId: 'tariff' };
   if (hand.has('piper_pass') && state.piper.holder === player.id && others.length > 0) {
     return { t: 'use_card', cardId: 'piper_pass' };
+  }
+  if (hand.has('wolf_monopoly_levy') && bestWolfLevy(data, state, player, 18 * scale)) {
+    return { t: 'use_card', cardId: 'wolf_monopoly_levy' };
+  }
+  if (hand.has('rabbit_deadline') && shouldUseRabbitDeadline(data, state, player)) {
+    return { t: 'use_card', cardId: 'rabbit_deadline' };
   }
 
   const destNode = nodeForCity(data, state.destination);
@@ -185,6 +420,9 @@ function chooseCard(data: GameData, state: GameState, player: PlayerState): Acti
       best = Math.min(best, effectiveDistance(data, node, destNode));
     }
     if (best + 4 < currentDistance) return { t: 'use_card', cardId: 'pegasus' };
+  }
+  if (hand.has('dwarf_branch_tour') && bestDwarfTour(data, state, player)) {
+    return { t: 'use_card', cardId: 'dwarf_branch_tour' };
   }
   if (hand.has('carpet')) return { t: 'use_card', cardId: 'carpet' };
   if (hand.has('insider') && currentDistance > 26) return { t: 'use_card', cardId: 'insider' };
@@ -415,6 +653,57 @@ function chooseCardTarget(
     case 'takeover': {
       if (level === 1) return options[0];
       return chooseTakeoverTarget(data, state, player, options) ?? options[0];
+    }
+    case 'straw_liquidation': {
+      let best: string | null = null;
+      let bestScore = Number.NEGATIVE_INFINITY;
+      for (const option of options) {
+        if (!option.startsWith('p:')) continue;
+        const quote = strawLiquidationQuote(data, state, player.id, option.slice(2));
+        if (!quote) continue;
+        const { net } = strawLiquidationCpuScore(data, state, player.id, quote);
+        if (net > bestScore || (net === bestScore && best !== null && option < best)) {
+          best = option;
+          bestScore = net;
+        }
+      }
+      return best ?? options[0];
+    }
+    case 'wolf_monopoly_levy': {
+      const leader = leaderOf(data, state);
+      let best: string | null = null;
+      let bestLevy = Number.NEGATIVE_INFINITY;
+      let bestAny: string | null = null;
+      let bestAnyLevy = Number.NEGATIVE_INFINITY;
+      for (const option of options) {
+        if (!option.startsWith('c:')) continue;
+        const quote = wolfMonopolyLevyQuote(data, state, player.id, option.slice(2));
+        if (!quote) continue;
+        if (quote.levy > bestAnyLevy || (quote.levy === bestAnyLevy && bestAny !== null && option < bestAny)) {
+          bestAny = option;
+          bestAnyLevy = quote.levy;
+        }
+        if (quote.ownerId !== leader) continue;
+        if (quote.levy > bestLevy || (quote.levy === bestLevy && best !== null && option < best)) {
+          best = option;
+          bestLevy = quote.levy;
+        }
+      }
+      return best ?? bestAny ?? options[0];
+    }
+    case 'dwarf_branch_tour': {
+      let best: string | null = null;
+      let bestGain = Number.NEGATIVE_INFINITY;
+      for (const option of options) {
+        if (!option.startsWith('c:')) continue;
+        const quote = dwarfTourQuote(data, state, player.id, option.slice(2), 0);
+        if (!quote) continue;
+        if (quote.monopolyGain > bestGain || (quote.monopolyGain === bestGain && best !== null && option < best)) {
+          best = option;
+          bestGain = quote.monopolyGain;
+        }
+      }
+      return best ?? options[0];
     }
     case 'portal': {
       const destNode = nodeForCity(data, state.destination);

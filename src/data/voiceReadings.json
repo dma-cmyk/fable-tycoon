@@ -496,6 +496,34 @@
       "accentType": 4,
       "priority": 10,
       "note": "4回目追加: 4fb18482対策（単独「トン」はボストン等に干渉するため複合語登録・全2件）"
+    },
+    {
+      "surface": "追徴",
+      "pronunciation": "ツイチョウ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "カード追加（報告156）: 追徴＝ついちょう。平板で「ついちょう」を固定"
+    },
+    {
+      "surface": "支店視察",
+      "pronunciation": "シテンシサツ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "カード追加（報告156）: 支店視察＝してんしさつ。複合語の平板読みを固定"
+    },
+    {
+      "surface": "赤字保険",
+      "pronunciation": "アカジホケン",
+      "accentType": 0,
+      "priority": 10,
+      "note": "カード追加（報告156）: 赤字保険＝あかじほけん。「あかじ」の濁りを固定"
+    },
+    {
+      "surface": "手切れ金",
+      "pronunciation": "テギレキン",
+      "accentType": 0,
+      "priority": 10,
+      "note": "カード追加（報告156）: 手切れ金＝てぎれきん。「てぎれ」を固定"
     }
   ],
   "rules": [

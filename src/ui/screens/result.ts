@@ -1,4 +1,5 @@
 import { Audio } from '../../audio/audio';
+import { NARRATION } from '../../audio/narration';
 import {  annualIncome, netWorth, type PublicState } from '../../core/engine';
 import type {} from '../../core/types';
 import { plannedFinalYear, yearsLabel } from '../../core/years';
@@ -207,11 +208,16 @@ export class ResultScreen {
       });
       this.resizeObserver.observe(canvas);
     });
+
+    // 結果ボードの声（報告書 155）。ここへ来る前に決算パーティーが優勝者を読み上げているが、
+    // 会話をスキップした場合と、会話のあとの「結果画面」そのものに声が無かった。
+    // 名前・金額は画面だけが担当する（既存の「数値は画面に任せ、声は種類だけ」に合わせる）。
+    void Audio.playVoice('narrator', NARRATION.winner);
   }
 
   destroy(): void {
     this.el.remove();
     this.resizeObserver?.disconnect();
-    Audio.stopVoice();
+    Audio.stopVoice('leave');
   }
 }

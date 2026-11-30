@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import { allNarrationTexts } from '../src/audio/narration.ts';
 import { piperNarrationTexts, piperVoiceLines } from '../src/core/piperLines.ts';
 import { allEventSpeechTexts } from '../src/core/eventSpeech.ts';
+import { allHeadlineSpeeches } from '../src/core/headlineSpeech.ts';
 import { voiceHash } from '../src/audio/voicekey.ts';
 import { buildVoiceManifest, voiceMetaMatches } from '../src/audio/voice-manifest.ts';
 
@@ -245,6 +246,12 @@ if (Array.isArray(emotes)) {
 
 // narration.ts: every city (world + realms) + generic lines
 for (const text of allNarrationTexts([...cities, ...(Array.isArray(realms) ? realms : [])])) {
+  addItem(['narration'], 'narrator', text, narratorVoice);
+}
+
+// 年度決算の号外見出し（headlineSpeech.ts）。画面は名前入り、声は名前を落とした固定文。
+// 表示と読み上げが同じ表から出るので、見出しを足しても声の出典が 1 か所で済む。
+for (const text of allHeadlineSpeeches()) {
   addItem(['narration'], 'narrator', text, narratorVoice);
 }
 

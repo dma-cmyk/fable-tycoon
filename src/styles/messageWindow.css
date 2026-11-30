@@ -425,12 +425,13 @@ spoken-line window. On phones those panels sit at the same bottom band, so the w
 }
 
 /* 物件購入の台詞: 購入シートより前（z-index 96 > modal 90）に出しつつ、シート下端の
-   購入ボタンを覆わないよう上段へ。タップは下のシートへ通す（pointer-events: none）。 */
+   購入ボタンを覆わないよう上段へ。上段の窓自体だけタップで送れるようにし、それ以外の
+   シート操作は下へ通す（窓の矩形の外は従来どおりシートが受け取る）。 */
 .msgwin.is-over-sheet {
   top: calc(10px + var(--safe-top));
   bottom: auto;
-  pointer-events: none;
-  cursor: default;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 @media (max-width: 899px) {

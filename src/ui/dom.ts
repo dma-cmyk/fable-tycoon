@@ -290,6 +290,10 @@ export class ModalHost {
       const index = this.stack.findIndex((entry) => entry.backdrop === backdrop);
       if (index >= 0) this.stack.splice(index, 1);
       backdrop.classList.add('closing');
+      // The panel leaves at once; only the dark backdrop fades. A closing sheet that stays
+      // mounted for the 120 ms fade can leave its paper rows composited across the board
+      // under the next fx (the F13 card, 報告157). The backdrop keeps the fade for polish.
+      panel.remove();
       window.setTimeout(() => backdrop.remove(), 120);
       entry.closed = true;
       options.onClose?.();

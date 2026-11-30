@@ -197,7 +197,7 @@ export class LobbyScreen implements ScreenHandle {
     this.chat.destroy();
     this.emotes.destroy();
     window.clearTimeout(this.migrationTimer);
-    Audio.stopVoice();
+    Audio.stopVoice('leave');
   }
 
   private onMessage(msg: ServerMsg): void {

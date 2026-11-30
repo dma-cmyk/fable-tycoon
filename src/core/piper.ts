@@ -194,7 +194,7 @@ export function runPiperTurnStart(
   const level = state.piper.level;
 
   // 弁護士軍団: Lv1/2 は丸ごと無効、キングは半減（PLAN 2026-11）。
-  const shielded = consumeShield(state, playerId, fx);
+  const shielded = consumeShield(state, playerId, fx, 'piper');
   if (shielded && level < 3) {
     fx.push({ t: 'toast', text: '弁護士軍団が今回の取り立てを丸ごと無効化した。' });
     return 'continue';

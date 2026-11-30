@@ -5,6 +5,7 @@
 
 import { formatOkuShort } from '../../core/formatMoney';
 import { yearsLabel } from '../../core/years';
+import { tapWord } from '../pointer';
 import {
   AUTO_SLOT_COUNT,
   MANUAL_SLOT_COUNT,
@@ -105,7 +106,7 @@ function leaderLine(summary: SaveSummary): HTMLElement | null {
     h('span', { class: 'save-crown', text: '👑', attrs: { 'aria-hidden': 'true' } }),
     h('span', { text: 'リーダー ' }),
     h('strong', { text: leader.name }),
-    h('span', { class: 'save-card-leader-worth', text: ` ・ 資産 ${formatOkuShort(leader.worth)}` }),
+    h('span', { class: 'save-card-leader-worth', text: ` ・ 総資産 ${formatOkuShort(leader.worth)}` }),
   );
 }
 
@@ -191,7 +192,7 @@ export function openSavePicker(options: SavePickerOptions): void {
               on: { click: () => openSlotDialog(slot, null) },
             },
             h('span', { text: `スロット ${slot}` }),
-            h('span', { class: 'save-empty-note', text: '空き ・ タップしてセーブ' }),
+            h('span', { class: 'save-empty-note', text: `空き ・ ${tapWord()}してセーブ` }),
           ),
         );
         continue;
@@ -547,8 +548,17 @@ export function openSaveManager(options: SaveManagerOptions): void {
           }
           markChanged();
           const skipped = result.skipped.length > 0 ? `（${result.skipped.length} 件は読み込めませんでした）` : '';
-          feedback.textContent = `${result.imported.length} 件のセーブを読み込みました${skipped}。`;
-          toasts.show(`${result.imported.length} 件のセーブを読み込みました`, 'good', 3500);
+          const migrated = result.migrated
+            ? `（${result.migrated} 件は旧カードルールから移行。以後は23枚の新ルールで進みます）`
+            : '';
+          feedback.textContent = `${result.imported.length} 件のセーブを読み込みました${migrated}${skipped}。`;
+          toasts.show(
+            result.migrated
+              ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
+              : `${result.imported.length} 件のセーブを読み込みました`,
+            'good',
+            4000,
+          );
           render();
         }).catch(() => {
           feedback.textContent = 'ファイルを読めませんでした。';

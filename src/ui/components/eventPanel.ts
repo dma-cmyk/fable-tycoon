@@ -8,6 +8,7 @@ import { eventFootnoteText, splitChoiceDetail } from '../eventPanelNote';
 import { EVENT_IMAGE_IDS } from '../assetManifest';
 import { assetUrl, citiesById, KIND_ICON, KIND_JA } from '../format';
 import { eventVideoBlock } from './eventVideo';
+import { eventPaperVariant } from '../eventPaper';
 import { rubyName } from '../ruby';
 import { effectiveUiSettings } from '../settings';
 
@@ -140,7 +141,10 @@ export class EventPanel {
       this.choicesNote,
       this.choicesSkipBtn,
     );
-    this.metaBody = h('div', { class: 'event-meta-body', attrs: { hidden: 'hidden' } });
+    this.metaBody = h('div', {
+      class: 'event-meta-body',
+      attrs: { id: 'event-meta-body', hidden: 'hidden', role: 'region', 'aria-label': '元ネタと出典' },
+    });
     this.effectSummary = h('section', { class: 'event-effect-summary', attrs: { hidden: 'hidden' } });
     this.footnote = h('p', { class: 'event-footnote' });
     this.prompt = h('p', { class: 'event-choose-prompt', text: 'どうする？' });
@@ -148,14 +152,9 @@ export class EventPanel {
     this.metaToggle = h('button', {
       class: 'event-meta-toggle',
       text: '📚 元ネタ',
-      attrs: { type: 'button', 'aria-expanded': 'false' },
+      attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'event-meta-body' },
       on: {
-        click: () => {
-          const openMeta = this.metaBody.hidden;
-          this.metaBody.hidden = !openMeta;
-          this.metaToggle.setAttribute('aria-expanded', String(openMeta));
-          this.metaToggle.textContent = openMeta ? '📚 元ネタをとじる' : '📚 元ネタ';
-        },
+        click: () => this.setMetaOpen(Boolean(this.metaBody.hidden)),
       },
     });
 
@@ -179,8 +178,7 @@ export class EventPanel {
         this.hero,
         this.titleEl,
         this.byline,
-        h('div', { class: 'event-meta' }, this.metaToggle, this.metaBody),
-        this.effectSummary,
+        h('div', { class: 'event-meta' }, this.metaToggle),
       ),
     );
     this.el = h(
@@ -207,9 +205,17 @@ export class EventPanel {
           },
         },
       },
+      // 舞台の背景: 古い新聞の紙面。カードの後ろに敷き、文字はすべて抽象的な棒。
+      newspaperPage(),
       this.card,
       // 選択肢はスクロール領域の外。絵や長い説明と競合せず、常に押せる位置に残る。
       this.choiceArea,
+      // 自動適用イベントの効果は、絵の縦幅を削らないようカードの外に出す
+      // （横長では余白のサイドシート、縦長ではカードの下）。
+      this.effectSummary,
+      // 元ネタはカードの高さを変えないよう、レイアウトの外（position:fixed）に置く。
+      // カードの中に入れると、開いた瞬間に絵の枠が縦に潰れて左右に帯が出る。
+      this.metaBody,
       this.footnote,
     );
   }
@@ -223,6 +229,8 @@ export class EventPanel {
     this.state = state;
     this.chosen = false;
     this.open = true;
+    // 前のイベントの紙面を引き継がない（表示前に切り替えるので白飛びしない）。
+    this.el.dataset.paper = eventPaperVariant(event);
     this.el.hidden = false;
     this.el.classList.add('is-open');
     this.el.closest('.game-screen')?.classList.add('event-open');
@@ -246,9 +254,7 @@ export class EventPanel {
     this.ribbonTitle.textContent = monthly ? '月替わりイベント！' : '世界ニュースイベント！';
     this.el.dataset.season = season.key;
     this.byline.textContent = monthly ? `${state.month}月の季節イベント ・ 全員に影響` : `${playerName} が引いた ${KIND_JA[event.kind]}`;
-    this.metaToggle.textContent = '📚 元ネタ';
-    this.metaToggle.setAttribute('aria-expanded', 'false');
-    this.metaBody.hidden = true;
+    this.setMetaOpen(false);
     this.renderImage(event);
     this.renderMeta(event);
     this.renderEffectSummary(event);
@@ -263,6 +269,7 @@ export class EventPanel {
     this.cpuActorName = null;
     this.waiting = false;
     this.cpuCue.hidden = true;
+    this.setMetaOpen(false);
     for (const button of this.choicesHost.querySelectorAll<HTMLElement>('.event-choice')) {
       button.classList.remove('is-picked');
     }
@@ -271,6 +278,14 @@ export class EventPanel {
     this.el.closest('.game-screen')?.classList.remove('event-open');
     // ステージ中に遅らせたカットイン（寄り道の依頼など）をここで流す。
     if (wasOpen) this.options.onHide?.();
+  }
+
+  /** 元ネタ（出典・創作注記）の開閉。カードの高さに影響しない別レイヤで出す。 */
+  private setMetaOpen(open: boolean): void {
+    this.metaBody.hidden = !open;
+    this.el.classList.toggle('is-meta-open', open);
+    this.metaToggle.setAttribute('aria-expanded', String(open));
+    this.metaToggle.textContent = open ? '📚 元ネタをとじる' : '📚 元ネタ';
   }
 
   setState(state: PublicState, canAct: boolean, meta?: EventPanelStateMeta): void {
@@ -662,7 +677,20 @@ export class EventPanel {
       }),
     );
     if (event.video) parts.push(eventVideoBlock(event.video));
-    this.metaBody.replaceChildren(...parts);
+    this.metaBody.replaceChildren(
+      h(
+        'div',
+        { class: 'event-meta-head' },
+        h('span', { class: 'event-meta-kicker', text: '📚 元ネタ・出典' }),
+        h('button', {
+          class: 'event-meta-close',
+          text: 'とじる ✕',
+          attrs: { type: 'button', 'aria-label': '元ネタをとじる' },
+          on: { click: () => this.setMetaOpen(false) },
+        }),
+      ),
+      ...parts,
+    );
   }
 }
 
@@ -685,4 +713,32 @@ function seasonOf(month: number): { key: string; label: string; emoji: string } 
   if (month >= 6 && month <= 8) return { key: 'summer', label: '夏', emoji: '🌻' };
   if (month >= 9 && month <= 11) return { key: 'autumn', label: '秋', emoji: '🍁' };
   return { key: 'winter', label: '冬', emoji: '⛄' };
+}
+
+/**
+ * ステージの背景に敷く「古い新聞の一面」。
+ * 文字はすべて抽象的な棒（実在の文章は無い）。紙面の本体は eventArt.css の
+ * event-newsprint.svg（タイル）で、ここでは見出し帯と紙面の枠だけを組む。
+ * イベントを開くたびではなくパネル生成時に一度だけ作る（開閉のコストを増やさない）。
+ */
+function newspaperPage(): HTMLElement {
+  return h(
+    'div',
+    { class: 'event-stage-paper', attrs: { 'aria-hidden': 'true' } },
+    h(
+      'div',
+      { class: 'event-paper-sheet' },
+      h(
+        'div',
+        { class: 'event-paper-masthead' },
+        h('span', { class: 'event-paper-masthead-title' }),
+        h('span', { class: 'event-paper-masthead-rule' }),
+        h('span', { class: 'event-paper-masthead-date' }),
+      ),
+      h('div', { class: 'event-paper-columns' }),
+      h('div', { class: 'event-paper-footer' }, h('span', {}), h('span', {})),
+    ),
+    // 飾りは紙面の上・ビネットの上に重ねる（色と枠が暗く沈まないように）。
+    h('div', { class: 'event-paper-motif' }),
+  );
 }

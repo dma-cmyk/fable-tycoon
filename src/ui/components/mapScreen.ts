@@ -6,6 +6,7 @@
 import type { City, GameData, PublicState } from '../../core/types';
 import { MapView, type MapAssets } from '../../render/map';
 import { h } from '../dom';
+import { tapWord } from '../pointer';
 import {
   characterSprite,
   charsById,
@@ -207,7 +208,7 @@ export class MapScreen {
         h(
           'div',
           { class: 'map-screen-head-actions' },
-          h('span', { class: 'map-screen-input-hint', text: 'ドラッグで移動 ・ ホイール/ピンチで拡大 ・ 都市をタップで情報' }),
+          h('span', { class: 'map-screen-input-hint', text: `ドラッグで移動 ・ ホイール/ピンチで拡大 ・ 都市を${tapWord()}で情報` }),
           h('button', {
             class: 'btn btn-ghost map-screen-fit',
             text: '⤢ 全体',

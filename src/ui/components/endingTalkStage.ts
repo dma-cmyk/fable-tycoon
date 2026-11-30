@@ -292,6 +292,7 @@ export class EndingTalkStage {
     this.msgWindow = new MessageWindow({
       className: 'ending-talk-msgwin',
       speed: () => effectiveUiSettings().fxSpeed,
+      onPlayerAdvance: () => Audio.cutVoice(),
     });
 
     this.el = h(
@@ -308,7 +309,7 @@ export class EndingTalkStage {
           click: (event) => {
             const target = event.target instanceof Element ? event.target : null;
             if (target?.closest('button, .msgwin')) return;
-            this.msgWindow.advance();
+            this.msgWindow.advanceByPlayer();
           },
         },
       },
@@ -337,7 +338,7 @@ export class EndingTalkStage {
       if (event.key !== ' ' && event.key !== 'Enter') return;
       if (event.target instanceof HTMLElement && event.target.closest('button')) return;
       event.preventDefault();
-      this.msgWindow.advance();
+      this.msgWindow.advanceByPlayer();
     };
   }
 
@@ -369,7 +370,7 @@ export class EndingTalkStage {
     if (this.finished) return;
     this.finished = true;
     document.removeEventListener('keydown', this.onDocumentKey);
-    Audio.stopVoice();
+    Audio.stopVoice('skip');
     this.msgWindow.clear();
     this.el.classList.add('is-closing');
     window.setTimeout(() => this.el.remove(), this.reduced ? 0 : 220);
@@ -378,8 +379,13 @@ export class EndingTalkStage {
 
   private async run(): Promise<void> {
     document.addEventListener('keydown', this.onDocumentKey);
-    for (const line of this.options.lines) {
+    const lines = this.options.lines;
+    for (const [index, line] of lines.entries()) {
       if (this.finished) return;
+      // The next two lines are deterministic: decode them now so text and voice start together.
+      for (const next of lines.slice(index, index + 3)) {
+        Audio.prefetchVoice(next.voiceKey, next.text);
+      }
       await this.playLine(line);
     }
     this.finish();
@@ -543,6 +549,10 @@ export class EndingTalkStage {
     const player = speaker ? this.options.state.players[speaker.seat] : undefined;
     const muted = speaker ? this.options.isVoiceMuted(speaker.seat) : false;
 
+    // Hold the text briefly until the prefetched clip is decoded, so both start together.
+    if (!muted && speed < 4) {
+      await raceWithTimeout(Audio.prepareVoice(line.voiceKey, line.text).then(() => undefined), 400);
+    }
     let voiceStarted = false;
     const voice =
       muted || speed >= 4

@@ -9,6 +9,7 @@ import {
 import { MessageCursor } from '../messageCursor';
 import { h } from '../dom';
 import { motionReduced } from '../motion';
+import { tapWord } from '../pointer';
 
 export interface MessageLine {
   speaker: string;
@@ -55,6 +56,12 @@ export interface MessageWindowOptions {
   className?: string;
   /** Notified whenever visibility or manual-advance waiting state changes. */
   onStateChange?: () => void;
+  /**
+   * A player sent the line (tap on the window, ▼, Enter, Space): it is leaving the screen, so its
+   * voice should be cut. Page turns and finishing the reveal keep the same line's voice; only
+   * leaving the line fires this. Auto-advance never fires it.
+   */
+  onPlayerAdvance?: () => void;
 }
 
 /**
@@ -98,7 +105,7 @@ export class MessageWindow {
           tabindex: '0',
         },
         on: {
-          click: () => this.advance(),
+          click: () => this.advanceByPlayer(),
           pointerdown: (event) => {
             // A tap on the window advances text; it must not also skip the whole cutscene,
             // but it must not block game input either (the command bar sits below).
@@ -159,7 +166,11 @@ export class MessageWindow {
     this.options.onStateChange?.();
   }
 
-  /** Immediately finish the current line (all pages) and move on. Used by fx skip. */
+  /**
+   * Immediately finish the current line (all pages) and move on. Used by fx skip (the caller
+   * stops the voice with reason 'skip') and by a transient banner replaced by the next line —
+   * that replacement must NOT cut the speaking clip, so this is deliberately not a player hook.
+   */
   skipLine(): void {
     if (!this.cursor.current) return;
     this.lineToken += 1;
@@ -173,6 +184,18 @@ export class MessageWindow {
 
   /** Finish the reveal, then page, then move to the next line. Bound to tap / Enter / Space. */
   advance(): void {
+    this.advanceInternal(false);
+  }
+
+  /**
+   * A player-initiated advance. The last page leaves the line, so its voice is cut with a short
+   * fade; finishing the reveal or turning a page keeps the same line's voice playing.
+   */
+  advanceByPlayer(): void {
+    this.advanceInternal(true);
+  }
+
+  private advanceInternal(byPlayer: boolean): void {
     if (!this.cursor.current) return;
     this.stopHold();
     if (this.revealing) {
@@ -184,6 +207,7 @@ export class MessageWindow {
       this.renderPage();
       return;
     }
+    if (byPlayer) this.options.onPlayerAdvance?.();
     this.lineToken += 1;
     this.cursor.advance();
     this.render();
@@ -194,7 +218,7 @@ export class MessageWindow {
     if (!this.cursor.current) return false;
     if (event.key !== ' ' && event.key !== 'Enter') return false;
     event.preventDefault();
-    this.advance();
+    this.advanceByPlayer();
     return true;
   }
 
@@ -271,7 +295,7 @@ export class MessageWindow {
     this.el.classList.add('is-visible');
     const manual = line.autoAdvance === false;
     this.el.classList.toggle('is-manual-wait', manual);
-    this.nextEl.textContent = manual ? 'タップで次へ ▼' : '▼';
+    this.nextEl.textContent = manual ? `${tapWord()}で次へ ▼` : '▼';
     // The ▼ pulses for as long as the line is on screen, so a held line always shows motion
     // even in the moment between two scheduled waits.
     this.nextEl.classList.add('is-ready');

@@ -64,6 +64,8 @@ export interface BulkPurchasePlan {
   vacantCount: number;
   allTotal: number;
   shortfall: number;
+  /** 一番安い空き物件まで足りない額（買える物件が 0 件のときの案内用）。 */
+  cheapestShortfall: number;
 }
 
 /** Cheapest-first purchases that fit the actor's cash, shared by label and action. */
@@ -89,6 +91,7 @@ export function planBulkPurchase(city: CityLike, state: PublicState, cash: numbe
     vacantCount: priced.length,
     allTotal,
     shortfall: Math.max(0, allTotal - cash),
+    cheapestShortfall: priced.length > 0 ? Math.max(0, priced[0].price - cash) : 0,
   };
 }
 

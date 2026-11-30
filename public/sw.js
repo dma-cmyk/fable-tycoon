@@ -38,7 +38,10 @@ const MEDIA_VERSION = 'v3';
 // cached copies are stale art, not a cache bug. Bumping drops the pre-grade copies.
 // v4: the paper theme also caches the headline webfont and the tiled paper stock (see
 // cacheNameFor); bump so the first post-restyle visit cannot serve a half-old asset set.
-const ART_VERSION = 'v6';
+// v5/v6: event and sprite regrades.
+// v7: card illustrations (assets/cards/<id>.webp) joined the art cache; they are loaded on
+// demand (hand, shelf, F13), so bump to start the post-card deploy from a clean art cache.
+const ART_VERSION = 'v7';
 const OWN_CACHE_PREFIX = 'fable-';
 const META_CACHE = 'fable-meta';
 const SHELL_ORDER_KEY = '__shell-order';

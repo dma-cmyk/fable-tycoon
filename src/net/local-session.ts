@@ -86,6 +86,12 @@ interface SaveIdentity {
 }
 
 let saveIssue: string | null = null;
+/** Set when a save from the previous card-rule revision was upgraded on load (explicit notice). */
+let saveNotice: string | null = null;
+
+/** How a migrated save is announced. One constant so the app and tests agree. */
+export const SAVE_MIGRATION_NOTICE =
+  'カードルールが更新されたセーブを引きつぎました。以後は新しい23枚のルールで進みます。';
 
 /** The legacy single-save key is still consulted so an un-migrated game stays reachable. */
 function legacySavePresent(): boolean {
@@ -580,6 +586,11 @@ export function localSaveIssue(): string | null {
   return saveIssue;
 }
 
+/** Shown once after an explicitly migrated save; null when nothing was upgraded. */
+export function localSaveNotice(): string | null {
+  return saveNotice;
+}
+
 export interface ResumeTarget {
   /** Save slot id; omit to resume the newest one. */
   saveId?: string;
@@ -593,6 +604,7 @@ export interface ResumeTarget {
  */
 export function resumeLocal(target: ResumeTarget = {}): LocalSession | null {
   saveIssue = null;
+  saveNotice = null;
   const migration = migrateLegacySave();
   const summary = target.saveId ? saveById(target.saveId) : newestSave();
   if (!summary) {
@@ -605,6 +617,7 @@ export function resumeLocal(target: ResumeTarget = {}): LocalSession | null {
     return null;
   }
   const payload = read.payload;
+  if (read.migratedFrom) saveNotice = SAVE_MIGRATION_NOTICE;
   const session = LocalSession.resume(
     payload.room,
     target.getSpeed,

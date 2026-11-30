@@ -4,6 +4,7 @@
 import { Audio } from '../../audio/audio';
 import { h } from '../dom';
 import { motionReduced } from '../motion';
+import { tapWord } from '../pointer';
 import { finalYearExtras } from '../fx/fxCeremony';
 import type { FxIntensity } from '../fx/fxTypes';
 import '../../styles/showdown.css';
@@ -73,7 +74,7 @@ export function showFinalYearBanner(options: FinalYearBannerOptions): FinalYearB
       h('div', { class: 'final-year-ribbon' }, h('span', { text: '目的地ボーナス' }), h('strong', { text: '×2' })),
       rules,
       caption,
-      h('div', { class: 'final-year-hint', text: 'タップで進む' }),
+      h('div', { class: 'final-year-hint', text: `${tapWord()}で進む` }),
     ),
   );
 

@@ -1,5 +1,6 @@
 import { Audio } from '../../audio/audio';
 import { h, uiIcon } from '../dom';
+import { tapWord } from '../pointer';
 import { GAME_DATA } from '../../data/index';
 import { assetUrl, characterSprite } from '../format';
 import type { ScreenHandle } from './types';
@@ -93,7 +94,7 @@ export class TitleScreen implements ScreenHandle {
 
     const footnote = h('p', {
       class: 'title-footnote',
-      text: 'はじめてのタップで音声が有効になります ・ 世界は横につながっています',
+      text: `はじめての${tapWord()}で音声が有効になります ・ 世界は横につながっています`,
     });
 
     // メニュー（主要＋サブ）は1つのコンテナにまとめる。PC は display:contents で従来どおり

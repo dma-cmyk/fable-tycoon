@@ -289,6 +289,65 @@ describe('bgm lifecycle', () => {
     expect(playing.length).toBe(1);
   });
 
+  it('cutVoice fades the speaking line out and the next line starts at once', async () => {
+    const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(40), 'npc:piper1': 'い'.repeat(40) });
+    Audio.unlock();
+    const baseline = nonScratchSources(at.ctx).length;
+    const first = Audio.playVoice('narrator', 'あ'.repeat(40), {});
+    await advance(at.ctx, 100);
+    expect(nonScratchSources(at.ctx).length).toBe(baseline + 1);
+
+    Audio.cutVoice();
+    const second = Audio.playVoice('npc:piper1', 'い'.repeat(40), {});
+    await advance(at.ctx, 200);
+
+    const firstSource = nonScratchSources(at.ctx)[baseline];
+    const running = nonScratchSources(at.ctx).slice(baseline).filter((s) => !s.stopRequested);
+    // The old clip was asked to stop at the ~80 ms fade point; only the new line runs at level.
+    expect(firstSource.stopRequested).toBe(true);
+    expect(running.length).toBe(1);
+    expect(running[0].startedAt).toBeGreaterThan(firstSource.startedAt);
+
+    Audio.stopVoice();
+    await Promise.all([first, second]);
+  });
+
+  it('a cut drops queued lines so a skipped line never starts later', async () => {
+    const { Audio, at } = await loadAudio({
+      narrator: 'あ'.repeat(40),
+      'npc:piper1': 'い'.repeat(40),
+      'npc:piper2': 'う'.repeat(40),
+    });
+    Audio.unlock();
+    const first = Audio.playVoice('narrator', 'あ'.repeat(40), {});
+    await advance(at.ctx, 60);
+    // This one queues behind the speaking line; the player skips past it before it can start.
+    const skipped = Audio.playVoice('npc:piper1', 'い'.repeat(40), {});
+    await advance(at.ctx, 20);
+    Audio.cutVoice();
+    const next = Audio.playVoice('npc:piper2', 'う'.repeat(40), {});
+    await advance(at.ctx, 600);
+
+    const started = nonScratchSources(at.ctx).slice(at.ctx.sources.length > 0 ? 1 : 0);
+    expect(started.length).toBe(2);
+    expect(started[1].startedAt).toBeGreaterThan(started[0].startedAt);
+    Audio.stopVoice();
+    await Promise.all([first, skipped, next]);
+  });
+
+  it('prepareVoice decodes once and playback reuses it without another fetch', async () => {
+    const { Audio, at } = await loadAudio({ narrator: 'あ'.repeat(10) });
+    Audio.unlock();
+    const baseline = nonScratchSources(at.ctx).length;
+    expect(await Audio.prepareVoice('narrator', 'あ'.repeat(10))).toBe(true);
+    const before = at.fetched.filter((url) => url.includes('.mp3')).length;
+    void Audio.playVoice('narrator', 'あ'.repeat(10), {});
+    await advance(at.ctx, 20);
+    expect(nonScratchSources(at.ctx).length).toBe(baseline + 1);
+    expect(at.fetched.filter((url) => url.includes('.mp3')).length).toBe(before);
+    Audio.stopVoice();
+  });
+
   it('a repeated request for the playing track does not stack sources', async () => {
     const { Audio, at } = await loadAudio({});
     Audio.unlock();

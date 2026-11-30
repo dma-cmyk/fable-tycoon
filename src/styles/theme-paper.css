@@ -7527,3 +7527,441 @@
   background: rgba(43, 33, 24, 0.18);
   color: #fff8ef;
 }
+
+/* ============================================================================
+   151 — PC legibility / round 6.
+
+   Root cause: the round-5 paper theme recoloured text to the ink tokens but
+   left several legacy navy surfaces (char detail, role pills, top-near move
+   tickets) and legacy gold / light-blue / yellow accents (event source panel,
+   move sort/filter/arrows, picker counters) in place. Below: one rule supplies
+   the light ink tokens on every dark surface; the light-surface accents move to
+   the paper ink tokens. Layout, sizes, tap targets and the event backdrop are
+   untouched (EventStageNews owns those).
+   ========================================================================== */
+
+/* One rule for every dark surface: keep the legacy navy, restore light text. */
+.paper .char-detail,
+.paper .char-card-role,
+.paper .char-detail-role,
+.paper .move-chip.is-top-near:not(.is-selected) {
+  --ink-0: #fff8ef;
+  --ink: #eef4ff;
+  --ink-2: #eef4ff;
+  --ink-3: #c8d8f7;
+  --ink-4: #a9c0e6;
+  --ink-5: #8fa8d0;
+  --rule: #6f86b5;
+  --rule-soft: rgba(200, 216, 247, 0.35);
+  --rule-faint: rgba(200, 216, 247, 0.22);
+  --verm-2: #ffb3a1;
+  --mustard-2: #ffd98a;
+}
+
+/* Role pills over the light portrait art: opaque ink stamp + cream type. */
+.paper .char-card-role,
+.paper .char-detail-role {
+  background: var(--ink-2);
+  border: 1px solid rgba(255, 248, 239, 0.32);
+  color: #fff8ef;
+}
+
+/* Picker counters, header count and search placeholder. */
+.paper .char-filter-count {
+  color: var(--ink-2);
+}
+
+.paper .char-filter-chip[aria-pressed='true'] .char-filter-count {
+  color: var(--ink-0);
+}
+
+.paper .char-count {
+  color: var(--ink-2);
+}
+
+.paper .char-search::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* Move card child accents: selected gold card and the near navy ticket. */
+.paper .move-chip ruby rt {
+  color: var(--ink-3);
+}
+
+.paper .move-chip.is-selected ruby rt,
+.paper .move-chip.is-selected .move-chip-vehicle,
+.paper .move-chip.is-selected .move-chip-steps,
+.paper .move-chip.is-selected .move-chip-dest,
+.paper .move-chip.is-selected .move-chip-type {
+  color: var(--ink-2);
+}
+
+.paper .move-chip-tag.is-near {
+  background: var(--paper-0);
+  border: 1px solid var(--rule);
+  color: var(--ink-0);
+}
+
+/* Number discs: the kind hue is darkened enough for cream digits. */
+.paper .move-chip-num {
+  background: linear-gradient(rgba(36, 26, 18, 0.62), rgba(36, 26, 18, 0.62)), var(--kind-color, var(--verm));
+  color: #fff8ef;
+}
+
+.paper .move-chip-num.is-light {
+  background: var(--kind-color, var(--mustard));
+  color: var(--ink-0);
+}
+
+/* Move header, quick filters, sort and carousel arrows. */
+.paper .move-options-prompt,
+.paper .move-options-label {
+  color: var(--ink-2);
+}
+
+.paper .move-quick-filter,
+.paper .move-filter-btn {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+.paper .move-quick-filter.is-active,
+.paper .move-filter-btn.is-active {
+  background: var(--mustard-pale);
+  border-color: var(--ink-2);
+  color: var(--ink-0);
+}
+
+.paper .move-quick-filter:disabled,
+.paper .move-filter-btn:disabled,
+.paper .move-scroll-btn:disabled {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.paper .move-scroll-btn {
+  border: 1.5px solid var(--ink-2);
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+/* Event ribbon: red with cream type (the stage identity; the icon was cream
+   on cream after the paper pass). */
+.paper .event-panel .event-ribbon {
+  background-color: var(--verm-2);
+  background-image: none;
+  box-shadow: inset 0 4px 0 var(--ink-0), 0 1px 0 var(--ink-0);
+}
+
+.paper .event-panel .event-ribbon-title,
+.paper .event-panel .event-ribbon-icon,
+.paper .event-panel .event-ribbon-kicker {
+  color: #fff8ef !important;
+  text-shadow: 0 1px 0 rgba(60, 20, 10, 0.35);
+}
+
+/* 元ネタ panel: section labels, source links, satire, disclaimer. */
+.paper .event-panel .event-meta-block h4 {
+  color: var(--ink-2);
+}
+
+.paper .event-panel .event-meta-block p {
+  color: var(--ink-2);
+}
+
+.paper .event-panel .event-sources a {
+  color: #1f5f66;
+  text-decoration-color: var(--rule-soft);
+}
+
+.paper .event-panel .event-sources a:visited {
+  color: #6b3f7a;
+}
+
+.paper .event-panel .event-sources .muted {
+  color: var(--ink-3);
+}
+
+.paper .event-panel .event-satire {
+  color: var(--ink-2) !important;
+}
+
+.paper .event-panel .event-disclaimer {
+  color: var(--ink-3) !important;
+}
+
+/* Round 6 follow-ups from the audit: literal colours where the dark-surface
+   token remap would otherwise flip a foreground/background pair, plus the
+   one-character labels and key hints the first scanner skipped. */
+.paper .char-card-role,
+.paper .char-detail-role {
+  background: #2b2118;
+  border: 1px solid rgba(255, 248, 239, 0.32);
+  color: #fff8ef;
+}
+
+.paper .move-chip-tag.is-near {
+  background: var(--paper-0);
+  border: 1px solid var(--rule);
+  color: #241a12;
+}
+
+.paper .move-chip-num {
+  background-color: #241a12;
+  background-image: none;
+  border: 1px solid var(--kind-color, var(--verm));
+  color: #fff8ef;
+}
+
+.paper .move-chip-num.is-light {
+  background-color: var(--kind-color, var(--mustard));
+  background-image: none;
+  color: #241a12;
+}
+
+/* The current event stage's ribbon band is paper; the microphone must be ink. */
+.paper .event-panel .event-ribbon-icon {
+  color: var(--ink-2) !important;
+}
+
+/* One-character arrows and key hints. */
+.paper .title-menu-arrow {
+  color: var(--ink-0);
+}
+
+.paper .game-menu-arrow {
+  color: var(--ink-2);
+}
+
+.paper .lobby-seat-menu {
+  color: var(--ink-2);
+}
+
+.paper .lobby-seat-empty-avatar {
+  color: var(--ink-3);
+}
+
+.paper .buyout-price-arrow {
+  color: var(--ink-2);
+}
+
+.paper .yearend-bar-rank {
+  color: #fff8ef;
+}
+
+.paper .game-screen .game-bottom-bar .hud-icons .pc-key-hint {
+  color: var(--ink-2);
+}
+
+/* The danger menu item keeps its identity through the label; its arrow needs
+   ink contrast too (the last 4.04 finding). */
+.paper .game-menu-item.is-danger .game-menu-arrow {
+  color: #8f2b20;
+}
+
+/* The pale-green 買える pill is a light surface on every card; its dark green
+   text must not be replaced by the light ink token on the near navy card. */
+.paper .move-chip-price.is-ok {
+  color: #0f3d20;
+}
+
+/* ============================================================================
+   161 — usability fixes (review 158): landscape setup/command/city, modal
+   scrollbars, and the 所持金 / 総資産 labels. Desktop-only labels stay out of
+   the phone layouts, where the money panel already names both amounts.
+   ========================================================================== */
+
+/* The modal body scrolls but the platform overlay bar stayed invisible; a
+   thin stock bar and a tinted track show that the settings continue below. */
+.paper .modal-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-soft) rgba(120, 90, 40, 0.08);
+}
+
+.paper .modal-body::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.paper .modal-body::-webkit-scrollbar-track {
+  background: rgba(120, 90, 40, 0.08);
+  border-radius: 2px;
+}
+
+.paper .modal-body::-webkit-scrollbar-thumb {
+  background: var(--rule-soft);
+  border: 2px solid var(--paper-0);
+  border-radius: 99px;
+}
+
+/* Overlay-scrollbar platforms (and headless captures) hide the bar even with
+   the rules above; the settings sheet is always taller than the panel, so a
+   fixed bottom shadow marks that the list continues below. */
+.paper .modal-panel:has(.settings-dialog) {
+  position: relative;
+}
+
+.paper .modal-panel:has(.settings-dialog)::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  height: 18px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(to bottom, rgba(255, 253, 246, 0), rgba(120, 90, 40, 0.14) 55%, rgba(255, 253, 246, 0.96));
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* U-17: the own block's cash is 所持金; the ranking row is 総資産. */
+@media (min-width: 900px) {
+  .paper .game-screen .game-topbar .player-plate .player-plate-sub {
+    display: inline !important;
+    margin-left: 2px;
+    color: var(--ink-3);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money-line {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    line-height: 1.05;
+  }
+
+  .paper .game-screen .pc-topbar-ranking .rank-money-line::before {
+    content: '総資産';
+    color: var(--ink-3);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+}
+
+/* Landscape phone: the setup's fixed start bar exists only in portrait today,
+   so the start button sits at y=940 in a 390px viewport. Reuse the same fixed
+   bar here and hide the in-flow duplicate. */
+@media (max-height: 520px) and (min-width: 700px) {
+  .paper .setup-screen .setup-mobile-start {
+    position: fixed;
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    bottom: calc(6px + var(--safe-bottom));
+    z-index: 6;
+    display: flex;
+    min-height: 46px;
+    padding: 4px 14px;
+    font-size: 15px;
+    box-shadow: 0 4px 0 var(--mustard-3), 0 8px 18px rgba(0, 0, 0, 0.28);
+  }
+
+  .paper .setup-screen .setup-scroll {
+    padding-bottom: 64px;
+  }
+
+  .paper .setup-screen .setup-start {
+    display: none;
+  }
+
+  /* The phone seven-ticket flex rule also matches 844px landscape and shrank
+     every command ticket to 29px. Keep the four visible tickets at 44px. */
+  .paper .game-screen .game-bottom-bar .hud-icons {
+    width: auto;
+    min-width: max-content;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 48px;
+    padding: 2px 1px;
+  }
+
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon .icon-btn-label,
+  .paper .game-screen .game-bottom-bar .hud-icons .hud-icon .comm-fab-label {
+    font-size: 9.5px;
+    letter-spacing: -0.05em;
+  }
+
+  /* The city sheet's header, hero, monopoly strip and table head ate all but
+     one row of the list at 844x390. Collapse them and put the two footer
+     actions on one line so at least two properties are visible at once. */
+  .paper .modal-panel.city-modal .modal-head {
+    padding: 4px 10px;
+  }
+
+  .paper .modal-panel.city-modal .modal-title {
+    font-size: 15px;
+    line-height: 1.1;
+  }
+
+  .paper .modal-panel.city-modal .modal-subtitle {
+    display: none;
+  }
+
+  .paper .modal-panel.city-modal .modal-close {
+    width: 34px;
+    height: 34px;
+  }
+
+  .paper .modal-panel.city-modal .city-hero {
+    gap: 8px;
+    padding: 4px 10px;
+  }
+
+  .paper .modal-panel.city-modal .city-hero-landmark.city-hero-tile {
+    width: 30px;
+    height: 30px;
+    padding: 1px;
+  }
+
+  .paper .modal-panel.city-modal .city-hero-name {
+    font-size: 15px;
+  }
+
+  .paper .modal-panel.city-modal .city-hero-sub,
+  .paper .modal-panel.city-modal .city-hero-tags,
+  .paper .modal-panel.city-modal .city-monopoly-progress,
+  .paper .modal-panel.city-modal .property-table-head {
+    display: none;
+  }
+
+  .paper .modal-panel.city-modal .property-list {
+    padding: 4px 8px 6px;
+  }
+
+  .paper .modal-panel.city-modal .property-row {
+    padding: 6px 8px;
+  }
+
+  .paper .modal-panel.city-modal .city-sheet-footer {
+    gap: 4px;
+    padding: 4px 8px calc(4px + var(--safe-bottom));
+  }
+
+  .paper .modal-panel.city-modal .city-footer-cash {
+    flex: 1 1 100%;
+    font-size: 9.5px;
+  }
+
+  .paper .modal-panel.city-modal .city-footer-cash strong {
+    font-size: 12px;
+  }
+
+  .paper .modal-panel.city-modal .city-buy-all,
+  .paper .modal-panel.city-modal .city-end-buy,
+  .paper .modal-panel.city-modal .city-sheet-footer > .btn-gold {
+    flex: 1 1 0;
+    min-height: 40px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+}

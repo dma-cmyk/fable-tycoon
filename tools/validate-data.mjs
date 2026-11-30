@@ -179,7 +179,7 @@ function designNpcIds() {
 const DESIGN_NPC_IDS = designNpcIds();
 
 if (DESIGN_CHAR_IDS.size !== 60) err('docs/DESIGN.md', `parsed ${DESIGN_CHAR_IDS.size} character ids (expected 60)`);
-if (DESIGN_CARD_IDS.size !== 15) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS.size} card ids (expected 15)`);
+if (DESIGN_CARD_IDS.size !== 23) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS.size} card ids (expected 23)`);
 if (DESIGN_NPC_IDS.size !== 8) err('docs/DESIGN.md', `parsed ${DESIGN_NPC_IDS.size} NPC ids (expected 8)`);
 
 // ---------------------------------------------------------------- load JSON
@@ -924,11 +924,14 @@ if (data['cards.json'] !== undefined) {
       if (!oneOf(c.kind, CARD_KINDS)) err(`${p}.kind`, `invalid card kind "${c.kind}"`);
       if (!isNum(c.weight) || c.weight <= 0) err(`${p}.weight`, 'must be a positive number');
       if (!isNum(c.price) || c.price <= 0) err(`${p}.price`, 'must be a positive number');
-      if (c.needsTarget !== undefined && !['player', 'city', 'airport'].includes(c.needsTarget)) {
-        err(`${p}.needsTarget`, 'must be player, city or airport');
+      if (c.needsTarget !== undefined && !['player', 'city', 'airport', 'property'].includes(c.needsTarget)) {
+        err(`${p}.needsTarget`, 'must be player, city, airport or property');
+      }
+      if (isStr(c.id) && !existsSync(join(ROOT, 'public', 'assets/cards', `${c.id}.webp`))) {
+        err(`${p}.art`, `missing public/assets/cards/${c.id}.webp (run tools/art/gen_cards.py then cut_cards.py)`);
       }
     });
-    if (cards.length !== 15) err('cards.json', `expected 15 cards, got ${cards.length}`);
+    if (cards.length !== 23) err('cards.json', `expected 23 cards, got ${cards.length}`);
     for (const id of DESIGN_CARD_IDS) if (!ids.has(id)) err('cards.json', `missing card id "${id}" from DESIGN.md §2.5`);
     for (const id of ids) if (!DESIGN_CARD_IDS.has(id)) err('cards.json', `unknown card id "${id}"`);
     cardIds = ids;

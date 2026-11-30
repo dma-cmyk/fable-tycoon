@@ -104,6 +104,8 @@ interface ActiveVoice {
   resolve: () => void;
   done: boolean;
   timer: ReturnType<typeof globalThis.setTimeout> | null;
+  /** First characters of the line, for the QA voice timeline. */
+  text: string;
 }
 
 let activeVoice: ActiveVoice | null = null;
@@ -122,6 +124,11 @@ let voiceTail: Promise<void> = Promise.resolve();
  * cut a line, they queue behind it (see {@link playVoice}).
  */
 const VOICE_HANDOVER_MS = 180;
+/**
+ * Fade-out when the player sends a line (tap / Enter / Space / ▼). Short enough to feel like a
+ * cut, long enough that stopping mid-word cannot click or pop.
+ */
+const VOICE_CUT_MS = 80;
 /** Breath between two queued lines (ms), so a hand-over cannot butt two clips together. */
 const VOICE_QUEUE_GAP_MS = 90;
 /** Hard bound on waiting for the previous line, in case its context never advances. */
@@ -354,7 +361,10 @@ async function playVoice(voiceKey: string, text: string, options?: PlayVoiceOpti
   stopActiveChatter();
   if (handover === 'fade') {
     // Supersede anything queued and fade the running line: the next beat must not wait for audio.
+    // さくさく is an explicit player setting that chooses this hand-over, so it is classified
+    // as a setting stop rather than an unsolicited cut.
     voiceEpoch += 1;
+    if (activeVoice) logVoice('stop', activeVoice.text, 'setting');
     stopActiveVoice(VOICE_HANDOVER_MS);
   }
 
@@ -377,40 +387,12 @@ async function playVoice(voiceKey: string, text: string, options?: PlayVoiceOpti
     }
 
     const hash = voiceHash(voiceKey, text);
-    const manifest = await loadManifest();
-    if (epoch !== voiceEpoch || !ready) return;
-
-    const relPath = manifest[hash];
-    if (typeof relPath !== 'string' || relPath.length === 0) return;
-
-    let buffer = voiceCache.get(hash);
-    if (buffer) {
-      rememberVoice(hash, buffer);
-    } else {
-      if (voiceFailed.has(hash)) return;
-      // A prefetch may already be downloading this clip: share it instead of fetching twice.
-      let pending = voiceLoading.get(hash);
-      if (!pending) {
-        pending = loadBuffer(`${ASSET_BASE}${relPath}`).then(
-          (loaded) => {
-            if (ready) rememberVoice(hash, loaded);
-            return loaded;
-          },
-          () => {
-            voiceFailed.add(hash);
-            return null;
-          },
-        );
-        voiceLoading.set(hash, pending);
-        void pending.finally(() => voiceLoading.delete(hash));
-      }
-      buffer = (await pending) ?? undefined;
-      if (!buffer) return;
-      if (epoch !== voiceEpoch) return;
-    }
+    const buffer = (await loadVoiceBuffer(hash)) ?? undefined;
+    if (!buffer) return;
+    if (epoch !== voiceEpoch) return;
 
     if (epoch !== voiceEpoch || !ready || !ctx) return;
-    await startVoice(buffer, rate, options?.onStart);
+    await startVoice(buffer, rate, options?.onStart, text);
   } finally {
     voiceClaims.delete(claim);
     link.resolve();
@@ -422,9 +404,22 @@ async function playVoice(voiceKey: string, text: string, options?: PlayVoiceOpti
  * Stops the current line (its playVoice promise resolves) and drops every queued one. Used by an
  * explicit user skip, a screen change and a snapshot resync — never by an automatic hand-over.
  */
-function stopVoice(): void {
+function stopVoice(reason: VoiceStopReason = 'other'): void {
   voiceEpoch += 1;
+  if (activeVoice) logVoice('stop', activeVoice.text, reason);
   stopActiveVoice();
+  updateBgmDuck();
+}
+
+/**
+ * The player sent the current line: drop every queued/pending line and fade the speaking clip
+ * out over {@link VOICE_CUT_MS}. The next line may start immediately; BGM ducking recomputes
+ * from the live claims, so it recovers once the cut claim settles.
+ */
+function cutVoice(reason: VoiceStopReason = 'player-advance'): void {
+  voiceEpoch += 1;
+  if (activeVoice) logVoice('cut', activeVoice.text, reason);
+  stopActiveVoice(VOICE_CUT_MS);
   updateBgmDuck();
 }
 
@@ -643,9 +638,11 @@ function getVolume(kind: VolumeKind): number {
 export const Audio = {
   unlock,
   prefetchVoice,
+  prepareVoice,
   playVoice,
   playChatter,
   stopVoice,
+  cutVoice,
   sfx,
   bgm,
   setVolume,
@@ -684,6 +681,31 @@ function audioDebugSnapshot(): AudioDebugSnapshot {
 // actually started the requested track. Dev and `build:qa` only; the Pages build drops it.
 if (__QA_HOOKS__) {
   (globalThis as { __audioDebug?: () => AudioDebugSnapshot }).__audioDebug = audioDebugSnapshot;
+}
+
+/**
+ * Voice timeline for the text/voice sync probe. QA builds and dev only; the Pages build drops the
+ * block, so a distributed app exposes no handle.
+ */
+export type VoiceStopReason = 'player-advance' | 'skip' | 'setting' | 'leave' | 'other';
+interface VoiceLogEntry {
+  at: number;
+  event: 'start' | 'end' | 'cut' | 'stop';
+  /** First characters of the line, enough to match it in the fx log. */
+  text: string;
+  /** Why a stop/cut happened; absent on start/end. */
+  reason?: VoiceStopReason;
+}
+const voiceLog: VoiceLogEntry[] = [];
+function logVoice(event: VoiceLogEntry['event'], text: string, reason?: VoiceStopReason): void {
+  if (voiceLog.length >= 400) voiceLog.shift();
+  voiceLog.push({ at: performance.now(), event, text: text.slice(0, 80), ...(reason ? { reason } : {}) });
+}
+if (__QA_HOOKS__) {
+  (globalThis as { __fableVoiceLog?: () => readonly VoiceLogEntry[] }).__fableVoiceLog = () => [...voiceLog];
+  (globalThis as { __fableVoiceLogClear?: () => void }).__fableVoiceLogClear = () => {
+    voiceLog.length = 0;
+  };
 }
 
 /** BGM for an event panel: the event's own valid `bgm`, else the default for its kind. */
@@ -784,38 +806,46 @@ async function loadBuffer(url: string): Promise<AudioBuffer> {
 }
 
 /**
- * Downloads and caches a line's clip without playing it.
- *
- * An event stage calls this for every line the moment it opens, so the first line does not have
- * to fetch its clip while the player stares at the art on a slow phone link.
+ * Decodes one manifest clip into the bounded voice cache. Shared by the prefetch window, the
+ * text/voice sync hold and playback, so a clip is fetched and decoded at most once.
  */
-function prefetchVoice(voiceKey: string, text: string): void {
-  if (!ready || !ctx) return;
-  const hash = voiceHash(voiceKey, text);
-  if (voiceCache.has(hash) || voiceFailed.has(hash) || voiceLoading.has(hash)) return;
-  void (async () => {
+function loadVoiceBuffer(hash: string): Promise<AudioBuffer | null> {
+  const cached = voiceCache.get(hash);
+  if (cached) {
+    rememberVoice(hash, cached);
+    return Promise.resolve(cached);
+  }
+  if (voiceFailed.has(hash)) return Promise.resolve(null);
+  const existing = voiceLoading.get(hash);
+  if (existing) return existing;
+  const pending = (async () => {
     const manifest = await loadManifest();
-    if (!ready) return;
     const relPath = manifest[hash];
-    if (typeof relPath !== 'string' || relPath.length === 0) return;
-    if (voiceCache.has(hash)) return;
-    const pending = loadBuffer(`${ASSET_BASE}${relPath}`).then(
-      (buffer) => {
-        if (ready) rememberVoice(hash, buffer);
-        return buffer;
-      },
-      () => {
-        voiceFailed.add(hash);
-        return null;
-      },
-    );
-    voiceLoading.set(hash, pending);
-    try {
-      await pending;
-    } finally {
-      voiceLoading.delete(hash);
-    }
-  })();
+    if (typeof relPath !== 'string' || relPath.length === 0) return null;
+    const buffer = await loadBuffer(`${ASSET_BASE}${relPath}`);
+    if (ready) rememberVoice(hash, buffer);
+    return buffer;
+  })().catch(() => {
+    voiceFailed.add(hash);
+    return null;
+  });
+  voiceLoading.set(hash, pending);
+  void pending.finally(() => voiceLoading.delete(hash));
+  return pending;
+}
+
+/**
+ * Loads and decodes a line's clip without playing it. Resolves true once the clip is ready.
+ * A sequence prefetches its next lines with this so text and voice can start together.
+ */
+function prepareVoice(voiceKey: string, text: string): Promise<boolean> {
+  if (!ready || !ctx) return Promise.resolve(false);
+  return loadVoiceBuffer(voiceHash(voiceKey, text)).then((buffer) => buffer !== null);
+}
+
+/** Fire-and-forget prefetch (existing call sites: event open, character picker preview). */
+function prefetchVoice(voiceKey: string, text: string): void {
+  void prepareVoice(voiceKey, text);
 }
 
 function rememberVoice(hash: string, buffer: AudioBuffer): void {
@@ -832,6 +862,7 @@ function startVoice(
   buffer: AudioBuffer,
   rate = 1,
   onStart?: (durationMs: number) => void,
+  text = '',
 ): Promise<void> {
   const context = ctx;
   const bus = voiceBus;
@@ -849,7 +880,7 @@ function startVoice(
   const promise = new Promise<void>((resolve) => {
     resolvePromise = resolve;
   });
-  const active: ActiveVoice = { source, gain, resolve: resolvePromise, done: false, timer: null };
+  const active: ActiveVoice = { source, gain, resolve: resolvePromise, done: false, timer: null, text };
   activeVoice = active;
   updateChatterDuck();
   updateBgmDuck();
@@ -860,6 +891,7 @@ function startVoice(
     } catch {
       /* already disconnected */
     }
+    if (!active.done) logVoice('end', active.text);
     finishVoice(active);
   };
   // Safari/Chrome may not fire `ended` for a suspended context; never await the line forever.
@@ -869,6 +901,7 @@ function startVoice(
   );
   try {
     onStart?.((buffer.duration * 1000) / clampedRate);
+    logVoice('start', text);
     source.start();
   } catch {
     finishVoice(active);

@@ -26,7 +26,7 @@ export type FxCue =
   | { kind: 'goal'; playerId: number; cityName: string; bonus: number; nodeId: string }
   | { kind: 'buyout'; buyerId: number; sellerId: number; propertyName: string; amount: number; brokeMonopoly: boolean }
   | { kind: 'piperFog'; level: 1 | 2 | 3; holderId: number }
-  | { kind: 'cardUse'; cardId: string; cardKind: CardKind; name: string }
+  | { kind: 'cardUse'; cardId: string; cardKind: CardKind; name: string; playerId?: number; playerName?: string }
   | { kind: 'leaderChange'; fromId: number; toId: number; isLocal: boolean }
   | { kind: 'coronation'; winnerId: number; isLocalWinner: boolean }
   | { kind: 'diceLanded'; values: number[] }

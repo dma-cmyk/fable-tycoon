@@ -3,9 +3,12 @@ import { WARP_MIN_DEST_STEPS } from '../../core/warpRules';
 import type {CardDef, City} from '../../core/types';
 import { GAME_DATA } from '../../data/index';
 import { avatar, h, type ModalHandle, type ModalHost } from '../dom';
+import { tapWord } from '../pointer';
+import { prefetchCardArt } from '../assetPreload';
 import {
  
   cardsById,
+  cardArtUrl,
   characterSprite,
   charsById,
   citiesById,
@@ -20,6 +23,7 @@ import {
   propertiesById,
 } from '../format';
 import { cityMoveInfo, moveChipPriceLabel, type CityMoveInfo } from '../moveChipInfo';
+import { strawLiquidationQuote, wolfMonopolyLevyQuote } from '../../core/cardRules';
 import {
   buildWarpCandidates,
   sortWarpCandidates,
@@ -30,6 +34,14 @@ import {
 } from '../warpInfo';
 
 // ---------------------------------------------------------------- card target
+
+const CARD_KIND_LABEL: Record<CardDef['kind'], string> = {
+  move: '移動カード',
+  money: '金銭カード',
+  attack: '攻撃カード',
+  defense: '防御カード',
+  special: '特殊カード',
+};
 
 export interface CardTargetOptions {
   modal: ModalHost;
@@ -49,7 +61,31 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
   const portal = options.cardId === 'portal';
   const rocket = options.cardId === 'rocket';
   const carpet = options.cardId === 'carpet';
+  const levy = options.cardId === 'wolf_monopoly_levy';
+  const straw = options.cardId === 'straw_liquidation';
+  const dwarf = options.cardId === 'dwarf_branch_tour';
   const body = h('div', { class: 'target-dialog' });
+  if (def) {
+    prefetchCardArt(def.id);
+    body.append(
+      h(
+        'div',
+        { class: 'card-use-head' },
+        h(
+          'span',
+          { class: 'card-use-art' },
+          h('img', { attrs: { src: cardArtUrl(def.id), alt: '', draggable: 'false', decoding: 'async' } }),
+        ),
+        h(
+          'div',
+          { class: 'card-use-head-text' },
+          h('strong', { class: 'card-use-name', text: def.name }),
+          h('span', { class: 'card-use-kind', text: CARD_KIND_LABEL[def.kind] ?? 'カード' }),
+          h('span', { class: 'card-use-desc muted', text: def.desc }),
+        ),
+      ),
+    );
+  }
   const list = h('div', { class: 'target-list' });
   const actor = options.state.players[options.state.current];
   const cityOptions = options.options.filter((target) => target !== 'r:space' && !/^\d+$/.test(target) && !target.startsWith('p:'));
@@ -61,6 +97,7 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
   }
   const cityTargets = [...cityByTarget.entries()].map(([target, city]) => ({ target, city }));
   const cityPicker =
+    !levy &&
     cityTargets.length > 0 &&
     options.options.every((target) => target === 'r:space' || cityByTarget.has(target));
   const errand = options.state.errand ?? null;
@@ -110,9 +147,15 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
         ? '出口の行き先を選んでください。空港都市へ再突入します。'
         : rocket
           ? 'ロケットの行き先を選んでください。すべての都市へ打ち上げ可能。宇宙特区も選べます。'
-          : def
-            ? `${def.name} の対象を選んでください。${def.needsTarget === 'city' || def.needsTarget === 'airport' ? '都市を選ぶとワープします。' : ''}`
-            : '対象を選んでください。',
+          : straw
+            ? '売却する自分の物件を選んでください。時価の70%に割増金を上乗せして現金化します。'
+            : levy
+              ? '追徴する独占都市を選んでください。相手の現金から取り立て、半分が自分の報酬になります。ワープはしません。'
+              : dwarf
+                ? '視察する自分の出店都市を選んでください。1〜8マス先へ移り、着地後に空き物件を買えます（ダイスなし）。'
+                : def
+                  ? `${def.name} の対象を選んでください。${def.needsTarget === 'city' || def.needsTarget === 'airport' ? '都市を選ぶとワープします。' : def.needsTarget === 'property' ? '物件を選ぶと効果が確定します。' : ''}`
+                  : '対象を選んでください。',
     }),
   );
 
@@ -214,13 +257,13 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
     );
   }
 
-  if (options.canAct && options.onPickOnMap && cityOptions.length > 0) {
+  if (options.canAct && options.onPickOnMap && cityOptions.length > 0 && !levy) {
     controls.append(
       h(
         'button',
         {
           class: 'btn btn-ghost target-map-btn',
-          attrs: { type: 'button', 'aria-label': '地図の都市をタップして選ぶ' },
+          attrs: { type: 'button', 'aria-label': `地図の都市を${tapWord()}して選ぶ` },
           on: {
             click: () => {
               options.onPickOnMap?.();
@@ -228,7 +271,7 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
           },
         },
         h('span', { class: 'target-map-icon', text: '📍', attrs: { 'aria-hidden': 'true' } }),
-        h('span', { class: 'target-map-label', text: '地図の都市をタップして選ぶ' }),
+        h('span', { class: 'target-map-label', text: `地図の都市を${tapWord()}して選ぶ` }),
       ),
     );
   }
@@ -266,20 +309,28 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
     if (target === 'r:space') continue;
     const candidate = candidateByNode.get(target);
     const info = infoByNode.get(target);
-    const button =
-      candidate && info
-        ? cityTargetButton(options.state, candidate, info, () => {
-            if (!options.canAct) return;
-            button.disabled = true;
-            button.classList.add('is-busy');
-            options.onTarget(target);
-          }, (nodeId) => options.onPreview?.(nodeId))
-        : targetButton(options.state, target, () => {
-            if (!options.canAct) return;
-            button.disabled = true;
-            button.classList.add('is-busy');
-            options.onTarget(target);
-          });
+    const pick = (): void => {
+      if (!options.canAct) return;
+      options.onTarget(target);
+    };
+    let button: HTMLButtonElement;
+    if (levy && target.startsWith('c:')) {
+      button = levyCityButton(options.state, options.state.current, target, pick);
+    } else if (candidate && info) {
+      button = cityTargetButton(options.state, candidate, info, () => {
+        if (!options.canAct) return;
+        button.disabled = true;
+        button.classList.add('is-busy');
+        options.onTarget(target);
+      }, (nodeId) => options.onPreview?.(nodeId));
+    } else {
+      button = targetButton(options.state, options.state.current, target, options.cardId, () => {
+        if (!options.canAct) return;
+        button.disabled = true;
+        button.classList.add('is-busy');
+        options.onTarget(target);
+      });
+    }
     button.disabled = !options.canAct || candidate?.blocked === true;
     list.append(button);
     if (candidate) itemByNode.set(target, button);
@@ -297,7 +348,16 @@ export function openCardTargetDialog(options: CardTargetOptions): ModalHandle {
         { class: 'target-footer' },
         h('span', {
           class: 'muted',
-          text: def?.name === '敵対的買収' ? '現在価格の 1.5 倍で強制購入します。' : 'カードの使用を取り消すと手札に戻ります。',
+          text:
+            options.cardId === 'takeover'
+              ? '現在価格の 1.5 倍で強制購入します。'
+              : options.cardId === 'straw_liquidation'
+                ? '時価の70%に割増金を足して売却します。独占は解除されます。'
+                : options.cardId === 'wolf_monopoly_levy'
+                  ? '相手の現金から取り立てます。目的地リングやワープはありません。'
+                  : options.cardId === 'dwarf_branch_tour'
+                    ? '着地後、空き物件を購入できます（ダイス・ゴール賞金なし）。'
+                    : 'カードの使用を取り消すと手札に戻ります。',
         }),
         h('button', {
           class: 'btn btn-ghost',
@@ -425,7 +485,13 @@ function cityTargetButton(
   );
 }
 
-function targetButton(state: PublicState, target: string, onClick: () => void): HTMLButtonElement {
+function targetButton(
+  state: PublicState,
+  current: number,
+  target: string,
+  cardId: string,
+  onClick: () => void,
+): HTMLButtonElement {
   if (/^\d+$/.test(target)) {
     const player = state.players[Number(target)];
     const character = player ? charsById.get(player.characterId) : undefined;
@@ -457,6 +523,34 @@ function targetButton(state: PublicState, target: string, onClick: () => void): 
     const ref = propertiesById.get(propertyId);
     const owner = state.owner[propertyId];
     const ownerPlayer = owner !== undefined ? state.players[owner] : undefined;
+    const straw = cardId === 'straw_liquidation' ? strawLiquidationQuote(GAME_DATA, state, current, propertyId) : null;
+    if (straw) {
+      return h(
+        'button',
+        {
+          class: 'target-item',
+          dataset: { search: `${ref?.city.nameJa ?? ''} ${ref?.property.name ?? ''}`.toLowerCase() },
+          attrs: { type: 'button' },
+          on: { click: onClick },
+        },
+        h('span', { class: 'target-icon', text: ref ? INDUSTRY_ICON[ref.property.industry] : '🏢' }),
+        h(
+          'span',
+          { class: 'target-main' },
+          h('span', { class: 'target-name', text: ref?.property.name ?? propertyId }),
+          h('span', {
+            class: 'target-meta muted',
+            text: ref
+              ? `${ref.city.nameJa} ・ 時価 ${formatOku(straw.value)} ・ 換金額 ${formatOku(straw.gross)}`
+              : '',
+          }),
+          straw.breaksMonopoly
+            ? h('span', { class: 'warp-tags' }, h('span', { class: 'warp-tag is-blocked', text: '独占解除' }))
+            : null,
+        ),
+        h('span', { class: 'target-go', text: '▶' }),
+      );
+    }
     const cost = Math.round(currentPrice(GAME_DATA, state, propertyId) * 1.5);
     return h(
       'button',
@@ -499,8 +593,45 @@ function targetButton(state: PublicState, target: string, onClick: () => void): 
   );
 }
 
-// ---------------------------------------------------------------- discard
+/**
+ * 独占追徴はワープしない都市選択（report 156 §3 note 4）。目的地リングもワープ線も出さず、
+ * 独占者・都市年収・請求額・手取りだけを見せる。
+ */
+function levyCityButton(
+  state: PublicState,
+  current: number,
+  target: string,
+  onClick: () => void,
+): HTMLButtonElement {
+  const cityId = target.slice(2);
+  const city = citiesById.get(cityId);
+  const quote = wolfMonopolyLevyQuote(GAME_DATA, state, current, cityId);
+  const owner = quote ? state.players[quote.ownerId] : undefined;
+  return h(
+    'button',
+    {
+      class: 'target-item',
+      dataset: { search: `${city?.nameJa ?? cityId} ${city?.nameEn ?? ''} ${city?.countryJa ?? ''}`.toLowerCase() },
+      attrs: { type: 'button' },
+      on: { click: onClick },
+    },
+    h('span', { class: 'target-icon', text: city ? countryFlag(city.country) : '🐺' }),
+    h(
+      'span',
+      { class: 'target-main' },
+      h('span', { class: 'target-name', text: city?.nameJa ?? cityId }),
+      h('span', {
+        class: 'target-meta muted',
+        text: quote
+          ? `独占 ${owner?.name ?? '—'} ・ 年収 ${formatOku(quote.income)} ・ 追徴 ${formatOku(quote.levy)} ・ 手取り ${formatOku(quote.reward)}`
+          : `${city?.countryJa ?? ''} ${city?.nameEn ?? ''}`,
+      }),
+    ),
+    h('span', { class: 'target-go', text: '▶' }),
+  );
+}
 
+// ---------------------------------------------------------------- discard
 export interface DiscardOptions {
   modal: ModalHost;
   state: PublicState;
@@ -568,6 +699,8 @@ export interface SellOptions {
   modal: ModalHost;
   state: PublicState;
   canAct: boolean;
+  /** この画面の持ち主（自分）の支払いか。タイトルに主語を出すため（報告158 U-06）。 */
+  isSelf?: boolean;
   onSell: (propertyId: string) => void;
 }
 
@@ -634,8 +767,12 @@ export function openSellDialog(options: SellOptions): ModalHandle | null {
     body.append(h('p', { class: 'muted center', text: `${player.name} が支払いのため物件を売却しています…` }));
   }
   return options.modal.open(body, {
-    title: '💸 支払いのため売却',
-    subtitle: '所持金がマイナス。物件を 7 割で現金化',
+    // 手番の表示（上部は CPU 名）とダイアログの主語が食い違って見えないよう、
+    // 誰の支払いなのかをタイトルに出す（報告158 U-06）。
+    title: `💸 ${options.isSelf ? 'あなた' : player.name}の支払いのため売却`,
+    subtitle: options.isSelf
+      ? '所持金がマイナス。あなたの支払いを物件の売却でまかないます'
+      : `${player.name} の支払いを物件の売却でまかないます`,
     className: 'sell-modal',
     dismissible: !options.canAct,
   });

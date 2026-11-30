@@ -277,7 +277,7 @@ export interface CardDef {
   desc: string;
   kind: CardKind;
   weight: number; // 黄マスで引く重み
-  needsTarget?: 'player' | 'city' | 'airport';
+  needsTarget?: 'player' | 'city' | 'airport' | 'property';
   price: number; // カード売り場での価格（億円、yearScale 倍）。売却は半額
 }
 

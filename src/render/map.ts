@@ -510,6 +510,8 @@ export class MapView {
   private safeArea: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
   private reducedMotion = false;
   private ambientTimer: number | null = null;
+  /** Set while a full-screen stage/modal covers the board (see `setAmbientPaused`). */
+  private ambientPaused = false;
   private lastDrawAt = 0;
   private readonly cityHitGrid = new RectGrid<{ cityId: string; x: number; y: number; r: number }>(64);
   private readonly cityLabelGrid = new RectGrid<{ cityId: string; rect: Rect }>(64);
@@ -1477,6 +1479,18 @@ export class MapView {
     this.confirmOption(target);
   }
 
+  /**
+   * Drop the selected candidate highlight without touching the candidate list.
+   * The move tray calls this when a filter hides the picked chip, so the map cannot keep
+   * showing a destination the panel no longer offers (report 158 U-03).
+   */
+  clearMoveSelection(): void {
+    if (this.selectedOption === null) return;
+    this.selectedOption = null;
+    this.hoveredOption = null;
+    this.requestRender();
+  }
+
   animateMove(
     playerId: number,
     path: string[],
@@ -1798,6 +1812,29 @@ export class MapView {
     if (on && this.ambientTimer !== null) {
       window.clearTimeout(this.ambientTimer);
       this.ambientTimer = null;
+    }
+    this.requestRender();
+  }
+
+  /**
+   * Stop the idle ambient repaint while a full-screen stage or modal covers the board.
+   *
+   * The event stage and every modal paint a `backdrop-filter` over the viewport. A backdrop
+   * filter is recomputed whenever what is behind it changes, so a canvas that keeps repainting
+   * its waves and ships at 30 fps makes the compositor re-blur the whole screen every frame:
+   * measured 50–83 ms frames (≈18 fps) with the stage open on a 1568×762 window, versus 16.7 ms
+   * frames when the canvas is still. The board is behind an almost opaque scrim at that point;
+   * state-driven redraws (`requestRender`) still go through, only the ambient clock stops.
+   */
+  setAmbientPaused(on: boolean): void {
+    if (this.ambientPaused === on) return;
+    this.ambientPaused = on;
+    if (on) {
+      if (this.ambientTimer !== null) {
+        window.clearTimeout(this.ambientTimer);
+        this.ambientTimer = null;
+      }
+      return;
     }
     this.requestRender();
   }
@@ -2870,6 +2907,14 @@ export class MapView {
     return node ? { x: node.x, y: node.y } : null;
   }
 
+  /**
+   * Force one board frame. Used after a modal closes: its old area can stay as a stale
+   * compositor tile over the canvas, which read as a cream band under the F13 card (報告157).
+   */
+  refresh(): void {
+    this.requestRender();
+  }
+
   // ---------------------------------------------------------------- frame loop
 
   private requestRender(): void {
@@ -2884,7 +2929,7 @@ export class MapView {
   }
 
   private scheduleAmbient(): void {
-    if (this.destroyed || this.reducedMotion || !this.state || document.hidden) return;
+    if (this.destroyed || this.reducedMotion || this.ambientPaused || !this.state || document.hidden) return;
     if (this.ambientTimer !== null) window.clearTimeout(this.ambientTimer);
     const elapsed = performance.now() - this.lastDrawAt;
     const wait = Math.max(0, 1000 / 30 - elapsed);
@@ -3611,6 +3656,13 @@ export class MapView {
       ctx.globalAlpha = 0.98;
       ctx.drawImage(img, (cam.vw - w) / 2 - px, (cam.vh - h) / 2 - py, w, h);
       ctx.restore();
+      // A thin veil of the realm's own paper: 16 % in heaven, 14 % in hell, 10 % in space.
+      // It calms the busiest art (gold gates, lava, nebula) without flattening the identity.
+      const veil = realm === 'heaven' ? 'rgba(246, 240, 228, 0.16)'
+        : realm === 'hell' ? 'rgba(30, 6, 4, 0.16)'
+          : 'rgba(4, 8, 20, 0.12)';
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, cam.vw, cam.vh);
     } else {
       this.drawRealmFallbackBackdrop(ctx, now, realm);
     }
@@ -3669,10 +3721,13 @@ export class MapView {
     const realm = this.view;
     const cam = this.camera;
     const detail = this.detailLevel();
+    // Realm paths are printed roads: an ink rim, a cream casing and a dark realm core.
+    // A single coloured stroke disappeared wherever the backdrop art shared its hue
+    // (gold routes over the heaven gates, ember over lava, blue over the nebula).
     const accent =
-      realm === 'heaven' ? { edge: '#c89a2a', core: '#fff5c8', glow: 'rgba(255,224,120,0.35)' }
-        : realm === 'hell' ? { edge: '#6e1a12', core: '#ffb08a', glow: 'rgba(255,90,40,0.3)' }
-          : { edge: '#1b6e94', core: '#a9f4ff', glow: 'rgba(90,220,255,0.32)' };
+      realm === 'heaven' ? { rim: 'rgba(43, 33, 24, 0.52)', casing: '#f6ecd2', core: '#a87412', air: '#8a6a2e' }
+        : realm === 'hell' ? { rim: 'rgba(0, 0, 0, 0.58)', casing: '#f3e9d2', core: '#8f2417', air: '#7a2a1a' }
+          : { rim: 'rgba(0, 0, 0, 0.6)', casing: '#e9e3d1', core: '#1b6e94', air: '#2a6f8f' };
     const margin = 90;
     const toX = (x: number): number => cam.screenX(x);
     const toY = (y: number): number => cam.screenY(y);
@@ -3699,18 +3754,22 @@ export class MapView {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const rs = this.viewScale();
-    ctx.strokeStyle = accent.glow;
+    ctx.strokeStyle = accent.rim;
     ctx.lineWidth = 13 * rs;
     ctx.stroke(path);
-    ctx.strokeStyle = accent.edge;
-    ctx.lineWidth = 8 * rs;
+    ctx.strokeStyle = accent.casing;
+    ctx.lineWidth = 9 * rs;
     ctx.stroke(path);
     ctx.strokeStyle = accent.core;
-    ctx.lineWidth = 3 * rs;
+    ctx.lineWidth = 4 * rs;
     ctx.stroke(path);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    // Air lanes: a paper casing so the dashes read over clouds, lava or a starfield.
+    ctx.strokeStyle = accent.casing;
+    ctx.lineWidth = 5 * rs;
+    ctx.stroke(airPath);
+    ctx.strokeStyle = accent.air;
     ctx.lineWidth = 2 * rs;
-    ctx.setLineDash([5 * rs, 11 * rs]);
+    ctx.setLineDash([6 * rs, 10 * rs]);
     ctx.stroke(airPath);
     ctx.setLineDash([]);
     ctx.restore();
@@ -3755,14 +3814,14 @@ export class MapView {
       const tw = ctx.measureText(label).width + 13;
       const bx = x - tw / 2;
       const by = y - radius - 27;
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#23385c';
+      ctx.fillStyle = '#f3e9d2';
+      ctx.strokeStyle = '#2b2118';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(bx, by, tw, 19, 10);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#1a2b4c';
+      ctx.fillStyle = '#2b2118';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, x, by + 10);
@@ -4306,6 +4365,15 @@ export class MapView {
         ctx.beginPath();
         ctx.ellipse(x + 0.8, y + radius * 0.26, radius * 1.18, radius * 0.58, 0, 0, TAU);
         ctx.fill();
+      }
+      if (this.view !== 'world') {
+        // Realms put the same paper plate on gold, red and star backgrounds; the ink rim is
+        // what keeps the station a station at a glance.
+        ctx.beginPath();
+        ctx.ellipse(x, y + radius * 0.1, radius * 1.18, radius * 0.66, 0, 0, TAU);
+        ctx.strokeStyle = 'rgba(43, 33, 24, 0.55)';
+        ctx.lineWidth = Math.max(1.4, radius * 0.09);
+        ctx.stroke();
       }
 
       // Draw the isometric station tile with its platform foot anchored at (x, y).
@@ -5354,7 +5422,15 @@ export class MapView {
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     mctx.globalCompositeOperation = 'source-over';
     mctx.clearRect(0, 0, w, h);
-    mctx.fillStyle = 'rgba(4, 12, 26, 0.57)';
+    // The world keeps its navy veil; a realm gets the shadow of its own air. The cold navy
+    // over the heaven sky turned the whole map grey and was the "hard to read" complaint.
+    mctx.fillStyle = this.view === 'heaven'
+      ? 'rgba(74, 58, 36, 0.30)'
+      : this.view === 'hell'
+        ? 'rgba(16, 4, 4, 0.58)'
+        : this.view === 'space'
+          ? 'rgba(2, 7, 18, 0.55)'
+          : 'rgba(4, 12, 26, 0.57)';
     mctx.fillRect(0, 0, w, h);
     mctx.globalCompositeOperation = 'destination-out';
     mctx.fillStyle = '#000';
@@ -7590,6 +7666,13 @@ export class MapView {
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
+    // A pointerup that did not begin on the canvas (e.g. the press started on a HUD chip and
+    // the tray re-rendered under the cursor) must not be read as a board tap: `handleTap`
+    // clears the move pick and the confirm button falls back to 「行き先を選択」 (report 158 U-15).
+    if (!this.pointers.has(e.pointerId)) {
+      this.cancelLongPress();
+      return;
+    }
     const p = this.pointers.get(e.pointerId) ?? this.eventPoint(e);
     this.pointers.delete(e.pointerId);
     this.cancelLongPress();

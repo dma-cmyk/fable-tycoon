@@ -1,6 +1,6 @@
 import { Audio } from '../audio/audio';
 import type { LocalSetup } from '../net/local-session';
-import { createLocal, hasLocalSave, localSaveIssue, resumeLocal } from '../net/local-session';
+import { createLocal, hasLocalSave, localSaveIssue, localSaveNotice, resumeLocal } from '../net/local-session';
 import { listSaves, migrateLegacySave, onSaveIssue } from '../net/saveStore';
 import {
   createOnlineRoom,
@@ -195,6 +195,8 @@ export class App {
       }
       this.session = session;
       this.showGame(session);
+      const notice = localSaveNotice();
+      if (notice) this.toasts.show(notice, 'info', 7000);
       return true;
     } catch {
       this.toasts.show(localSaveIssue() ?? '保存されたゲームを再開できませんでした', 'bad', 6000);

@@ -29,7 +29,7 @@ npm run dev        # Vite 開発サーバー
 | `src/data/npcs.json` | NPC 8人 + narrator | 手書き |
 | `src/data/events.json` | ニュース・歴史・寓話イベント | 手書き |
 | `src/data/realms.json` | 天国・地獄・宇宙の各8駅と物件 | 手書き |
-| `src/data/cards.json` | カード14種の文言・重み・price | 手書き |
+| `src/data/cards.json` | カード23種の文言・重み・price | 手書き |
 
 ---
 
@@ -427,10 +427,12 @@ DESIGN 側の都市数合意を更新する。`id` は kebab-case ASCII で一�
 
 ## 6. カード
 
-`cards.json` は `CardDef[]`。id は DESIGN §2.5 の14種のみ:
+`cards.json` は `CardDef[]`。id は DESIGN §2.5 の23種のみ:
 
 `express2` `express3` `pegasus` `carpet` `rocket` `tariff` `subsidy` `bailout` `stop`
-`takeover` `piper_pass` `golden_egg` `insider` `shield`
+`takeover` `piper_pass` `golden_egg` `insider` `shield` `underdog`
+`red_hood_insurance` `mirror_objection` `pumpkin_relief` `straw_liquidation`
+`wolf_monopoly_levy` `dwarf_branch_tour` `rabbit_deadline` `piper_settlement`
 
 ```json
 { "id": "express2", "name": "急行ゴブリン便", "desc": "サイコロを2個振る。",
@@ -439,7 +441,7 @@ DESIGN 側の都市数合意を更新する。`id` は kebab-case ASCII で一�
 
 - `kind`: `move` `money` `attack` `defense` `special`
 - `price`: 正の数（億円）。カード売り場の価格。
-- `needsTarget`: `player` / `city` / `airport`（任意）
+- `needsTarget`: `player` / `city` / `airport` / `property`（任意）
 - 新しい id を足してもエンジンは動かない。**カード追加はエンジン実装とセット**。
 - 文言・重み・対象だけを変えるなら `cards.json` のみでよい。
 

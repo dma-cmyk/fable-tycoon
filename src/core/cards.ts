@@ -20,6 +20,15 @@ export const CARD_IDS = [
   'insider',
   'shield',
   'underdog',
+  // --- 2026-11-30: 23-card expansion (report 156) ---
+  'red_hood_insurance',
+  'mirror_objection',
+  'pumpkin_relief',
+  'straw_liquidation',
+  'wolf_monopoly_levy',
+  'dwarf_branch_tour',
+  'rabbit_deadline',
+  'piper_settlement',
 ] as const;
 
 export type CardId = (typeof CARD_IDS)[number];
@@ -45,6 +54,14 @@ export const CARD_TARGETS: Readonly<Record<CardId, CardTargetKind>> = {
   insider: null,
   shield: null,
   underdog: null,
+  red_hood_insurance: null,
+  mirror_objection: null,
+  pumpkin_relief: null,
+  straw_liquidation: 'property',
+  wolf_monopoly_levy: 'city',
+  dwarf_branch_tour: 'city',
+  rabbit_deadline: null,
+  piper_settlement: null,
 };
 
 export function isCardId(id: string): id is CardId {
@@ -76,18 +93,45 @@ export function drawCards(data: GameData, state: GameState, count: number): stri
 }
 
 /**
- * Automatically spends a `shield` when its holder is hit. Returns true when a shield
- * was consumed (the caller must then skip the damage entirely).
+ * Where a shield call came from. The entry point is single (`consumeShield`), but the cards
+ * that can pay for it differ: 赤マス = 赤字保険 → 弁護士, 妨害 = 魔法の鏡 → 弁護士,
+ * 取り立て = 弁護士 only (report 156 §3 note 2). Cards that do not match are never inspected.
  */
-export function consumeShield(state: GameState, playerId: number, fx: Fx[]): boolean {
+export type ShieldSource = 'red' | 'hostile' | 'piper';
+
+const SHIELD_ORDER: Readonly<Record<ShieldSource, readonly string[]>> = {
+  red: ['red_hood_insurance', 'shield'],
+  hostile: ['mirror_objection', 'shield'],
+  piper: ['shield'],
+};
+
+const SHIELD_TOAST: Readonly<Record<string, string>> = {
+  red_hood_insurance: '赤字保険が赤マスの出費を肩代わりした！',
+  mirror_objection: '魔法の鏡が異議を唱え、妨害を退けた！',
+  shield: '弁護士軍団が攻撃を無効化した！',
+};
+
+/**
+ * Automatically spends the matching passive defense when its holder is hit. Returns true when a
+ * card was consumed (the caller must then skip the damage entirely).
+ */
+export function consumeShield(
+  state: GameState,
+  playerId: number,
+  fx: Fx[],
+  source: ShieldSource,
+): boolean {
   const player = state.players[playerId];
   if (!player) return false;
-  const index = player.cards.indexOf('shield');
-  if (index < 0) return false;
-  player.cards.splice(index, 1);
-  fx.push({ t: 'card_use', playerId, cardId: 'shield' });
-  fx.push({ t: 'toast', text: `${player.name} の弁護士軍団が攻撃を無効化した！` });
-  return true;
+  for (const cardId of SHIELD_ORDER[source]) {
+    const index = player.cards.indexOf(cardId);
+    if (index < 0) continue;
+    player.cards.splice(index, 1);
+    fx.push({ t: 'card_use', playerId, cardId });
+    fx.push({ t: 'toast', text: `${player.name} の${SHIELD_TOAST[cardId] ?? '防御カードが攻撃を無効化した！'}` });
+    return true;
+  }
+  return false;
 }
 
 /** Number of cards discarded by a piper mischief (1–2, DESIGN §2.4). */

@@ -1032,12 +1032,106 @@
   gap: 8px;
 }
 
+/* The use dialog (target picking) opens with the same card face as the hand. */
+.card-use-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-soft, #ded3b8);
+  border-radius: 10px;
+  background: var(--paper-1, #f6eedb);
+  color: var(--ink-0, #241a12);
+}
+
+.card-use-art {
+  flex: 0 0 auto;
+  width: 92px;
+  aspect-ratio: 1;
+}
+
+.card-use-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.card-use-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.card-use-name {
+  font-family: var(--font-heading, serif);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.card-use-kind {
+  color: var(--ink-3, #57442f);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.card-use-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .card-item {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid #ded3b8;
   border-left: 5px solid #b9ac8d;
   background: #fffdf5;
+}
+
+/* The same square illustration as the shop and F13; object-fit keeps it uncropped. */
+.card-item-art {
+  display: block;
+  width: 92px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid #ded3b8;
+  background: #f6eedb;
+}
+
+.card-item-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.card-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .card-item {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .card-item-art {
+    width: 76px;
+  }
 }
 
 .card-kind-move {

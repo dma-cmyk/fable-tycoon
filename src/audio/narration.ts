@@ -26,9 +26,44 @@ export const NARRATION = {
   underdog: '下剋上の豆が爆ぜました。最下位が首位から搾り取ります！',
   buyout: '買収成立。持ち主の悲鳴が世界に響きます。',
   monopolyBreak: '独占が、買収によって崩れました！',
+  // --- 2026-11-30: 23-card expansion (report 156 §5) ---
+  /** 敵対的買収が鏡・弁護士で止められたときだけ。成功時は buyout を使う。 */
+  takeoverBlocked: '敵対的買収は阻止されました！',
   // --- fun overhaul 2026-11-26 第2弾 (寄り道依頼) ---
   errandDone: '寄り道の依頼を果たしました。報酬をどうぞ。',
 } as const;
+
+/**
+ * カード別の使用アナウンス（report 156 §5）。確定した `card_use` 1 回につき 1 本。
+ * `takeover` は判定後の `NARRATION.buyout` / `NARRATION.takeoverBlocked`、
+ * `underdog` は処理後の `NARRATION.underdog` が担当するので、ここでは engine が選ばない
+ * （game.ts も二重再生しない）。
+ */
+export const CARD_NARRATION: Readonly<Record<string, string>> = {
+  express2: '急行列車、発車！',
+  express3: '超特急、発車！',
+  pegasus: '飛行機チケット、出発！',
+  carpet: '魔法のじゅうたん、浮上！',
+  rocket: 'ロケット便、発射！',
+  tariff: '関税カード、徴収開始！',
+  subsidy: '謎の補助金、支給！',
+  bailout: '借金、みんなで肩代わり！',
+  stop: '牛歩法案、発動！',
+  takeover: '買収成立。持ち主の悲鳴が世界に響きます。',
+  piper_pass: '笛の押し付け、発動！',
+  golden_egg: '金の卵、臨時配当！',
+  insider: '噂話カード、目的地を変更！',
+  shield: '弁護士軍団、出動！',
+  underdog: '下剋上の豆が爆ぜました。最下位が首位から搾り取ります！',
+  red_hood_insurance: '赤ずきんの赤字保険、適用！',
+  mirror_objection: '魔法の鏡、異議あり！',
+  pumpkin_relief: 'かぼちゃの生活給付、支給！',
+  straw_liquidation: 'わらしべ換金所、現金払い！',
+  wolf_monopoly_levy: 'オオカミの独占追徴、発動！',
+  dwarf_branch_tour: '小人の支店視察へ出発！',
+  rabbit_deadline: '白ウサギ、締切延長！',
+  piper_settlement: '笛吹きに、手切れ金！',
+};
 
 export type NarrationKey = keyof typeof NARRATION;
 
@@ -107,6 +142,15 @@ export function errandNarration(requesterId: string): string {
   return ERRAND_NARRATION[requesterId] ?? ERRAND_NARRATION_FALLBACK;
 }
 
+/**
+ * The one narrator line for a confirmed `card_use`. `takeover` and `underdog` are resolved by the
+ * engine after the outcome is known, so the generic cue must not start them early.
+ */
+export function cardNarrationFor(cardId: string): string | null {
+  if (cardId === 'takeover' || cardId === 'underdog') return null;
+  return CARD_NARRATION[cardId] ?? null;
+}
+
 /** 「〇〇に到着！」 */
 export function arrive(cityNameJa: string): string {
   return `${cityNameJa}に到着！`;
@@ -129,6 +173,7 @@ export function goal(cityNameJa: string): string {
 export function allNarrationTexts(cities: readonly Pick<City, 'nameJa'>[]): string[] {
   const texts = new Set<string>(Object.values(NARRATION));
   for (const text of Object.values(ERRAND_NARRATION)) texts.add(text);
+  for (const text of Object.values(CARD_NARRATION)) texts.add(text);
   texts.add(ERRAND_NARRATION_FALLBACK);
   for (const city of cities) {
     texts.add(arrive(city.nameJa));

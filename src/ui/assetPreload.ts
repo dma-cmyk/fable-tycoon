@@ -54,12 +54,19 @@ function loadOne(url: string, attempt = 0): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
+    const warmOnly = url.includes(BIG_ART_PREFIX);
     img.onload = () => {
       // Event art is fetched to warm the HTTP / service-worker cache, but the decoded bitmap is
       // not retained: the stage has its own <img> and 147 decoded 800×450 frames make a
       // low-memory phone evict everything, which showed up as blank event art.
-      if (!url.includes(BIG_ART_PREFIX)) images.set(url, img);
+      if (!warmOnly) images.set(url, img);
       rememberWarmedUrl(url);
+      // A warm-only frame is never shown by this element, so decoding it here would only add
+      // ~1.4 MB of bitmap churn per event to the main thread and be dropped at once.
+      if (warmOnly) {
+        resolve(img);
+        return;
+      }
       // Decode before the screen uses it so the first paint is never blank.
       img.decode().catch(() => undefined).then(() => resolve(img));
     };
@@ -73,6 +80,64 @@ function loadOne(url: string, attempt = 0): Promise<HTMLImageElement | null> {
     };
     img.src = url;
   });
+}
+
+// ---------------------------------------------------------------- event art ahead of the stage
+
+/**
+ * Decoded event frames kept for the stage that is about to open. The host draws the event when
+ * the dice land, but the stage only opens after the movement fx, so there is a real window to
+ * fetch and decode the picture. Two frames is ~3 MB of bitmap and covers the current event plus
+ * one late update; anything more reintroduces the memory problem the bulk warm avoids.
+ */
+const EVENT_ART_KEEP = 2;
+const eventArt = new Map<string, HTMLImageElement>();
+const eventArtOrder: string[] = [];
+const eventArtPending = new Set<string>();
+
+function keepEventArt(url: string, img: HTMLImageElement): void {
+  if (eventArt.has(url)) return;
+  eventArt.set(url, img);
+  eventArtOrder.push(url);
+  while (eventArtOrder.length > EVENT_ART_KEEP) {
+    const drop = eventArtOrder.shift();
+    if (drop) eventArt.delete(drop);
+  }
+}
+
+/**
+ * Starts fetching and decoding one event picture. Call as soon as the host state names the
+ * event (`activeEventId`): the stage then finds the bytes in the HTTP / service-worker cache and,
+ * usually, the decoded frame in the browser's image cache, so it opens on the art instead of a
+ * shimmer. Safe to call repeatedly; the in-flight request is shared.
+ */
+export function prefetchEventArt(path: string): void {
+  const url = assetUrl(path);
+  if (eventArt.has(url) || eventArtPending.has(url)) return;
+  eventArtPending.add(url);
+  const img = new Image();
+  img.decoding = 'async';
+  // The stage's own <img> is a high-priority request; an unmarked prefetch is low priority and
+  // can end up queued behind the idle warm-up's hundreds of images. Ask for the same priority
+  // the picture will have when the stage asks for it.
+  img.fetchPriority = 'high';
+  img.onload = () => {
+    img.decode()
+      .catch(() => undefined)
+      .then(() => {
+        keepEventArt(url, img);
+        eventArtPending.delete(url);
+      });
+  };
+  img.onerror = () => {
+    eventArtPending.delete(url);
+  };
+  img.src = url;
+}
+
+/** Decoded event frame for `path`, when `prefetchEventArt` has already finished it. */
+export function preloadedEventArt(path: string): HTMLImageElement | undefined {
+  return eventArt.get(assetUrl(path));
 }
 
 /** Loads (or reuses) one image. Reads the shared cache that the screens use. */
@@ -94,6 +159,19 @@ export function preloadedImage(url: string): HTMLImageElement | undefined {
   const hit = images.get(url);
   if (hit) return hit;
   return images.get(assetUrl(url));
+}
+
+/**
+ * Card art is loaded on demand, never in the first-load tiers: 23 square frames would add
+ * ~24 MB of decoded bitmaps to a phone that may only ever see eight. Call when a card is held
+ * (card_get / HUD update), when the hand opens or when the shop shelf renders; the shared
+ * loader dedupes, so calling it repeatedly is free. The F13 card then finds a decoded image.
+ */
+export function prefetchCardArt(cardId: string): void {
+  if (!cardId) return;
+  // Node unit tests import the dialogs without a DOM; there is nothing to decode there.
+  if (typeof Image === 'undefined') return;
+  void loadImageShared(assetUrl(`assets/cards/${cardId}.webp`));
 }
 
 export function imageFailed(url: string): boolean {

@@ -1918,6 +1918,13 @@
   background: #3b5484;
 }
 
+/* Result board: ranks without an individual dark colour (rank-4+, future
+   ranks) use cream type on the blue plate. Ranks 1-3 keep their SPECIFIC
+   colours above. 151 contrast. */
+.result-rank-badge {
+  color: #fffdf6;
+}
+
 .result-row-main {
   flex: 1;
   min-width: 0;

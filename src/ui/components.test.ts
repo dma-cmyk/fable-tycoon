@@ -294,6 +294,22 @@ describe('UI component regression tests', () => {
     win.destroy();
   });
 
+  it('MessageWindow cuts only when a player advance leaves the line', async () => {
+    const cut = vi.fn();
+    const win = new MessageWindow({ speed: () => 8, onPlayerAdvance: cut });
+    // Auto/programmatic advance (timer or resync) must never cut.
+    const first = win.show({ speaker: 'self', name: 'あなた', text: 'この街を買う。', speed: 8, autoAdvance: false });
+    win.advance();
+    await first;
+    expect(cut).not.toHaveBeenCalled();
+    // A player advance leaves the line: the voice hook fires exactly once.
+    const second = win.show({ speaker: 'self', name: 'あなた', text: 'では次の街へ。', speed: 8, autoAdvance: false });
+    win.advanceByPlayer();
+    await second;
+    expect(cut).toHaveBeenCalledTimes(1);
+    win.destroy();
+  });
+
   it('ShopDialog preserves scroll position and updates remaining card count in heading and speech (#8, #9)', () => {
     const created = createGame(GAME_DATA, {
       years: 1,

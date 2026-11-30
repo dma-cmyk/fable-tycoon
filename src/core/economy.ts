@@ -2,6 +2,7 @@
 
 import type { CityModState, GameData, GameState, Industry, PerkId, Property, StateView } from './types';
 import { getGraph } from './graph';
+import { HEADLINE_UNKNOWN_WHO, headlineFor } from './headlineSpeech';
 
 export const STARTING_CASH = 100;
 export const SELL_RATE = 0.7;
@@ -228,19 +229,12 @@ export function destinationBonus(state: Pick<GameState, 'year'>, startDistance: 
   return (30 + 2 * Math.max(0, startDistance)) * yearScale(state);
 }
 
-/** `year_end` 用の風刺見出し。rng を使わず、勝者から決定的に選ぶ。 */
+/** `year_end` 用の風刺見出し。rng を使わず、勝者から決定的に選ぶ（文面は headlineSpeech.ts）。 */
 export function satiricalHeadline(data: GameData, state: StateView, winnerId: number): string {
   const winner = state.players[winnerId];
   const character = data.characters.find((c) => c.id === winner?.characterId);
-  const who = character?.nameJa ?? winner?.name ?? '謎の投資家';
-  const lines = [
-    `${who}氏、世界の駅を買い占め「交通は私のもの」と会見`,
-    `専門家「今年の好景気はたまたまです」と断言、根拠は不明`,
-    `${who}氏の資産が増加、財務省「税制の勝利」と自画自賛`,
-    `世界経済、童話キャラの物件投機で過去最高を更新`,
-    `「富の再分配は済んだ」と誰かが言った気がする`,
-  ];
-  return lines[Math.abs(winnerId) % lines.length];
+  const who = character?.nameJa ?? winner?.name ?? HEADLINE_UNKNOWN_WHO;
+  return headlineFor(winnerId, who);
 }
 
 /** Verifies every city referenced by the board exists. Used by createGame validation. */

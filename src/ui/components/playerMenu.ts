@@ -2,6 +2,7 @@ import type { Session } from '../../net/session-types';
 import type { Report } from '../../net/protocol';
 import { avatar, h, type ModalHost, type ToastHost } from '../dom';
 import { characterSprite, charsById } from '../format';
+import { tapWord } from '../pointer';
 import type { MuteFlags } from '../settings';
 
 export interface PlayerMenuOptions {
@@ -253,7 +254,7 @@ export function openPlayerRoster(options: PlayerRosterOptions): void {
 
   const handle = options.modal.open(list, {
     title: options.title,
-    subtitle: 'タップで詳細、右の「…」でミュート・通報',
+    subtitle: `${tapWord()}で詳細、右の「…」でミュート・通報`,
     className: 'roster-modal',
     onClose: options.onClose,
   });

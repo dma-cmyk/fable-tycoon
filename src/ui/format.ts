@@ -26,6 +26,20 @@ for (const city of GAME_DATA.cities) {
   for (const property of city.properties) propertiesById.set(property.id, { city, property });
 }
 
+/**
+ * Card illustrations live at one conventional path: `public/assets/cards/<id>.webp`.
+ * No per-card field in cards.json to keep in sync; the validate step and cardArt.test.ts
+ * enforce that every id in cards.json has that file. Squares (512x512, transparent) so the
+ * same art works in the hand, the shop shelf and the large F13 card with object-fit: contain.
+ */
+export function cardArtPath(cardId: string): string {
+  return `assets/cards/${cardId}.webp`;
+}
+
+export function cardArtUrl(cardId: string): string {
+  return assetUrl(cardArtPath(cardId));
+}
+
 export const INDUSTRY_JA: Record<Industry, string> = {
   agri: '農林水産',
   food: '食品・飲食',

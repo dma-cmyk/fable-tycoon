@@ -4,12 +4,13 @@ import type {CardDef} from '../../core/types';
 import { h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
 import {
   assetUrl,
+  cardArtUrl,
   cardsById,
   charsById,
   formatOku,
   npcsById,
 } from '../format';
-import { cardVehicle, vehicleBadge } from '../vehicles';
+import { prefetchCardArt } from '../assetPreload';
 
 export interface ShopDialogOptions {
   modal: ModalHost;
@@ -37,6 +38,10 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
   const render = (): void => {
     const player = state.players[state.current];
     if (!player) return;
+    // The shelf and the sell list are on screen together: decode exactly those, never all 23.
+    for (const id of new Set([...(state.phase.t === 'shop' ? state.phase.stock : []), ...player.cards])) {
+      prefetchCardArt(id);
+    }
     const savedScrollTop = scroll.scrollTop;
     const savedScrollLeft = scroll.scrollLeft;
     if (renderedOnce) body.classList.add('is-updated');
@@ -45,8 +50,10 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
     const shopkeeperSprite = shopkeeper?.sprite ? assetUrl(shopkeeper.sprite) : '';
     const scale = yearScale(state);
     const handLimit = character?.perk === 'card_shark' ? 10 : 8;
-    const priceOf = (card: CardDef): number => Math.round((card.price || 30) * scale);
-    const sellPrice = (card: CardDef): number => Math.round(priceOf(card) * 0.5);
+    const exactPrice = (card: CardDef): number => (card.price || 30) * scale;
+    // Display rounds, but the purchase gate and the minimum use the unrounded amount the engine
+    // charges (report 156 §2: 端数を含む購入可能境界).
+    const sellPrice = (card: CardDef): number => Math.round(exactPrice(card) * 0.5);
 
     const stockHost = h('div', { class: 'shop-stock' });
     const stock = state.phase.t === 'shop' ? state.phase.stock : [];
@@ -55,14 +62,15 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
     stock.forEach((cardId, index) => {
       const card = cardsById.get(cardId);
       if (!card) return;
-      const price = priceOf(card);
-      stockPrices.push(price);
-      const canBuy = canAct && player.cash >= price;
+      const exact = exactPrice(card);
+      const price = Math.round(exact);
+      stockPrices.push(exact);
+      const canBuy = canAct && player.cash >= exact;
       stockHost.append(
         h(
           'article',
           { class: `shop-card ${canBuy ? '' : 'is-unaffordable'}`.trim(), attrs: { style: `--i:${index}` } },
-          h('span', { class: 'shop-card-art' }, cardVehicleBadge(card)),
+          h('span', { class: 'shop-card-art' }, cardArtThumb(card, 'shop-card-art-img')),
           h(
             'span',
             { class: 'shop-card-main' },
@@ -72,7 +80,7 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
           h('span', { class: 'shop-price-tag', text: formatOku(price) }),
           h('button', {
             class: 'btn btn-gold btn-small shop-buy',
-            text: canBuy ? '買う' : player.cash >= price ? '手番待ち' : '資金不足',
+            text: canBuy ? '買う' : player.cash >= exact ? '手番待ち' : '資金不足',
             attrs: { type: 'button', disabled: !canBuy },
             on: {
               click: (event) => {
@@ -115,7 +123,7 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
           h(
             'div',
             { class: 'shop-hand-card' },
-            cardVehicleBadge(card, 26),
+            cardArtThumb(card, 'shop-hand-art'),
             h(
               'span',
               { class: 'shop-hand-main' },
@@ -244,25 +252,11 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
   };
 }
 
-function cardVehicleBadge(card: CardDef, size = 40): HTMLElement {
-  const vehicle = cardVehicle(card.id);
+function cardArtThumb(card: CardDef, className: string): HTMLElement {
   return h(
     'span',
-    { class: 'shop-card-vehicle', attrs: { style: `--vsize:${size}px` } },
-    vehicle ? vehicleBadge(vehicle, size) : cardKindIcon(card),
+    { class: className },
+    h('img', { attrs: { src: cardArtUrl(card.id), alt: '', draggable: 'false', decoding: 'async' } }),
   );
-}
-
-const CARD_KIND_ICON: Record<CardDef['kind'], [string, string]> = {
-  move: ['flag', '🚩'],
-  money: ['moneybag', '💰'],
-  attack: ['treasure', '⚔️'],
-  defense: ['property', '🛡️'],
-  special: ['keyart', '✨'],
-};
-
-function cardKindIcon(card: CardDef): HTMLElement {
-  const [name, fallback] = CARD_KIND_ICON[card.kind] ?? ['cards', '🃏'];
-  return h('span', { class: 'shop-card-icon' }, uiIcon(name, fallback, 'shop-card-icon-mark'));
 }
 

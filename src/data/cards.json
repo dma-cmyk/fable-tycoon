@@ -30,6 +30,7 @@
     "desc": "目的地から5〜10歩の都市へワープする。燃費と洗濯方法は謎。",
     "kind": "move",
     "weight": 10,
+    "needsTarget": "city",
     "price": 12
   },
   {
@@ -80,7 +81,7 @@
     "desc": "他プレイヤーの物件1つを現在価格の1.5倍で強制購入する。独占都市を狙えば支配が崩れる。",
     "kind": "attack",
     "weight": 7,
-    "needsTarget": "player",
+    "needsTarget": "property",
     "price": 70
   },
   {
@@ -123,5 +124,72 @@
     "kind": "special",
     "weight": 1,
     "price": 25
+  },
+  {
+    "id": "red_hood_insurance",
+    "name": "赤ずきんの赤字保険",
+    "desc": "所持中、次の赤マスの出費を1回だけ無効にする。森の損保、オオカミは補償対象外。",
+    "kind": "defense",
+    "weight": 2,
+    "price": 10
+  },
+  {
+    "id": "mirror_objection",
+    "name": "魔法の鏡の異議申立て",
+    "desc": "所持中、相手の妨害カードを1回だけ無効にする。鏡も法廷では質問にしか答えない。",
+    "kind": "defense",
+    "weight": 2,
+    "price": 25
+  },
+  {
+    "id": "pumpkin_relief",
+    "name": "かぼちゃの生活給付",
+    "desc": "物件を持たず所持金が35億円×年数倍率未満なら、不足分を最大24億円×年数倍率まで受け取る。馬車は資産に含めない。",
+    "kind": "money",
+    "weight": 3,
+    "price": 30
+  },
+  {
+    "id": "straw_liquidation",
+    "name": "わらしべ換金所",
+    "desc": "自分の物件1件を時価の70%に割増金（時価の15%、最大30億円×年数倍率）を足して売る。仲介屋は、わらしべから出直した。",
+    "kind": "money",
+    "weight": 3,
+    "needsTarget": "property",
+    "price": 24
+  },
+  {
+    "id": "wolf_monopoly_levy",
+    "name": "オオカミの独占追徴",
+    "desc": "相手が独占する都市を選び、市の年収の40%を取り立てる（上限28億円×年数倍率・相手の所持金まで）。半分が自分の報奨金。森の監査官は息を吹いても帳簿を飛ばせない。",
+    "kind": "attack",
+    "weight": 2,
+    "needsTarget": "city",
+    "price": 26
+  },
+  {
+    "id": "dwarf_branch_tour",
+    "name": "小人の支店視察",
+    "desc": "1〜8マス先の自分の出店都市に移り、空き物件を買える。目的地の3マス以内と寄り道依頼の都市は対象外。他社の入る街には視察に行かない。商店街では親会社も徒歩圏内。",
+    "kind": "move",
+    "weight": 4,
+    "needsTarget": "city",
+    "price": 22
+  },
+  {
+    "id": "rabbit_deadline",
+    "name": "白ウサギの締切延長",
+    "desc": "自分が目的地から12マス以上離れ、相手が残り6マス以内なら、全員から14マス以上離れた別の目的地を再抽選する。3月は使用不可。締切の時計は、間に合わない側の持ち物。",
+    "kind": "special",
+    "weight": 1,
+    "price": 32
+  },
+  {
+    "id": "piper_settlement",
+    "name": "笛吹きの手切れ金",
+    "desc": "自分に憑いた通常の取り立て屋に12億円×年数倍率を払い、手を切る。その手番に受けた被害は戻らない。退職金の勘定科目は「平穏」。",
+    "kind": "special",
+    "weight": 2,
+    "price": 32
   }
 ]

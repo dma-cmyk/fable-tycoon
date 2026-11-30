@@ -1,6 +1,7 @@
 import { Audio, type VolumeKind } from '../../audio/audio';
 import { h, type ModalHost } from '../dom';
 import { saveUiSettings, uiSettings, type FxSpeed } from '../settings';
+import { tapWord } from '../pointer';
 import { applyMotionPreference } from '../motion';
 import { notifyFxIntensityChanged } from '../fx/fxIntensity';
 import type { FxIntensity } from '../fx/fxTypes';
@@ -96,7 +97,7 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         h('span', { class: 'settings-row-title', text: '全画面表示' }),
         h('span', {
           class: 'settings-row-desc',
-          text: 'アドレスバーなどを隠して画面いっぱいに表示します。次回も最初のタップで全画面に戻ります。PC は F キーでも切り替えられます。',
+          text: `アドレスバーなどを隠して画面いっぱいに表示します。次回も最初の${tapWord()}で全画面に戻ります。PC は F キーでも切り替えられます。`,
         }),
       ),
       fullscreenToggle,
@@ -267,7 +268,7 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         'div',
         { class: 'settings-row-text' },
         h('span', { class: 'settings-row-title', text: '台詞の自動送り' }),
-        h('span', { class: 'settings-row-desc', text: 'オフにすると、タップするまで次の演出へ進みません。' }),
+        h('span', { class: 'settings-row-desc', text: `オフにすると、${tapWord()}するまで次の演出へ進みません。` }),
       ),
       autoToggle,
     ),
@@ -298,7 +299,7 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
     reportsSection ?? h('span'),
     h('p', {
       class: 'settings-note',
-      text: '音声は最初のタップで有効になります。設定はこの端末に保存されます。',
+      text: `音声は最初の${tapWord()}で有効になります。設定はこの端末に保存されます。`,
     }),
   );
 

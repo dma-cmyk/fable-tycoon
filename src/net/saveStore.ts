@@ -18,7 +18,7 @@ import { ASSET_HISTORY_CAP, type PublicState } from '../core/engine';
 import { RECENT_EVENT_HISTORY_CAP } from '../core/events';
 import { ALLOWED_YEARS, isUnlimitedYears } from '../core/years';
 import { GAME_DATA } from '../data/index';
-import { BOARD_VERSION } from './board-version';
+import { BOARD_VERSION, isMigratableBoardVersion } from './board-version';
 import { COMM, MAX_SEATS, PROTOCOL_VERSION, type RoomSettings } from './protocol';
 
 export const SAVE_FORMAT_VERSION = 2;
@@ -130,7 +130,9 @@ export interface SaveError {
   message: string;
 }
 
-export type ReadResult = { ok: true; payload: SavePayload } | { ok: false; error: SaveError };
+export type ReadResult =
+  | { ok: true; payload: SavePayload; migratedFrom?: string }
+  | { ok: false; error: SaveError };
 
 export interface WriteResult {
   ok: boolean;
@@ -144,6 +146,8 @@ export interface ImportResult {
   ok: boolean;
   imported: SaveSummary[];
   skipped: { label: string; reason: string }[];
+  /** How many imported saves came from the previous card-rule revision and were upgraded. */
+  migrated?: number;
   error?: SaveError;
 }
 
@@ -364,9 +368,11 @@ export function compatibilityError(summary: SaveSummary): SaveError | null {
     };
   }
   if (summary.boardVersion !== BOARD_VERSION) {
+    // The immediately previous card revision of THIS board can be upgraded on explicit load.
+    if (isMigratableBoardVersion(summary.boardVersion)) return null;
     return {
       code: 'board',
-      message: 'ゲームの盤面が更新されました。このセーブは読み込めません。新しいゲームを始めてください。',
+      message: 'ゲームの盤面またはカードルールが更新されました。このセーブは読み込めません。新しいゲームを始めてください。',
     };
   }
   if (summary.protocolVersion !== PROTOCOL_VERSION) {
@@ -819,6 +825,35 @@ function inspectRoom(room: string): RoomInspection {
   return { ok: true, info: { state, mode: humans > 1 ? 'hotseat' : 'solo', years, hasState } };
 }
 
+/**
+ * Upgrade a same-board save's compatibility key in place. The room is copied verbatim: a card
+ * held in `phase.card_target` was already removed from the hand before the save, so migration
+ * must not refill it (report 156 §3 note 5).
+ */
+function promoteSaveVersion(id: string, summary: SaveSummary, room: string): SaveSummary {
+  const promoted: SaveSummary = { ...summary, boardVersion: BOARD_VERSION, size: room.length };
+  const st = storage();
+  if (!st) return promoted;
+  let wrote = false;
+  try {
+    st.setItem(
+      saveKey(id),
+      JSON.stringify({ formatVersion: promoted.formatVersion, summary: promoted, room }),
+    );
+    wrote = true;
+  } catch {
+    // Quota can reject the rewrite; the in-memory migration still lets this load proceed.
+  }
+  if (wrote) {
+    const index = readIndex();
+    writeIndexDirect({
+      ...index,
+      saves: index.saves.map((entry) => (entry.id === id ? promoted : entry)),
+    });
+  }
+  return promoted;
+}
+
 export function readSave(id: string): ReadResult {
   const st = storage();
   if (!st) {
@@ -857,6 +892,14 @@ export function readSave(id: string): ReadResult {
   const normalizedRoom = normalizeRoom(room);
   const roomCheck = inspectRoom(normalizedRoom);
   if (!roomCheck.ok) return { ok: false, error: roomCheck.error };
+  if (summary.boardVersion !== BOARD_VERSION) {
+    const promoted = promoteSaveVersion(summary.id, summary, normalizedRoom);
+    return {
+      ok: true,
+      payload: { formatVersion: promoted.formatVersion, summary: promoted, room: normalizedRoom },
+      migratedFrom: summary.boardVersion,
+    };
+  }
   return { ok: true, payload: { formatVersion: summary.formatVersion, summary, room: normalizedRoom } };
 }
 
@@ -1305,12 +1348,12 @@ export function migrateLegacySave(): LegacyMigration {
   if (!raw) return { migrated: false };
   const envelope = legacyEnvelope(raw);
   if ('error' in envelope) return { migrated: false, error: envelope.error };
-  if (envelope.boardVersion !== BOARD_VERSION) {
+  if (envelope.boardVersion !== BOARD_VERSION && !isMigratableBoardVersion(envelope.boardVersion)) {
     return {
       migrated: false,
       error: {
         code: 'board',
-        message: '以前のセーブは盤面が更新されたため引きつげませんでした。新しいゲームを始めてください。',
+        message: '以前のセーブは盤面またはカードルールが更新されたため引きつげませんでした。新しいゲームを始めてください。',
       },
     };
   }
@@ -1417,7 +1460,7 @@ function candidateLabel(candidate: unknown): string {
 function importCandidate(
   candidate: unknown,
   freeSlots: number[],
-): { ok: true; summary: SaveSummary; room: string } | { ok: false; reason: string } {
+): { ok: true; summary: SaveSummary; room: string; migrated: boolean } | { ok: false; reason: string } {
   if (!isJsonObject(candidate)) return { ok: false, reason: 'データの形が違います。' };
   const room = candidate.room;
   const summaryRaw = candidate.summary;
@@ -1427,9 +1470,10 @@ function importCandidate(
   if (summaryRaw.formatVersion !== SAVE_FORMAT_VERSION) {
     return { ok: false, reason: `形式が違います（v${summaryRaw.formatVersion}）。` };
   }
-  if (summaryRaw.boardVersion !== BOARD_VERSION) {
-    return { ok: false, reason: '盤面のバージョンが違います。' };
+  if (summaryRaw.boardVersion !== BOARD_VERSION && !isMigratableBoardVersion(summaryRaw.boardVersion)) {
+    return { ok: false, reason: '盤面またはカードルールのバージョンが違います。' };
   }
+  const migrated = summaryRaw.boardVersion !== BOARD_VERSION;
   if (summaryRaw.protocolVersion !== PROTOCOL_VERSION) {
     return { ok: false, reason: 'ゲームのバージョンが違います。' };
   }
@@ -1461,7 +1505,7 @@ function importCandidate(
     years: parsedRoom.info.years,
   });
   summary.size = normalizedRoom.length;
-  return { ok: true, summary, room: normalizedRoom };
+  return { ok: true, summary, room: normalizedRoom, migrated };
 }
 
 /**
@@ -1513,6 +1557,7 @@ export function importSaves(text: string): ImportResult {
   }
   const imported: SaveSummary[] = [];
   const skipped: { label: string; reason: string }[] = [];
+  let migratedCount = 0;
   let quotaFailure = false;
   let workingIndex = index;
   for (const candidate of candidates) {
@@ -1533,6 +1578,7 @@ export function importSaves(text: string): ImportResult {
       continue;
     }
     imported.push(result.summary);
+    if (result.migrated) migratedCount += 1;
     workingIndex = plan.index;
   }
   if (imported.length === 0) {
@@ -1541,8 +1587,9 @@ export function importSaves(text: string): ImportResult {
       ok: false,
       imported,
       skipped,
+      migrated: migratedCount,
       error: { code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing', message: reason },
     };
   }
-  return { ok: true, imported, skipped };
+  return { ok: true, imported, skipped, migrated: migratedCount };
 }

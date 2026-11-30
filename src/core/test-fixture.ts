@@ -454,11 +454,20 @@ export const CARDS: CardDef[] = [
   { id: 'subsidy', name: '謎の補助金', desc: '+40億×yearScale', kind: 'money', weight: 10, price: 50 },
   { id: 'bailout', name: '大きすぎて潰せませんカード', desc: '借金を全員で肩代わり', kind: 'money', weight: 5, price: 50 },
   { id: 'stop', name: '牛歩法案', desc: '相手を1回休み', kind: 'attack', weight: 8, needsTarget: 'player', price: 40 },
-  { id: 'takeover', name: '敵対的買収', desc: '物件1件を1.5倍で強制購入', kind: 'attack', weight: 6, needsTarget: 'city', price: 70 },
+  { id: 'takeover', name: '敵対的買収', desc: '物件1件を1.5倍で強制購入', kind: 'attack', weight: 6, needsTarget: 'property', price: 70 },
   { id: 'piper_pass', name: '笛の押し付け', desc: '取り立て屋を押し付ける', kind: 'attack', weight: 6, needsTarget: 'player', price: 45 },
   { id: 'golden_egg', name: '金の卵', desc: '年間物件収益の30%', kind: 'money', weight: 8, price: 40 },
   { id: 'insider', name: '噂話カード', desc: '目的地を自分に近い都市へ再抽選', kind: 'special', weight: 8, price: 20 },
   { id: 'shield', name: '弁護士軍団', desc: '次の1回の被害を無効', kind: 'defense', weight: 6, price: 35 },
+  // weight 0: present for card-rule tests, never drawn, so existing seeded tests keep their RNG.
+  { id: 'red_hood_insurance', name: '赤ずきんの赤字保険', desc: '赤マスの出費を1回無効', kind: 'defense', weight: 0, price: 10 },
+  { id: 'mirror_objection', name: '魔法の鏡の異議申立て', desc: '妨害カードを1回無効', kind: 'defense', weight: 0, price: 25 },
+  { id: 'pumpkin_relief', name: 'かぼちゃの生活給付', desc: '無物件・低資金に最大24S', kind: 'money', weight: 0, price: 30 },
+  { id: 'straw_liquidation', name: 'わらしべ換金所', desc: '物件を時価70%+割増で売る', kind: 'money', weight: 0, needsTarget: 'property', price: 24 },
+  { id: 'wolf_monopoly_levy', name: 'オオカミの独占追徴', desc: '独占都市の年収40%を追徴', kind: 'attack', weight: 0, needsTarget: 'city', price: 26 },
+  { id: 'dwarf_branch_tour', name: '小人の支店視察', desc: '1〜8マス先の自分の出店へ移る', kind: 'move', weight: 0, needsTarget: 'city', price: 22 },
+  { id: 'rabbit_deadline', name: '白ウサギの締切延長', desc: '目的地を全員から遠い街へ再抽選', kind: 'special', weight: 0, price: 32 },
+  { id: 'piper_settlement', name: '笛吹きの手切れ金', desc: '12SでLv1の取り立て屋を帰す', kind: 'special', weight: 0, price: 32 },
 ];
 
 export const EVENTS: GameEventDef[] = [

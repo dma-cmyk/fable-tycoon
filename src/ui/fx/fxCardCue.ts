@@ -1,10 +1,10 @@
 /**
  * F13 card-use cut-in.
  *
- * 差し戻し1: the thin ticket became a real cut-in — a large printed card (≈74 % of a phone's
- * width) flips in, shows the card's own art (the vehicle plate for a move card, an engraved
- * emblem per kind otherwise), the name in headline type, the kind tint and a 「発動！」 seal,
- * then flies to the acting player's token.
+ * A large printed card (≈74 % of a phone's width) flips in: the card's own square illustration
+ * (the same file the hand and the shop use), the name in headline type, the kind strip and a
+ * 「発動！」 seal. It then flies to the acting player's token — for a defense card, to the
+ * defender named by `playerId` (report 156 §5), not to `.is-current`.
  *
  * 760 ms, overlapping `FX_MS.card_use` (480 ms) and the movement / effect that follows, so the
  * turn does not grow. The card id / kind → colours and sound are pure and unit-tested.
@@ -12,7 +12,8 @@
 
 import type { SfxName } from '../../audio/audio';
 import type { CardKind } from '../../core/types';
-import { assetUrl } from '../format';
+import { cardArtUrl } from '../format';
+import { prefetchCardArt } from '../assetPreload';
 import { cardVehicle, type VehicleInfo } from '../vehicles';
 import { registerFxCue, type FxCueContext } from './fxDirector';
 import type { FxCue } from './fxTypes';
@@ -29,14 +30,6 @@ const TONE_BY_KIND: Record<CardKind, CardTone> = {
   attack: 'verm',
   defense: 'slate',
   special: 'plum',
-};
-
-const ICON_BY_KIND: Record<CardKind, string> = {
-  move: '🚋',
-  money: '🪙',
-  attack: '⚔️',
-  defense: '🛡️',
-  special: '✨',
 };
 
 const LABEL_BY_KIND: Record<CardKind, string> = {
@@ -56,20 +49,34 @@ const VEHICLE_SFX: Record<string, SfxName> = {
   rocket: 'rocket_launch',
 };
 
+/** Cards whose own action sound differs from their kind's default. */
+const CARD_SFX: Record<string, SfxName> = {
+  // Report 156 §5 / CardImpl: the branch tour is a shop inspection, not a train ride.
+  dwarf_branch_tour: 'stamp',
+};
+
 export function cardToneFor(kind: CardKind): CardTone {
   return TONE_BY_KIND[kind] ?? 'sea';
 }
 
 /** The one extra sound for this card (the base `card_use` already plays). Pure. */
 export function cardUseSfx(cardId: string, kind: CardKind): SfxName {
+  const own = CARD_SFX[cardId];
+  if (own) return own;
   if (kind === 'move') return VEHICLE_SFX[cardId] ?? 'train_horn';
   if (kind === 'attack') return 'throw';
   if (kind === 'money') return 'coin_gain';
   return 'stamp';
 }
 
-/** Where the card flies at the end: the acting player's token, else the board's centre. */
-function flyTarget(ctx: FxCueContext): { x: number; y: number } {
+/** Where the card flies at the end: the defending player for a defense card, else the actor. */
+function flyTarget(cue: CardCue, ctx: FxCueContext): { x: number; y: number } {
+  // §5 (report 156): a defense cut-in flies to fx.playerId (the defender), not `.is-current`,
+  // which is still the attacker when an automatic shield is consumed out of turn.
+  if (cue.cardKind === 'defense' && cue.playerId !== undefined) {
+    const defender = ctx.anchors.playerPoint(cue.playerId);
+    if (defender) return defender;
+  }
   const current = document.querySelector<HTMLElement>('.rank-row.is-current')?.dataset.seat;
   const id = current !== undefined ? Number(current) : Number.NaN;
   const point = Number.isFinite(id) ? ctx.anchors.playerPoint(id) : null;
@@ -88,15 +95,26 @@ export function playCardUse(cue: CardCue, ctx: FxCueContext): boolean | void {
   const vehicle: VehicleInfo | undefined = cue.cardKind === 'move' ? cardVehicle(cue.cardId) : undefined;
 
   let width = Math.round(Math.min(bounds.width * (phone ? 0.74 : 0.34), phone ? 300 : 430));
-  let height = Math.round(width * 1.32);
+  const chrome = phone ? 104 : 118;
+  let height = width + chrome;
   const maxHeight = Math.round(bounds.height * 0.6);
   if (height > maxHeight) {
     height = maxHeight;
-    width = Math.round(height / 1.32);
+    width = Math.max(150, height - chrome);
   }
   const centerX = Math.round(bounds.left + bounds.width / 2);
   const centerY = Math.round(bounds.top + bounds.height * 0.34);
-  const target = flyTarget(ctx);
+  const target = flyTarget(cue, ctx);
+
+  // A paper wash over the board. Map labels are painted on the canvas (cream plaques) and
+  // otherwise peek out beside the card as apparent empty bands; the veil mutes them so the
+  // cut-in reads as a printed card, not a broken overlay.
+  const veil = document.createElement('div');
+  veil.className = 'fx-card-veil';
+  veil.style.left = `${bounds.left}px`;
+  veil.style.top = `${bounds.top}px`;
+  veil.style.width = `${bounds.width}px`;
+  veil.style.height = `${bounds.height}px`;
 
   const card = document.createElement('div');
   card.className = `fx-card-cut${calm ? ' is-instant' : ''}`;
@@ -115,42 +133,38 @@ export function playCardUse(cue: CardCue, ctx: FxCueContext): boolean | void {
   kind.className = 'fx-card-cut-kind';
   kind.textContent = LABEL_BY_KIND[cue.cardKind] ?? 'カード';
 
-  const emblem = document.createElement('span');
-  emblem.className = 'fx-card-cut-emblem';
-  if (vehicle) {
-    const img = document.createElement('img');
-    img.src = vehicleArt(vehicle);
-    img.alt = '';
-    img.draggable = false;
-    emblem.append(img);
-  } else {
-    const glyph = document.createElement('span');
-    glyph.className = 'fx-card-cut-glyph';
-    glyph.textContent = ICON_BY_KIND[cue.cardKind] ?? '🃏';
-    emblem.append(glyph);
-  }
+  // The card's own illustration, the same file the hand and the shop use. It is already in the
+  // shared decoded cache (prefetchCardArt on acquire / hand / shelf), so this never pops in late.
+  prefetchCardArt(cue.cardId);
+  const art = document.createElement('span');
+  art.className = 'fx-card-cut-art';
+  const img = document.createElement('img');
+  img.src = cardArtUrl(cue.cardId);
+  img.alt = '';
+  img.draggable = false;
+  img.decoding = 'async';
+  art.append(img);
 
   const name = document.createElement('strong');
   name.className = 'fx-card-cut-name';
   name.textContent = cue.name;
   const sub = document.createElement('span');
   sub.className = 'fx-card-cut-sub';
-  sub.textContent = vehicle ? vehicle.label : '効果を発動';
+  sub.textContent = cue.playerName
+    ? `${cue.playerName} が ${cue.name} を使った！`
+    : vehicle
+      ? vehicle.label
+      : '効果を発動';
   const seal = document.createElement('span');
   seal.className = 'fx-card-cut-seal';
   seal.textContent = '発動！';
 
-  card.append(rim, kind, emblem, name, sub, seal);
-  ctx.el.append(card);
+  card.append(rim, kind, art, name, sub, seal);
+  ctx.el.append(veil, card);
 
   if (!calm) ctx.after(200, () => ctx.sfx(cardUseSfx(cue.cardId, cue.cardKind)));
   ctx.after(760, () => ctx.close());
   return true;
-}
-
-/** The existing vehicle art, or a muted emoji plate when the file set does not have it. */
-function vehicleArt(vehicle: VehicleInfo): string {
-  return assetUrl(`assets/vehicles/${vehicle.key}.webp`);
 }
 
 registerFxCue('cardUse', playCardUse);
