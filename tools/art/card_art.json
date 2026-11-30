@@ -1,0 +1,363 @@
+{
+ "sheets": {
+  "cards_a": {
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "usage": {
+    "input_tokens": 51531,
+    "cached_input_tokens": 32256,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 867,
+    "reasoning_output_tokens": 315
+   },
+   "secs": 59,
+   "png": "art/raw/cards_a.png",
+   "bg": "green",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "cells": [
+    "express2",
+    "express3",
+    "pegasus",
+    "carpet",
+    "rocket",
+    "tariff"
+   ]
+  },
+  "cards_b": {
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "usage": {
+    "input_tokens": 51445,
+    "cached_input_tokens": 33280,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 737,
+    "reasoning_output_tokens": 102
+   },
+   "secs": 64,
+   "png": "art/raw/cards_b.png",
+   "bg": "green",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "cells": [
+    "subsidy",
+    "bailout",
+    "stop",
+    "takeover",
+    "piper_pass",
+    "golden_egg"
+   ]
+  },
+  "cards_c": {
+   "thread_id": "01a229f5-68d5-7a11-9a31-01b03e1d8ee7",
+   "usage": {
+    "input_tokens": 51214,
+    "cached_input_tokens": 39168,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 693,
+    "reasoning_output_tokens": 170
+   },
+   "secs": 52,
+   "png": "art/raw/cards_c.png",
+   "bg": "magenta",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #FF00FF, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a mischievous chibi fox whispering behind one raised paw, wearing a sly grin.\n2. Cell 2 (top-middle): three tightly clustered round-faced chibi lawyers peeking from behind one single broad navy-blue shield.\n3. Cell 3 (top-right): one large glossy emerald-green bean splitting open, a sturdy curling green sprout rising out of it.\nCells 4-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "cells": [
+    "insider",
+    "shield",
+    "underdog"
+   ]
+  },
+  "cards_d": {
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "usage": {
+    "input_tokens": 51336,
+    "cached_input_tokens": 45824,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 653,
+    "reasoning_output_tokens": 0
+   },
+   "secs": 54,
+   "png": "art/raw/cards_d.png",
+   "bg": "green",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "cells": [
+    "red_hood_insurance",
+    "mirror_objection",
+    "pumpkin_relief",
+    "straw_liquidation",
+    "wolf_monopoly_levy",
+    "dwarf_branch_tour"
+   ]
+  },
+  "cards_e": {
+   "thread_id": "01a229f7-0459-7c90-8b67-608b7d1b6844",
+   "usage": {
+    "input_tokens": 50987,
+    "cached_input_tokens": 45824,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 515,
+    "reasoning_output_tokens": 0
+   },
+   "secs": 46,
+   "png": "art/raw/cards_e.png",
+   "bg": "green",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a white chibi rabbit popping out from behind an oversized brass pocket watch, its dial blank except for two simple hands.\n2. Cell 2 (top-middle): a diagonal wooden flute tied with a loose red ribbon to one small indigo coin purse.\nCells 3-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "cells": [
+    "rabbit_deadline",
+    "piper_settlement"
+   ]
+  }
+ },
+ "cards": {
+  "express2": {
+   "sheet": "cards_a",
+   "cell": 1,
+   "brief": "Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "adopted": true,
+   "art": "public/assets/cards/express2.webp",
+   "bytes": 42202,
+   "bg": "green"
+  },
+  "express3": {
+   "sheet": "cards_a",
+   "cell": 2,
+   "brief": "Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "adopted": true,
+   "art": "public/assets/cards/express3.webp",
+   "bytes": 23510,
+   "bg": "green"
+  },
+  "pegasus": {
+   "sheet": "cards_a",
+   "cell": 3,
+   "brief": "Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "adopted": true,
+   "art": "public/assets/cards/pegasus.webp",
+   "bytes": 31524,
+   "bg": "green"
+  },
+  "carpet": {
+   "sheet": "cards_a",
+   "cell": 4,
+   "brief": "Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "adopted": true,
+   "art": "public/assets/cards/carpet.webp",
+   "bytes": 35996,
+   "bg": "green"
+  },
+  "rocket": {
+   "sheet": "cards_a",
+   "cell": 5,
+   "brief": "Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "adopted": true,
+   "art": "public/assets/cards/rocket.webp",
+   "bytes": 30634,
+   "bg": "green"
+  },
+  "tariff": {
+   "sheet": "cards_a",
+   "cell": 6,
+   "brief": "Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a squat crimson steam locomotive seen from three-quarter front, with two broad puffs of cream steam rising behind it.\n2. Cell 2 (top-middle): a cream-and-cobalt bullet train with one long pointed nose, leaning forward with one sweeping speed streak behind it.\n3. Cell 3 (top-right): a round-bodied passenger plane with coral wing tips, banking upward through one small cloud.\n4. Cell 4 (bottom-left): an indigo flying rug curling upward at one corner, with oversized golden tassels and one broad diamond motif in the centre.\n5. Cell 5 (bottom-middle): a chunky red-and-ivory rocket lifting on one big blossom of honey-coloured exhaust.\n6. Cell 6 (bottom-right): a tiny ivory customs gate barrier lowered onto a single oversized gold coin.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f3-8813-7680-9281-5bc53c494efc",
+   "adopted": true,
+   "art": "public/assets/cards/tariff.webp",
+   "bytes": 30474,
+   "bg": "green"
+  },
+  "subsidy": {
+   "sheet": "cards_b",
+   "cell": 1,
+   "brief": "Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "adopted": true,
+   "art": "public/assets/cards/subsidy.webp",
+   "bytes": 41316,
+   "bg": "green"
+  },
+  "bailout": {
+   "sheet": "cards_b",
+   "cell": 2,
+   "brief": "Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "adopted": true,
+   "art": "public/assets/cards/bailout.webp",
+   "bytes": 36854,
+   "bg": "green"
+  },
+  "stop": {
+   "sheet": "cards_b",
+   "cell": 3,
+   "brief": "Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "adopted": true,
+   "art": "public/assets/cards/stop.webp",
+   "bytes": 44316,
+   "bg": "green"
+  },
+  "takeover": {
+   "sheet": "cards_b",
+   "cell": 4,
+   "brief": "Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "adopted": true,
+   "art": "public/assets/cards/takeover.webp",
+   "bytes": 35166,
+   "bg": "green"
+  },
+  "piper_pass": {
+   "sheet": "cards_b",
+   "cell": 5,
+   "brief": "Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "adopted": true,
+   "art": "public/assets/cards/piper_pass.webp",
+   "bytes": 42040,
+   "bg": "green"
+  },
+  "golden_egg": {
+   "sheet": "cards_b",
+   "cell": 6,
+   "brief": "Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a plump lavender drawstring purse with one gold coin peeking out and a plain round wax seal, a soft glow around it.\n2. Cell 2 (top-middle): a comically broad, stout little bank building squeezed inside a striped rescue life ring, no signboard on the building.\n3. Cell 3 (top-right): a dignified chibi ox in a legislator's jacket, taking one conspicuously tiny step forward on a wooden floor.\n4. Cell 4 (bottom-left): a stout gloved hand sweeping a tiny classical bank building into its grasp.\n5. Cell 5 (bottom-middle): a small chibi piper in a pointed hood holding an oversized flute, being shoved sideways by one mittened hand.\n6. Cell 6 (bottom-right): one polished golden egg nestled in a small ring of straw, with a broad warm highlight and a few sparkles.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f4-6cbb-70f3-abe4-5674dd02a974",
+   "adopted": true,
+   "art": "public/assets/cards/golden_egg.webp",
+   "bytes": 36156,
+   "bg": "green"
+  },
+  "insider": {
+   "sheet": "cards_c",
+   "cell": 1,
+   "brief": "Cell 1 (top-left): a mischievous chibi fox whispering behind one raised paw, wearing a sly grin.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #FF00FF, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a mischievous chibi fox whispering behind one raised paw, wearing a sly grin.\n2. Cell 2 (top-middle): three tightly clustered round-faced chibi lawyers peeking from behind one single broad navy-blue shield.\n3. Cell 3 (top-right): one large glossy emerald-green bean splitting open, a sturdy curling green sprout rising out of it.\nCells 4-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f5-68d5-7a11-9a31-01b03e1d8ee7",
+   "adopted": true,
+   "art": "public/assets/cards/insider.webp",
+   "bytes": 34468,
+   "bg": "magenta"
+  },
+  "shield": {
+   "sheet": "cards_c",
+   "cell": 2,
+   "brief": "Cell 2 (top-middle): three tightly clustered round-faced chibi lawyers peeking from behind one single broad navy-blue shield.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #FF00FF, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a mischievous chibi fox whispering behind one raised paw, wearing a sly grin.\n2. Cell 2 (top-middle): three tightly clustered round-faced chibi lawyers peeking from behind one single broad navy-blue shield.\n3. Cell 3 (top-right): one large glossy emerald-green bean splitting open, a sturdy curling green sprout rising out of it.\nCells 4-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f5-68d5-7a11-9a31-01b03e1d8ee7",
+   "adopted": true,
+   "art": "public/assets/cards/shield.webp",
+   "bytes": 36412,
+   "bg": "magenta"
+  },
+  "underdog": {
+   "sheet": "cards_c",
+   "cell": 3,
+   "brief": "Cell 3 (top-right): one large glossy emerald-green bean splitting open, a sturdy curling green sprout rising out of it.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #FF00FF, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a mischievous chibi fox whispering behind one raised paw, wearing a sly grin.\n2. Cell 2 (top-middle): three tightly clustered round-faced chibi lawyers peeking from behind one single broad navy-blue shield.\n3. Cell 3 (top-right): one large glossy emerald-green bean splitting open, a sturdy curling green sprout rising out of it.\nCells 4-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f5-68d5-7a11-9a31-01b03e1d8ee7",
+   "adopted": true,
+   "art": "public/assets/cards/underdog.webp",
+   "bytes": 30540,
+   "bg": "magenta"
+  },
+  "red_hood_insurance": {
+   "sheet": "cards_d",
+   "cell": 1,
+   "brief": "Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "adopted": true,
+   "art": "public/assets/cards/red_hood_insurance.webp",
+   "bytes": 37020,
+   "bg": "green"
+  },
+  "mirror_objection": {
+   "sheet": "cards_d",
+   "cell": 2,
+   "brief": "Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "adopted": true,
+   "art": "public/assets/cards/mirror_objection.webp",
+   "bytes": 33694,
+   "bg": "green"
+  },
+  "pumpkin_relief": {
+   "sheet": "cards_d",
+   "cell": 3,
+   "brief": "Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "adopted": true,
+   "art": "public/assets/cards/pumpkin_relief.webp",
+   "bytes": 31776,
+   "bg": "green"
+  },
+  "straw_liquidation": {
+   "sheet": "cards_d",
+   "cell": 4,
+   "brief": "Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "adopted": true,
+   "art": "public/assets/cards/straw_liquidation.webp",
+   "bytes": 35236,
+   "bg": "green"
+  },
+  "wolf_monopoly_levy": {
+   "sheet": "cards_d",
+   "cell": 5,
+   "brief": "Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "adopted": true,
+   "art": "public/assets/cards/wolf_monopoly_levy.webp",
+   "bytes": 44490,
+   "bg": "green"
+  },
+  "dwarf_branch_tour": {
+   "sheet": "cards_d",
+   "cell": 6,
+   "brief": "Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a ruby-red hood wrapped around a wicker basket like a protective shell, the basket peeking out underneath.\n2. Cell 2 (top-middle): an egg-shaped gilded hand mirror with an indignant chibi face in its glass, one small hand raised in objection.\n3. Cell 3 (top-right): a plump orange pumpkin split open at the top like a purse, cradling a single pale-gold coin.\n4. Cell 4 (bottom-left): a thick braided straw rope bundle bent into a hook, curling around one silver coin.\n5. Cell 5 (bottom-middle): a charcoal-grey chibi wolf auditor in round spectacles clutching a miniature shop building in one paw.\n6. Cell 6 (bottom-right): a tiny chibi dwarf in a pointed ochre cap peering through a magnifying glass at one teal storefront.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f6-3011-7d91-879a-888b30c338b9",
+   "adopted": true,
+   "art": "public/assets/cards/dwarf_branch_tour.webp",
+   "bytes": 47772,
+   "bg": "green"
+  },
+  "rabbit_deadline": {
+   "sheet": "cards_e",
+   "cell": 1,
+   "brief": "Cell 1 (top-left): a white chibi rabbit popping out from behind an oversized brass pocket watch, its dial blank except for two simple hands.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a white chibi rabbit popping out from behind an oversized brass pocket watch, its dial blank except for two simple hands.\n2. Cell 2 (top-middle): a diagonal wooden flute tied with a loose red ribbon to one small indigo coin purse.\nCells 3-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f7-0459-7c90-8b67-608b7d1b6844",
+   "adopted": true,
+   "art": "public/assets/cards/rabbit_deadline.webp",
+   "bytes": 39292,
+   "bg": "green"
+  },
+  "piper_settlement": {
+   "sheet": "cards_e",
+   "cell": 2,
+   "brief": "Cell 2 (top-middle): a diagonal wooden flute tied with a loose red ribbon to one small indigo coin purse.",
+   "prompt": "Match the two reference character sprites exactly in art style: a Japanese storybook chibi illustration, 2 to 2.5 heads tall when a person, oversized eyes and rosy cheeks, thick dark-brown ink outlines, warm bright cel colours with one soft shadow step and cream highlights. Compose ONE landscape image holding a 3-column x 2-row grid of six SEPARATE card motifs. Each cell: exactly one bold, centred silhouette (object or tiny scene) with about 10% breathing room inside its cell, simple enough to read at 96 px, not touching the cell edges. Background: perfectly flat pure chroma-key #00FF00, no shading, no gradient, no pattern, no floor, no cast shadows on the background. Cells are fully separated by the background colour. Absolutely NO text, NO letters, NO numbers, NO glyphs, NO logos, NO watermarks, NO frames, NO borders and NO divider lines; blank tickets, signs, dials and documents must stay blank or use only simple tick marks. Do not draw a character-sheet layout or labels.\n\nDraw these six (or fewer) motifs in reading order, left to right, top to bottom:\n1. Cell 1 (top-left): a white chibi rabbit popping out from behind an oversized brass pocket watch, its dial blank except for two simple hands.\n2. Cell 2 (top-middle): a diagonal wooden flute tied with a loose red ribbon to one small indigo coin purse.\nCells 3-6 stay completely empty flat green; draw nothing in them.\nKeep every object away from the cell edges; do not let motifs touch or overlap.",
+   "thread_id": "01a229f7-0459-7c90-8b67-608b7d1b6844",
+   "adopted": true,
+   "art": "public/assets/cards/piper_settlement.webp",
+   "bytes": 35792,
+   "bg": "green"
+  }
+ },
+ "pending_sheets": []
+}
