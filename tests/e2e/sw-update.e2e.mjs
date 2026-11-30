@@ -333,7 +333,7 @@ async function main() {
     const [url, body] = manifestFetch;
     check(url.includes(`v=${newHash}`), `the voice manifest URL carries the new build id (${url})`);
     check(sha256(Buffer.from(body)) === newManifestHash, 'the new page received the new voice manifest');
-    check(sha256(Buffer.from(body)) !== oldManifestHash, 'the new page did not receive the old voice manifest');
+    checkNotOld(sha256(Buffer.from(body)), oldManifestHash, newManifestHash, 'the new page did not receive the old voice manifest');
     if (oldStillControls) {
       check(url.includes(`retry=${newHash}`), `the hand-over manifest uses the old worker's retry pass-through (${url})`);
     }

@@ -33,6 +33,8 @@ const RUN_LABEL = (process.env.E2E_RUN_LABEL || 'run').replace(/[^A-Za-z0-9_-]/g
 const SCENARIO = process.env.E2E_SCENARIO || (process.env.E2E_CLIENTS ? 'subset' : 'full');
 const CPU_GAP = process.env.E2E_CPU_GAP === '1';
 const SKIP_HOST_KILL = process.env.E2E_SKIP_HOST_KILL === '1';
+/** Optional deterministic host seed for A/B pacing runs (host crypto Uint32 stream). */
+const E2E_SEED = Number(process.env.E2E_SEED || 0) >>> 0;
 /** `0` disables auto-skip so a stall is measured instead of bypassed. */
 const SKIP_AFTER_MS_RAW = (process.env.E2E_SKIP_AFTER_MS ?? '').trim();
 const SKIP_AFTER_MS = SKIP_AFTER_MS_RAW === '' ? 15_000 : Math.max(0, Number(SKIP_AFTER_MS_RAW));
@@ -544,6 +546,91 @@ async function launchClient(spec, webkitPreload) {
       /* ignore */
     }
   });
+  if (spec.role === 'host' && E2E_SEED) {
+    await client.context.addInitScript((seed) => {
+      try {
+        const original = crypto.getRandomValues.bind(crypto);
+        let state = Number(seed) >>> 0;
+        crypto.getRandomValues = (array) => {
+          if (array instanceof Uint32Array && array.length === 1) {
+            state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+            array[0] = state;
+            return array;
+          }
+          return original(array);
+        };
+      } catch {
+        /* deterministic seed is best-effort instrumentation */
+      }
+    }, E2E_SEED);
+  }
+  await client.context.addInitScript(() => {
+    if (window.__e2eTiming) return;
+    const now = () => performance.now();
+    const timing = { turns: [], events: [], sayCount: 0, sayHoldMs: 0 };
+    let current = null;
+    let event = null;
+    let msgSince = null;
+    let finished = false;
+    const finishSay = (at) => {
+      if (msgSince !== null && current) current.sayHoldMs += at - msgSince;
+      msgSince = null;
+    };
+    const finishTurn = (at) => {
+      if (!current) return;
+      current.durationMs = Math.round(at - current.startedAt);
+      timing.turns.push(current);
+      current = null;
+    };
+    setInterval(() => {
+      const game = globalThis.__fableGame;
+      const state = game?.state;
+      if (state && Array.isArray(state.players) && !finished) {
+        if (state.phase?.t === 'game_over') {
+          const at = now();
+          finishSay(at);
+          finishTurn(at);
+          finished = true;
+        } else {
+          const actor = state.current;
+          if (!current || current.actor !== actor) {
+            const at = now();
+            finishSay(at);
+            finishTurn(at);
+            current = {
+              actor,
+              isCpu: !!state.players[actor]?.isCpu,
+              startedAt: at,
+              sayCount: 0,
+              sayHoldMs: 0,
+            };
+          }
+        }
+      }
+      const msg = document.querySelector('.msgwin');
+      const visible =
+        !!msg &&
+        !msg.hidden &&
+        getComputedStyle(msg).display !== 'none' &&
+        (msg.textContent || '').trim().length > 0;
+      if (visible && msgSince === null) {
+        msgSince = now();
+        if (current) current.sayCount += 1;
+      } else if (!visible && msgSince !== null) {
+        finishSay(now());
+      }
+      const panel = document.querySelector('.event-panel.is-open');
+      if (panel && !event) {
+        const title = (panel.querySelector('.event-title')?.textContent || '').trim();
+        event = { title, startedAt: now() };
+      } else if (!panel && event) {
+        event.durationMs = Math.round(now() - event.startedAt);
+        timing.events.push(event);
+        event = null;
+      }
+    }, 100);
+    window.__e2eTiming = timing;
+  });
   await newPage(client);
   report.clients.push({
     id: client.id,
@@ -960,6 +1047,21 @@ async function readCoronation(client) {
   const page = client.page;
   if (!page || page.isClosed()) return client.coronation ?? null;
   return page.evaluate(() => window.__e2eFx?.coronation ?? null).catch(() => client.coronation ?? null);
+}
+
+async function readTiming(client) {
+  const page = client.page;
+  if (!page || page.isClosed()) return null;
+  return page.evaluate(() => window.__e2eTiming ?? null).catch(() => null);
+}
+
+function summarizeDurations(values) {
+  const data = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  if (data.length === 0) return { n: 0, mean: null, median: null };
+  const sum = data.reduce((total, value) => total + value, 0);
+  const mid = Math.floor(data.length / 2);
+  const median = data.length % 2 ? data[mid] : Math.round((data[mid - 1] + data[mid]) / 2);
+  return { n: data.length, mean: Math.round(sum / data.length), median };
 }
 
 // The product never registers the service worker under automation
@@ -1948,6 +2050,7 @@ async function handleEndingTalk(client) {
   const state = await readEndingTalk(client);
   if (state?.seen && !client.endingTalk) {
     client.endingTalk = state;
+    client.endingHarnessAtMs = nowMs();
     log(`${client.id}: ending conversation appeared (${state.title || '決算パーティー'})`);
   }
   const cor = await readCoronation(client);
@@ -2827,12 +2930,27 @@ async function main() {
       if (await isVisible(mapScreen)) {
         await domClick(probeClient.page.locator('.map-screen-close').first());
       }
-      await press(probeClient, probeClient.page.locator('.hud-cmd-map').first());
-      await waitFor(() => isVisible(probeClient.page.locator('.map-screen:not([hidden])')), {
-        timeout: 10_000,
-        interval: 200,
-        label: `${probeClient.id} world map opens`,
-      });
+      const mapButton = probeClient.page.locator('.hud-cmd-map').first();
+      let opened = false;
+      for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
+        await waitFor(() => isVisible(mapButton), {
+          timeout: 120_000,
+          interval: 250,
+          label: `${probeClient.id} map button (own turn)`,
+        });
+        result.steps.push('own_turn');
+        await press(probeClient, mapButton);
+        opened = await waitFor(() => isVisible(probeClient.page.locator('.map-screen:not([hidden])')), {
+          timeout: 10_000,
+          interval: 200,
+          label: `${probeClient.id} world map opens`,
+        })
+          .then(() => true)
+          .catch(() => false);
+      }
+      if (!opened) {
+        throw new Error(`${probeClient.id} world map did not open on its own turn`);
+      }
       result.steps.push('opened');
       result.tabs = await probeClient.page.locator('.map-screen-tab').count();
       result.layers = await probeClient.page.locator('.map-screen-layer').count();
@@ -3358,6 +3476,46 @@ try {
       allWebdriver: clients.every((client) => client.serviceWorker?.webdriver === true),
     };
   }
+  const timingClient = clients.find((client) => client.id === 'chromium-pixel') ?? clients.find((client) => client.page && !client.page.isClosed());
+  const timing = await readTiming(timingClient);
+  const turns = (timing?.turns || []).filter((turn) => Number.isFinite(turn.durationMs));
+  const humanTurns = turns.filter((turn) => !turn.isCpu);
+  const cpuTurns = turns.filter((turn) => turn.isCpu);
+  const eventDurations = (timing?.events || []).map((event) => event.durationMs).filter((value) => Number.isFinite(value));
+  const talkStarts = clients.map((client) => client.endingHarnessAtMs).filter((value) => Number.isFinite(value));
+  const talkStartAtMs = talkStarts.length ? Math.min(...talkStarts) : null;
+  report.timingClient = timingClient?.id ?? null;
+  report.timing = timing
+    ? {
+        turns: {
+          all: summarizeDurations(turns.map((turn) => turn.durationMs)),
+          human: summarizeDurations(humanTurns.map((turn) => turn.durationMs)),
+          cpu: summarizeDurations(cpuTurns.map((turn) => turn.durationMs)),
+          sayCount: turns.reduce((sum, turn) => sum + (turn.sayCount || 0), 0),
+          sayHoldMs: turns.reduce((sum, turn) => sum + (turn.sayHoldMs || 0), 0),
+          samples: turns.map((turn) => ({
+            actor: turn.actor,
+            isCpu: turn.isCpu,
+            durationMs: turn.durationMs,
+            sayCount: turn.sayCount || 0,
+            sayHoldMs: Math.round(turn.sayHoldMs || 0),
+          })),
+        },
+        events: {
+          count: eventDurations.length,
+          meanMs: summarizeDurations(eventDurations).mean,
+          medianMs: summarizeDurations(eventDurations).median,
+          samples: (timing.events || []).map((event) => ({
+            title: event.title,
+            durationMs: event.durationMs,
+          })),
+        },
+      }
+    : null;
+  report.eventCount = report.events?.unique?.length ?? null;
+  report.fxSlowAdoptCount = clients.reduce((sum, client) => sum + (client.fxSlowWarnings || 0), 0);
+  report.talkStartAtMs = talkStartAtMs;
+  report.timeToTalkMs = talkStartAtMs === null ? null : Math.round(talkStartAtMs - timings.gameStartAtMs);
   report.clients = clients.map((client) => ({
     id: client.id,
     label: client.label,
@@ -3403,6 +3561,7 @@ try {
     readbackWarnings: client.readbackWarnings || 0,
     readbackLog: client.readbackLog || [],
     endingTalk: client.endingTalk || null,
+    endingHarnessAtMs: client.endingHarnessAtMs ?? null,
     endingSkip: client.endingSkip || null,
     endingSkipped: Boolean(client.endingSkipped),
     endingScreenshots: client.endingScreenshots || [],

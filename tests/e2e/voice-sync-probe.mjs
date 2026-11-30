@@ -35,6 +35,10 @@ const SLOW_MS = Number(args.get('slow') ?? 0);
 /** `--year=1`: autoplay a year with no message advance, then report every non-ended stop. */
 const YEAR_MODE = args.get('year') === '1';
 const SPEED = args.get('speed') ?? '1';
+/** `--pacing=saku` measures the player's さくさく tempo (a setting that cuts voices). */
+const PACING = args.get('pacing') === 'saku' ? 'brisk' : (args.get('pacing') ?? 'standard');
+/** `--throttle=400`: CDP network latency in ms (cold-connection stand-in). */
+const THROTTLE_MS = Number(args.get('throttle') ?? 0);
 const YEAR_MS = Number(args.get('yearMs') ?? 240_000);
 /** `--tempo=1`: seeded 1-human+3-CPU one-year game; reports CPU turn and year timings. */
 const TEMPO_MODE = args.get('tempo') === '1';
@@ -58,6 +62,19 @@ async function waitFor(page, fn, label, timeout = 90_000) {
     await sleep(100);
   }
   throw new Error(`timeout ${label}`);
+}
+
+async function applyPacing(page, pacing) {
+  await page.addInitScript((level) => {
+    const key = 'fable.ui.settings';
+    let current = {};
+    try {
+      current = JSON.parse(localStorage.getItem(key) ?? '{}') ?? {};
+    } catch {
+      current = {};
+    }
+    localStorage.setItem(key, JSON.stringify({ ...current, pacing: level }));
+  }, pacing);
 }
 
 async function startGame(page) {
@@ -160,6 +177,45 @@ function lagRows(run) {
   return rows;
 }
 
+
+/** Shown/hidden occurrences of the message window, matched to the voice log by line text. */
+function analyzeVoiceTimeline(log, timeline) {
+  const intervals = [];
+  for (let i = 0; i < timeline.length; i += 1) {
+    if (timeline[i].event !== 'shown') continue;
+    const hidden = timeline.slice(i + 1).find((row) => row.event === 'hidden');
+    intervals.push({ text: timeline[i].text, shownAt: timeline[i].at, hiddenAt: hidden?.at ?? null });
+  }
+  // The voice log truncates long lines and display numerals differ (`2022年` vs `二千二十二年`),
+  // so match on the shared 80-char prefix; a line that never matches is not checked here.
+  const same = (a, b) => {
+    const x = a.slice(0, 80);
+    const y = b.slice(0, 80);
+    return x.startsWith(y) || y.startsWith(x);
+  };
+  const starts = log.filter((entry) => entry.event === 'start');
+  const ends = log.filter((entry) => entry.event === 'end');
+  const used = new Set();
+  const violations = { voiceAfterTextGone: 0, startAfterHidden: 0, lateEnd: [], lateStarted: 0 };
+  for (const line of intervals) {
+    const st = starts.find((entry) => !used.has(entry) && same(line.text, entry.text) && entry.at >= line.shownAt - 1000);
+    if (!st) continue;
+    used.add(st);
+    if (line.hiddenAt !== null && st.at > line.hiddenAt) violations.startAfterHidden += 1;
+    if (st.at - line.shownAt > 1500) violations.lateStarted += 1;
+    if (line.hiddenAt === null) continue;
+    // A clip is at most a few seconds; bounding the search keeps a repeated line from taking a
+    // much later occurrence's end.
+    const end = ends.find((entry) => same(line.text, entry.text) && entry.at >= st.at && entry.at < st.at + 15_000);
+    const cut = log.find((entry) => (entry.event === 'cut' || entry.event === 'stop') && entry.at >= st.at && entry.at <= line.hiddenAt + 400);
+    if (end && end.at > line.hiddenAt + 50) {
+      violations.lateEnd.push({ text: line.text.slice(0, 12), overMs: Math.round(end.at - line.hiddenAt) });
+    }
+    if (!end && !cut) violations.voiceAfterTextGone += 1;
+  }
+  return { violations, textLines: intervals.length, checkedLines: used.size };
+}
+
 function stats(rows) {
   if (rows.length === 0) return { n: 0, p50: null, p95: null };
   const values = rows.map((row) => row.lag).sort((a, b) => a - b);
@@ -172,8 +228,21 @@ function stats(rows) {
  * Polls the public state; reports CPU turn durations, the year wall time, and every stop reason.
  */
 async function runTempo(page) {
+  if (THROTTLE_MS > 0 && !page.__throttled) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: THROTTLE_MS,
+      downloadThroughput: (1.2 * 1024 * 1024) / 8,
+      uploadThroughput: (0.6 * 1024 * 1024) / 8,
+      connectionType: 'cellular3g',
+    });
+    page.__throttled = true;
+  }
   await startGame(page);
-  await page.evaluate(([seed, speedNow]) => {
+  await page.evaluate(([seed, speedNow, pacing]) => {
+    globalThis.__probePacing = pacing;
     globalThis.__fableGame.app.startLocal({
       players: [
         { name: 'あなた', characterId: 'momotaro', isCpu: false },
@@ -185,13 +254,34 @@ async function runTempo(page) {
       seed,
       speed: speedNow,
       getSpeed: () => speedNow,
-      getTempoLevel: () => 'standard',
+      getTempoLevel: () => (globalThis.__probePacing ?? 'standard'),
     });
-  }, [TEMPO_SEED, Number(SPEED)]);
+  }, [TEMPO_SEED, Number(SPEED), PACING]);
   await waitFor(page, () => page.evaluate(() => globalThis.__fableGame?.map?.state && globalThis.__fableGame?.state?.players?.length === 4), 'seeded game', 90_000);
   await page.mouse.click(VP.width / 2, VP.height / 2);
   await sleep(300);
-  await page.evaluate(() => globalThis.__fableVoice?.clearLog?.());
+  await page.evaluate(() => {
+    // Round-7 invariant: one entry per *line*, not per typewriter tick. A line is "shown" at the
+    // first non-empty text and "hidden" when the text box empties; page turns keep the line.
+    globalThis.__fableVoice?.clearLog?.();
+    const el = globalThis.__fableGame.msgWindow.el.querySelector('.msgwin-text');
+    window.__tl = [];
+    let visible = null;
+    new MutationObserver(() => {
+      const text = (el?.textContent ?? '').trim();
+      if (text && visible === null) {
+        // Keep the growing text on the *same* object: the shown entry must end up with the full
+        // line, not the first typewriter tick (the voice log stores the whole text).
+        visible = { text, at: performance.now(), event: 'shown' };
+        window.__tl.push(visible);
+      } else if (text && visible !== null) {
+        if (text.length > visible.text.length) visible.text = text;
+      } else if (!text && visible !== null) {
+        window.__tl.push({ text: visible.text, at: performance.now(), event: 'hidden' });
+        visible = null;
+      }
+    }).observe(el, { childList: true, characterData: true, subtree: true });
+  });
   const startedAt = Date.now();
   const cpuTurns = [];
   let actor = null;
@@ -271,10 +361,19 @@ async function runTempo(page) {
     return { year: s?.year ?? null, phase: s?.phase?.t ?? null };
   });
   const log = await page.evaluate(() => globalThis.__fableVoice?.log?.() ?? []);
+  const timeline = await page.evaluate(() => window.__tl ?? []);
   const stops = log.filter((entry) => entry.event === 'stop' || entry.event === 'cut');
+  // Match each voice start to the line's text shown, and its end to when that text left.
+  // Pair each *occurrence* in order: a repeated line (a CPU quip can repeat) must not be
+  // matched to an earlier occurrence's show/hide.
+  const { violations, textLines, checkedLines } = analyzeVoiceTimeline(log, timeline);
+  const lateDropCount = log.filter((entry) => entry.event === 'drop' && entry.reason === 'late-drop').length;
   return {
+    textLines,
+    violations,
     seed: TEMPO_SEED,
     speed: Number(SPEED),
+    pacing: PACING,
     advances,
     ms: (gameOverAt ?? Date.now()) - startedAt,
     yearReached: last.year,
@@ -285,6 +384,10 @@ async function runTempo(page) {
     starts: log.filter((entry) => entry.event === 'start').length,
     ends: log.filter((entry) => entry.event === 'end').length,
     stops: stops.map((entry) => ({ reason: entry.reason ?? 'other', event: entry.event, text: entry.text })),
+    lateDrops: lateDropCount,
+    drops: log.filter((entry) => entry.event === 'drop').map((entry) => ({ reason: entry.reason, text: entry.text.slice(0, 32), at: entry.at })),
+    throttleMs: THROTTLE_MS,
+    ...(args.get('dump') === '1' ? { voiceLog: log, timeline } : {}),
   };
 }
 
@@ -325,12 +428,35 @@ async function runYear(page) {
     return { year: s?.year ?? null, phase: s?.phase?.t ?? null, lastYear: globalThis.__lastYear ?? null };
   });
   const log = await page.evaluate(() => globalThis.__fableVoice?.log?.() ?? []);
+  const timeline = await page.evaluate(() => window.__tl ?? []);
   const stops = log.filter((entry) => entry.event === 'stop' || entry.event === 'cut');
+  // Match each voice start to the line's text shown, and its end to when that text left.
+  const violations = { voiceAfterTextGone: 0, startAfterHidden: 0, lateEnd: [] };
+  for (const entry of log) {
+    if (entry.event !== 'start') continue;
+    const key = entry.text.slice(0, 12);
+    // The timeline only records whole lines; the voice log truncates at 80 chars. Match on the
+    // shared prefix and take the closest show/hide pair around the start.
+    const shown = timeline.find((row) => row.event === 'shown' && row.text.slice(0, 12) === key);
+    if (!shown) continue;
+    const hidden = timeline.find((row) => row.event === 'hidden' && row.text.slice(0, 12) === key && row.at >= shown.at);
+    const end = log.find((row) => row.event === 'end' && row.text.slice(0, 12) === key && row.at >= entry.at);
+    const cut = log.find((row) => row.event === 'cut' && row.at >= entry.at);
+    if (hidden && entry.at > hidden.at) violations.startAfterHidden += 1;
+    if (hidden && end && end.at > hidden.at + 50) violations.lateEnd.push({ text: key, overMs: Math.round(end.at - hidden.at) });
+    if (hidden && !end && !cut) violations.voiceAfterTextGone += 1;
+  }
+  const lateDropCount = log.filter((entry) => entry.event === 'drop' && entry.reason === 'late-drop').length;
   return {
+    textLines: timeline.filter((row) => row.event === 'shown').length,
+    violations,
     ...state,
     starts: log.filter((entry) => entry.event === 'start').length,
     ends: log.filter((entry) => entry.event === 'end').length,
     stops: stops.map((entry) => ({ reason: entry.reason ?? 'other', event: entry.event, text: entry.text })),
+    lateDrops: lateDropCount,
+    drops: log.filter((entry) => entry.event === 'drop').map((entry) => ({ reason: entry.reason, text: entry.text.slice(0, 32), at: entry.at })),
+    throttleMs: THROTTLE_MS,
   };
 }
 
@@ -339,6 +465,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
   const context = await browser.newContext({ viewport: { width: VP.width, height: VP.height }, deviceScaleFactor: VP.deviceScaleFactor, isMobile: VP.isMobile, hasTouch: VP.hasTouch, locale: 'ja-JP' });
   const page = await context.newPage();
+  if (PACING !== 'standard') await applyPacing(page, PACING);
   if (SLOW_MS > 0) {
     // A cold-connection stand-in: every voice mp3 takes SLOW_MS before it answers. The app
     // registers no SW under Playwright (navigator.webdriver), so this hits the real fetch.
