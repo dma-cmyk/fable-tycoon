@@ -172,6 +172,50 @@ describe('FxPlayer watchdog', () => {
     warn.mockRestore();
   });
 
+  it('holds applying the next state while the event meta is open and resumes on release (報告 174d)', async () => {
+    vi.useFakeTimers();
+    const applied: number[] = [];
+    const player = new FxPlayer({
+      settings: () => settings,
+      handleFx: () => Promise.resolve(),
+      applyState: (_s, _d, seq) => applied.push(seq),
+      setBusy: () => undefined,
+      setSkippable: () => undefined,
+      onQueueChange: () => undefined,
+    });
+    player.hold('event-meta', 20_000);
+    player.enqueue({ seq: 21, fx: [toastFx], state, deadline: null, gen: 1 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(applied).toEqual([]);
+    expect(player.busy).toBe(true);
+    player.release('event-meta');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(applied).toEqual([21]);
+    expect(player.busy).toBe(false);
+    player.destroy();
+  });
+
+  it('auto-releases the meta hold at the safety cap so a forgotten panel cannot wedge the game', async () => {
+    vi.useFakeTimers();
+    const applied: number[] = [];
+    const player = new FxPlayer({
+      settings: () => settings,
+      handleFx: () => Promise.resolve(),
+      applyState: (_s, _d, seq) => applied.push(seq),
+      setBusy: () => undefined,
+      setSkippable: () => undefined,
+      onQueueChange: () => undefined,
+    });
+    player.hold('event-meta', 500);
+    player.enqueue({ seq: 22, fx: [toastFx], state, deadline: null, gen: 1 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(applied).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(applied).toEqual([22]);
+    expect(player.held).toBe(false);
+    player.destroy();
+  });
+
   it('preserves the new epoch watchdog and isolates stale PlaybackControl after reset()', async () => {
     vi.useFakeTimers();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

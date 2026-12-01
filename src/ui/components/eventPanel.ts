@@ -8,7 +8,7 @@ import { describeEffect } from '../eventEffects';
 import { eventFootnoteText, splitChoiceDetail } from '../eventPanelNote';
 import { EVENT_IMAGE_IDS } from '../assetManifest';
 import { assetUrl, citiesById, KIND_ICON, KIND_JA } from '../format';
-import { eventVideoBlock } from './eventVideo';
+import { eventMetaBlocks } from './eventMeta';
 import { eventPaperVariant, type EventPaperVariant } from '../eventPaper';
 import { rubyName } from '../ruby';
 import { effectiveUiSettings } from '../settings';
@@ -23,6 +23,8 @@ export interface EventPanelOptions {
   onSkipFx?: () => void;
   /** ステージが閉じたとき（イベント終了）。演出の出し遅れを拾うための通知。 */
   onHide?: () => void;
+  /** 元ネタを開いている間は次へ進めない（ソロ/ローカル）。オンラインは呼ばれても無視する。 */
+  onMetaHoldChange?: (open: boolean) => void;
 }
 
 export interface EventPanelStateMeta {
@@ -47,6 +49,11 @@ export class EventPanel {
   private readonly titleEl: HTMLElement;
   private readonly byline: HTMLElement;
   private readonly choicesHost: HTMLElement;
+  /** 選択肢シートのうち、実際に指でスクロールする内側（報告 174d 差し戻し）。 */
+  private readonly choiceScroll: HTMLElement;
+  /** 選択肢シートの下に続きがあることの案内（報告 174d）。 */
+  private readonly choiceNext: HTMLElement;
+  private choiceNextRaf = 0;
   private readonly choicesNote: HTMLElement;
   private readonly metaBody: HTMLElement;
   private readonly effectSummary: HTMLElement;
@@ -71,6 +78,11 @@ export class EventPanel {
   private readonly choicesBanner: HTMLElement;
   private readonly prompt: HTMLElement;
   private readonly heroKind: HTMLElement;
+  /** 絵をタップで全画面にする（報告 174d）。 */
+  private readonly zoomOpenBtn: HTMLButtonElement;
+  private readonly zoomOverlay: HTMLElement;
+  private readonly zoomImage: HTMLImageElement;
+  private readonly zoomCloseBtn: HTMLButtonElement;
   /**
    * 「🤖 ○○ が考えています…」: a CPU's event is not the local player's turn, so the stage must
    * say who is deciding instead of looking frozen on the art alone.
@@ -130,6 +142,23 @@ export class EventPanel {
     // 代わりに種別アイコンを大きく出す。
     this.heroKind = h('div', { class: 'event-hero-kind', attrs: { 'aria-hidden': 'true' } });
     this.cpuCue = h('div', { class: 'event-cpu-cue', attrs: { hidden: 'hidden', role: 'status', 'aria-live': 'polite' } });
+    // 絵の上を覆う透明なボタン。押すと全画面で見られる（PC では札を出さない）。
+    this.zoomOpenBtn = h('button', {
+      class: 'event-zoom-open',
+      attrs: {
+        type: 'button',
+        'aria-label': '絵を拡大して見る',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      on: {
+        click: (event) => {
+          event.stopPropagation();
+          this.openZoom();
+        },
+        pointerdown: (event) => event.stopPropagation(),
+      },
+    });
     this.hero = h(
       'div',
       { class: 'event-hero no-image' },
@@ -137,8 +166,14 @@ export class EventPanel {
       this.heroKind,
       h('div', { class: 'event-hero-shade' }),
       this.cpuCue,
+      this.zoomOpenBtn,
     );
     this.choicesHost = h('div', { class: 'event-choices' });
+    this.choiceNext = h(
+      'div',
+      { class: 'event-choice-next', attrs: { role: 'status', hidden: 'hidden' } },
+      h('span', { text: '▼ 下に続き' }),
+    );
     this.choicesNote = h('p', { class: 'event-choices-note' });
     this.choicesSkipBtn = h('button', {
       class: 'btn btn-ghost btn-small event-skip-btn',
@@ -164,7 +199,25 @@ export class EventPanel {
     this.effectSummary = h('section', { class: 'event-effect-summary', attrs: { hidden: 'hidden' } });
     this.footnote = h('p', { class: 'event-footnote' });
     this.prompt = h('p', { class: 'event-choose-prompt', text: 'どうする？' });
-    this.choiceArea = h('div', { class: 'event-choice-area' }, this.prompt, this.choicesBanner, this.choicesHost);
+    this.choiceScroll = h(
+      'div',
+      { class: 'event-choice-scroll scroll-y' },
+      this.prompt,
+      this.choicesBanner,
+      this.choicesHost,
+    );
+    this.choiceArea = h('div', { class: 'event-choice-area' }, this.choiceScroll, this.choiceNext);
+    // 内側のスクロール枠が動いたら「下に続き」を出し入れする。指でなぞってスクロールした
+    // ときに、押し始めの選択肢をタップとして拾わないよう押下情報も捨てる。
+    this.choiceScroll.addEventListener(
+      'scroll',
+      () => {
+        this.pressedChoiceIndex = null;
+        this.pressStartedOnSheet = false;
+        this.updateChoiceMore();
+      },
+      { passive: true },
+    );
     // 選択肢と元ネタは同じ右カラムに「流れ」で積む。absolute で重ねない。
     this.rail = h('div', { class: 'event-rail' }, this.choiceArea, this.metaBody);
     this.paperFlagTitle = h('span', { class: 'event-paper-flag-title' });
@@ -201,6 +254,47 @@ export class EventPanel {
         h('div', { class: 'event-meta' }, this.metaToggle),
       ),
     );
+
+    // 全画面の拡大表示。`.event-panel` の z-index（55）より手前に出す必要があるので、
+    // 開いたときだけ body 直下へ移す（横の台詞ウィンドウは z-index 60 のため）。
+    this.zoomImage = h('img', {
+      class: 'event-zoom-image',
+      attrs: { alt: '', draggable: 'false', decoding: 'async' },
+    });
+    this.zoomCloseBtn = h('button', {
+      class: 'event-zoom-close',
+      text: '✕',
+      attrs: { type: 'button', 'aria-label': '拡大を閉じる' },
+      on: {
+        click: (event) => {
+          event.stopPropagation();
+          this.closeZoom();
+        },
+      },
+    });
+    this.zoomOverlay = h(
+      'div',
+      {
+        class: 'event-zoom',
+        attrs: { hidden: 'hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'イベントの絵' },
+        on: {
+          click: (event) => {
+            event.stopPropagation();
+            if (event.target === this.zoomOverlay || event.target === this.zoomImage) this.closeZoom();
+          },
+          pointerdown: (event) => event.stopPropagation(),
+          // ✕ にフォーカスがある状態で Esc でも閉じる（フォーカスは中に閉じ込める）。
+          keydown: (event) => {
+            if ((event as KeyboardEvent).key !== 'Escape') return;
+            event.preventDefault();
+            this.closeZoom();
+          },
+        },
+      },
+      this.zoomImage,
+      this.zoomCloseBtn,
+    );
+
     this.el = h(
       'aside',
       {
@@ -235,6 +329,60 @@ export class EventPanel {
       this.effectSummary,
       this.footnote,
     );
+
+    // シートの高さ・中身が変わったら「下に続き」を出し入れする。
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => this.updateChoiceMore());
+      observer.observe(this.choiceScroll);
+      observer.observe(this.choicesHost);
+    }
+  }
+
+  /** 絵を全画面で開く。声・進行には触らない（CSS の重ね表示だけ）。 */
+  private openZoom(): void {
+    if (!this.open) return;
+    const src = this.image.currentSrc || this.image.src;
+    if (!src || this.image.hidden || this.hero.classList.contains('no-image')) return;
+    // パネルの z-index の外（body 直下）に出す。横画面の台詞ウィンドウ（z-index 60）より手前。
+    document.body.appendChild(this.zoomOverlay);
+    this.zoomImage.src = src;
+    this.zoomImage.alt = this.titleEl.textContent ?? '';
+    this.zoomOverlay.hidden = false;
+    this.zoomOpenBtn.setAttribute('aria-expanded', 'true');
+    if (typeof this.zoomCloseBtn.focus === 'function') this.zoomCloseBtn.focus();
+  }
+
+  /** 拡大を閉じる。`restoreFocus` はユーザー操作で閉じたときだけ true。 */
+  private closeZoom(restoreFocus = true): void {
+    if (this.zoomOverlay.hidden) return;
+    this.zoomOverlay.hidden = true;
+    this.zoomOpenBtn.setAttribute('aria-expanded', 'false');
+    this.zoomImage.removeAttribute('src');
+    if (restoreFocus && typeof this.zoomOpenBtn.focus === 'function') this.zoomOpenBtn.focus();
+  }
+
+  /**
+   * 選択肢シートに下へ続きがあるときだけ「▼ 下に続き」を出す（ショップの `.shop-more` と
+   * 同じ考え方）。シート自体がスクロール枠なので、案内は中に sticky で重ねる。
+   */
+  private updateChoiceMore(): void {
+    if (!this.open || !this.el.classList.contains('is-choosing')) {
+      this.choiceNext.hidden = true;
+      return;
+    }
+    const overflow = this.choiceScroll.scrollHeight - this.choiceScroll.clientHeight > 4;
+    const atEnd =
+      this.choiceScroll.scrollTop + this.choiceScroll.clientHeight >= this.choiceScroll.scrollHeight - 6;
+    this.choiceNext.hidden = !overflow || atEnd;
+  }
+
+  /** レイアウトが落ち着いてから 1 回だけ測る（毎 state 更新で reflow しない）。 */
+  private queueChoiceMore(): void {
+    if (this.choiceNextRaf) return;
+    this.choiceNextRaf = requestAnimationFrame(() => {
+      this.choiceNextRaf = 0;
+      this.updateChoiceMore();
+    });
   }
 
   get isOpen(): boolean {
@@ -256,6 +404,7 @@ export class EventPanel {
     this.chosen = false;
     this.open = true;
     this.stageLive = true;
+    this.closeZoom(false);
     // 前のイベントの紙面を引き継がない（表示前に切り替えるので白飛びしない）。
     const paperVariant = eventPaperVariant(event);
     this.el.dataset.paper = paperVariant;
@@ -300,6 +449,8 @@ export class EventPanel {
     this.cpuActorName = null;
     this.waiting = false;
     this.cpuCue.hidden = true;
+    this.choiceNext.hidden = true;
+    this.closeZoom(false);
     this.setMetaOpen(false);
     for (const button of this.choicesHost.querySelectorAll<HTMLElement>('.event-choice')) {
       button.classList.remove('is-picked');
@@ -313,10 +464,12 @@ export class EventPanel {
 
   /** 元ネタ（出典・創作注記）の開閉。カードの高さに影響しない別レイヤで出す。 */
   private setMetaOpen(open: boolean): void {
+    const changed = this.metaBody.hidden === open;
     this.metaBody.hidden = !open;
     this.el.classList.toggle('is-meta-open', open);
     this.metaToggle.setAttribute('aria-expanded', String(open));
     this.metaToggle.textContent = open ? '📚 元ネタをとじる' : '📚 元ネタ';
+    if (changed) this.options.onMetaHoldChange?.(open);
   }
 
   setState(state: PublicState, canAct: boolean, meta?: EventPanelStateMeta): void {
@@ -393,6 +546,7 @@ export class EventPanel {
       this.choicesNote.hidden = true;
       this.choicesNote.textContent = '';
       this.choicesSkipBtn.hidden = true;
+      this.queueChoiceMore();
       return;
     }
     // Liveness comes from the stage (`show` → `hide`), never from the adopted screen state:
@@ -462,6 +616,7 @@ export class EventPanel {
       this.choicesNote.textContent = '';
       this.choicesSkipBtn.hidden = true;
     }
+    this.queueChoiceMore();
   }
 
   /**
@@ -655,47 +810,6 @@ export class EventPanel {
   }
 
   private renderMeta(event: GameEventDef): void {
-    const parts: HTMLElement[] = [];
-    if (event.fact) {
-      parts.push(
-        h('div', { class: 'event-meta-block' },
-          h('h4', { text: '事実（風刺を含まない要約）' }),
-          h('p', { text: displayNumerals(event.fact) }),
-        ),
-      );
-    }
-    if (event.sources && event.sources.length > 0) {
-      const list = h('ul', { class: 'event-sources' });
-      for (const source of event.sources) {
-        list.append(
-          h(
-            'li',
-            {},
-            h('a', {
-              text: displayNumerals(source.title),
-              attrs: { href: source.url, target: '_blank', rel: 'noopener noreferrer' },
-            }),
-            source.date ? h('span', { class: 'muted', text: `（${source.date}）` }) : null,
-          ),
-        );
-      }
-      parts.push(h('div', { class: 'event-meta-block' }, h('h4', { text: '出典' }), list));
-    }
-    parts.push(
-      h(
-        'div',
-        { class: 'event-meta-block' },
-        h('h4', { text: 'どこが創作・誇張か' }),
-        h('p', { class: 'event-satire', text: displayNumerals(event.satireNote) }),
-      ),
-    );
-    parts.push(
-      h('p', {
-        class: 'event-disclaimer',
-        text: '実在の存命人物を名指しする意図はありません。風刺の対象は制度・政策・金銭欲です。',
-      }),
-    );
-    if (event.video) parts.push(eventVideoBlock(event.video));
     this.metaBody.replaceChildren(
       h(
         'div',
@@ -708,7 +822,7 @@ export class EventPanel {
           on: { click: () => this.setMetaOpen(false) },
         }),
       ),
-      ...parts,
+      ...eventMetaBlocks(event),
     );
   }
 }

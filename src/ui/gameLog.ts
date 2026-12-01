@@ -56,6 +56,8 @@ export interface GameLogEntry {
   amounts: LogAmount[];
   /** 自分（ローカルの人間の席）が関わった行。 */
   mine: boolean;
+  /** イベントの行だけ: 元ネタ・出典を後から開くためのイベント id（報告 174d）。 */
+  eventId?: string;
 }
 
 export interface GameLogOptions {
@@ -717,6 +719,8 @@ export class GameLog {
     // 移動とイベントは別の事実なので、行も分ける（移動の行はそのまま残す）。
     const fresh = this.openDraft('event', '📰', 'event', playerId);
     fresh.eventId = eventId;
+    // 行そのものにも id を残す（情報ダイアログの「📚 元ネタ」から開く。報告 174d）。
+    fresh.row.eventId = eventId;
     this.openEvent = fresh;
     this.draft = fresh;
     this.syncText(fresh);

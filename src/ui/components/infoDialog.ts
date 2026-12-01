@@ -35,6 +35,8 @@ export interface InfoDialogOptions {
   log: GameLog;
   /** 真なら開いた直後にログ節まで送る（☰ → ログ の入口）。 */
   focusLog?: boolean;
+  /** ログのイベント行から、そのイベントの元ネタ・出典を開く（報告 174d）。 */
+  onOpenEventMeta?: (eventId: string) => void;
 }
 
 /** 同時に DOM に置く行の上限。スクロールで古い行を差し替える。 */
@@ -147,7 +149,7 @@ export function openInfoDialog(options: InfoDialogOptions): void {
     }
   }
 
-  const logSection = buildLogSection(options.log);
+  const logSection = buildLogSection(options.log, options.onOpenEventMeta);
 
   const body = h(
     'div',
@@ -204,7 +206,7 @@ export function openInfoDialog(options: InfoDialogOptions): void {
  * 400 行あっても DOM に置くのは最初の 1 ページだけ。末尾付近までスクロールすると次の
  * ページを足す（`LOG_PAGE`）、という単純な追記式にして、行の再構築を避ける。
  */
-function buildLogSection(log: GameLog): HTMLElement {
+function buildLogSection(log: GameLog, onOpenEventMeta?: (eventId: string) => void): HTMLElement {
   const all = log.entries;
   const counts = new Map<LogFilter, number>();
   counts.set('all', all.length);
@@ -258,6 +260,20 @@ function buildLogSection(log: GameLog): HTMLElement {
         );
       }
       main.append(amounts);
+    }
+    if (entry.eventId && onOpenEventMeta) {
+      const eventId = entry.eventId;
+      row.classList.add('has-meta');
+      main.append(
+        h('button', {
+          class: 'log-row-meta',
+          text: '📚 元ネタ',
+          attrs: { type: 'button', 'aria-label': 'このイベントの元ネタと出典を開く' },
+          on: {
+            click: () => onOpenEventMeta(eventId),
+          },
+        }),
+      );
     }
     row.append(main);
     return row;

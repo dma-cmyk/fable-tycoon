@@ -418,13 +418,14 @@
 
 .event-panel .event-choice-area {
   display: none;
+  flex-direction: column;
   flex: 0 0 auto;
   width: 100%;
   max-height: none;
   min-height: 0;
   margin: 0;
   padding: 10px 12px 12px;
-  overflow: visible;
+  overflow: hidden;
   overscroll-behavior: contain;
   border: 2px solid rgba(255, 210, 63, 0.55);
   border-radius: 16px;
@@ -434,7 +435,17 @@
 }
 
 .event-panel.is-choosing .event-choice-area {
-  display: block;
+  display: flex;
+}
+
+/* 指で動かすのはこの内側。外側（紙の枠）は動かさないので、「▼ 下に続き」が
+   選択肢の文字に重ならない（報告 174d 差し戻し）。 */
+.event-panel .event-choice-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .event-panel .event-choose-prompt {
@@ -1733,6 +1744,17 @@
     overflow: hidden;
   }
 
+  /* 紙の挿絵は左右 10px の余白（theme-paper）を持つが、`width: 100%` だと
+     右へ 10px はみ出してカードに切られる。余白を引いた幅にして、絵を切らずに
+     左右対称に収める（報告 174d）。 */
+  .event-panel .event-card .event-panel-scroll .event-hero,
+  .event-panel .event-card .event-panel-scroll .event-hero:not(.no-image),
+  .event-panel .event-card .event-panel-scroll .event-hero.no-image {
+    width: calc(100% - 16px);
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+
   /* シートはカードと同じ幅（--stage-w）に揃える。100vw 基準の幅だと rail から
      はみ出し、右の縁取りが切れる（報告 172e 差し戻し 1）。 */
   .game-screen.event-open .event-panel .event-rail .event-choice-area {
@@ -1742,46 +1764,76 @@
     box-sizing: border-box;
     min-height: 0;
     max-height: 100%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
+    overflow: hidden;
   }
 }
 
-/* 高さの短いスマホ縦（〜740px）: 選択肢シートに 200px 以上を確保する（報告 172e 差し戻し 2）。
-   絵を縮め、題の余白を詰め、台詞ウィンドウの帯を実高に合わせてシートと台詞の間を空けない。 */
+/* 高さの短いスマホ縦（〜800px）: 絵は幅いっぱいの 16:9 のまま縮めない（報告 174d）。
+   絵の高さは選択肢の有無・導入中かどうかで変えない。場所はリボン・題・元ネタの
+   余白と、選択肢シートの中スクロールで作る（1 つ目の題はスクロールなしで見える）。 */
 @media (max-width: 899px) and (min-height: 521px) and (max-height: 800px) {
   .event-panel,
   .event-panel.is-compact {
     --stage-msgwin: 112px;
-    gap: 6px;
-    padding-top: calc(6px + var(--safe-top));
+    gap: 4px;
+    padding-top: calc(4px + var(--safe-top));
   }
 
-  /* 挿絵は幅いっぱいの 16:9 のまま高さだけを抑える（object-fit: contain で全体を保つ）。 */
-  .event-panel .event-hero,
-  .event-panel .event-hero:not(.no-image) {
-    max-height: 19vh;
+  /* カードを縮めない: 縮むと 16:9 の絵の下が切れる。 */
+  .event-panel .event-card {
+    flex: 0 0 auto;
   }
 
+  /* 紙の挿絵の外側余白を詰めて、絵に高さを回す（幅は 16:9 のまま）。 */
+  .event-panel .event-card .event-panel-scroll .event-hero,
+  .event-panel .event-card .event-panel-scroll .event-hero:not(.no-image),
+  .event-panel .event-card .event-panel-scroll .event-hero.no-image {
+    width: calc(100% - 8px);
+    margin: 2px 4px 0;
+    max-height: none;
+  }
+
+  .event-panel .event-panel-scroll {
+    gap: 3px;
+    padding-bottom: 2px;
+  }
+
+  .event-panel.is-intro .event-ribbon,
   .event-panel .event-ribbon {
+    min-height: 34px;
     padding: 2px 8px;
     gap: 4px;
   }
 
-  .event-panel .event-title {
-    padding: 2px 10px 0;
-    font-size: 17px;
-    line-height: 1.2;
+  /* theme-paper の 22px に勝たせる（0,4,0）: 題を詰めて絵の場所を作る。 */
+  .event-panel .event-card .event-panel-scroll .event-title {
+    padding: 1px 10px 0;
+    font-size: 16px;
+    line-height: 1.18;
+  }
+
+  .event-panel .event-byline {
+    display: none;
   }
 
   .event-panel .event-meta {
-    margin: 2px 10px 2px;
+    margin: 1px 10px 1px;
+    padding: 0;
+  }
+
+  /* 導入中も元ネタのチップを消さない（出し入れでカードの高さを変えない）。 */
+  .event-panel.is-intro .event-meta {
+    display: flex;
   }
 
   .event-panel .event-meta-toggle {
     min-height: 24px;
     padding: 0 8px;
+    font-size: 10.5px;
+  }
+
+  .event-panel .event-rail {
+    gap: 4px;
   }
 
   .game-screen.event-open:has(.msgwin:not([hidden])) .event-panel {
@@ -1789,6 +1841,167 @@
   }
 
   .game-screen.event-open .event-panel .event-rail .event-choice-area {
-    padding: 6px 8px;
+    padding: 5px 8px 6px;
   }
+
+  .event-panel .event-choose-prompt {
+    margin: 0 2px 4px;
+    font-size: 12px;
+  }
+
+  .event-panel .event-choice {
+    min-height: 48px;
+    padding: 5px 9px;
+  }
+
+  .event-panel .event-choice-label {
+    font-size: 14px;
+  }
+
+  .event-panel .event-choice-detail {
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .event-panel .event-choice-item + .event-choice-item {
+    margin-top: 5px;
+  }
+}
+
+/* ---- 絵の拡大（報告 174d） ------------------------------------------------ */
+
+/* 絵の上を覆う透明なボタン。タップで全画面、もう一度タップか ✕ で戻る。
+   見えるのはスマホの「⤢ 拡大」札だけで、PC の見た目は変えない。 */
+.event-panel .event-hero .event-zoom-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  cursor: zoom-in;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.event-panel .event-hero .event-zoom-open:focus-visible {
+  outline: 2px solid #ffd23f;
+  outline-offset: -3px;
+}
+
+/* タップで拡大できることをスマホだけ札で示す。 */
+@media (max-width: 899px) {
+  .event-panel .event-hero .event-zoom-open::after {
+    content: '⤢ 拡大';
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 999px;
+    background: rgba(4, 12, 30, 0.6);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    pointer-events: none;
+  }
+}
+
+/* 全画面の拡大。body 直下に置き、横画面の台詞ウィンドウ（z-index 60）より手前に出す。
+   見た目だけのレイヤなので、声・対局の進行には触らない。 */
+.event-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom))
+    calc(12px + var(--safe-left));
+  background: rgba(2, 5, 12, 0.94);
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.event-zoom[hidden] {
+  display: none;
+}
+
+.event-zoom-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.65);
+  cursor: zoom-out;
+}
+
+.event-zoom-close {
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  right: calc(10px + var(--safe-right));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  border-radius: 999px;
+  background: rgba(8, 18, 36, 0.88);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.event-zoom-close:focus-visible {
+  outline: 2px solid #ffd23f;
+  outline-offset: 2px;
+}
+
+/* ---- 選択肢シートの「下に続き」（報告 174d） ------------------------------ */
+
+/* ショップの `.shop-more` と同じ考え方。スクロール枠の外（シートの下端）に
+   紙の帯として置くので、選択肢の文字に重ならない。最後までスクロールしたら
+   隠す（JS が hidden を切り替える）。右の朱の封蝋（msgwin の印）を避けて左寄せ。 */
+.event-panel .event-choice-next {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  margin: 4px 52px 0 0;
+  padding: 1px 10px 2px;
+  border: 1px solid var(--rule-soft, #d8c8a2);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background-color: var(--paper-2, #f3e9d2);
+  background-image: var(--paper-tex);
+  color: var(--ink-2, #3a2a1c);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.event-panel .event-choice-next[hidden] {
+  display: none;
 }

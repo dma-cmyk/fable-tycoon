@@ -76,6 +76,7 @@ import { openCardsDialog } from '../components/cardsDialog';
 import { openOwnedDialog } from '../components/ownedDialog';
 import { openPropertyCatalog } from '../components/propertyCatalog';
 import { openInfoDialog, type NewsLogEntry } from '../components/infoDialog';
+import { openEventMetaDialog } from '../components/eventMeta';
 import { GameLog } from '../gameLog';
 import { TurnDigest } from '../components/turnDigest';
 import { openSquareLegendDialog } from '../components/squareLegend';
@@ -937,6 +938,13 @@ export class GameScreen implements ScreenHandle {
       },
       onSkipFx: () => this.skipEventIntro(),
       onHide: () => this.onEventStageClosed(),
+      // ソロ/ローカルのみ: 元ネタを開いている間は次の状態を適用しない（CPU の手番でも待つ）。
+      // オンラインは部屋を止められないので、ログから後で読めるようにする（下の openInfo）。
+      onMetaHoldChange: (open) => {
+        if (this.session.mode === 'online') return;
+        if (open) this.fxPlayer.hold('event-meta', EVENT_TAP_TIMEOUT_MS);
+        else this.fxPlayer.release('event-meta');
+      },
     });
 
     this.dice = new DiceOverlay();
@@ -5051,6 +5059,8 @@ export class GameScreen implements ScreenHandle {
       newsLog: this.newsLog,
       log: this.gameLog,
       focusLog,
+      // 閉じたイベントの元ネタも、ログの行から同じ内容で開ける（報告 174d）。
+      onOpenEventMeta: (eventId) => openEventMetaDialog(this.app.modal, eventId),
     });
   }
 

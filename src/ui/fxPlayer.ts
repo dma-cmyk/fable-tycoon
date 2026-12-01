@@ -12,6 +12,9 @@ import { CpuTurnPacer, MAX_PACED_SPEED } from './cpuPacing';
  * speed-up, skip and the queue.
  */
 
+/** Platform timer handle (number in browsers, object under Node typings). */
+type FxTimer = ReturnType<typeof globalThis.setTimeout>;
+
 export interface FxUpdate {
   seq: number;
   fx: Fx[];
@@ -211,6 +214,12 @@ export class FxPlayer {
   private watchdogTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private slowTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private watchdogPaused = false;
+  /**
+   * 元ネタを読んでいる間などに次の状態を適用しないための保留（報告 174d）。
+   * 理由ごとに安全網のタイマーを持ち、全部外れたら pump を再開する。
+   */
+  private readonly holds = new Map<string, FxTimer>();
+  private holdWaiters: Array<() => void> = [];
   private activeUpdate: { update: FxUpdate; epoch: number; budgetMs: number; slowMs: number } | null = null;
   /** The fx currently holding the queue, when it is a full-screen cut-in that a backlog may cut. */
   private activeCutin: Fx | null = null;
@@ -292,6 +301,7 @@ export class FxPlayer {
    */
   reset(): void {
     this.clearWatchdog();
+    this.clearHolds();
     this.activeUpdate = null;
     this.watchdogPaused = false;
     this.epoch++;
@@ -333,6 +343,8 @@ export class FxPlayer {
 
   skip(): boolean {
     if (!this.running) return false;
+    // 自分で進めた: 元ネタの保留も解いて、次の状態へ進める。
+    this.clearHolds();
     this.skipRequested = true;
     this.announceFxEvent('fable:fx-skip');
     this.runSkipCallbacks();
@@ -343,12 +355,68 @@ export class FxPlayer {
   /** Skip every remaining fx in the currently playing update and immediately adopt its state. */
   skipUpdate(): boolean {
     if (!this.running) return false;
+    this.clearHolds();
     this.skipUpdateRequested = true;
     this.skipRequested = true;
     this.announceFxEvent('fable:fx-skip');
     this.runSkipCallbacks();
     this.finishActive();
     return true;
+  }
+
+  /**
+   * Hold the next state application (e.g. while the event's 「元ネタ」 is open) for at most
+   * `timeoutMs`, so the reader is never stuck forever. Releasing early resumes immediately.
+   */
+  hold(reason: string, timeoutMs: number): void {
+    if (this.destroyed) return;
+    this.dropHold(reason);
+    const timer = globalThis.setTimeout(() => this.release(reason), Math.max(1, timeoutMs));
+    this.holds.set(reason, timer);
+    // 台詞待ちの watchdog が保留中に状態を飛ばさないよう、いったん外す（armWatchdog が再設定を防ぐ）。
+    this.clearWatchdog();
+  }
+
+  /** Release one hold; the pump resumes when no holds remain. */
+  release(reason: string): void {
+    if (!this.dropHold(reason)) return;
+    if (this.holds.size > 0) return;
+    const waiters = this.holdWaiters;
+    this.holdWaiters = [];
+    for (const wake of waiters) wake();
+    // 途中の更新を保留していたなら、外れた時点で watchdog を張り直す。
+    if (!this.watchdogPaused && this.activeUpdate && this.activeUpdate.epoch === this.epoch && !this.destroyed) {
+      const active = this.activeUpdate;
+      this.armWatchdog(active.update, active.epoch, active.budgetMs, active.slowMs);
+    }
+  }
+
+  get held(): boolean {
+    return this.holds.size > 0;
+  }
+
+  private dropHold(reason: string): boolean {
+    const timer = this.holds.get(reason);
+    if (timer === undefined) return false;
+    globalThis.clearTimeout(timer);
+    this.holds.delete(reason);
+    return true;
+  }
+
+  private clearHolds(): void {
+    for (const timer of this.holds.values()) globalThis.clearTimeout(timer);
+    this.holds.clear();
+    const waiters = this.holdWaiters;
+    this.holdWaiters = [];
+    for (const wake of waiters) wake();
+  }
+
+  private async waitForHolds(epoch: number): Promise<void> {
+    while (this.holds.size > 0 && this.epoch === epoch && !this.destroyed) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      this.holdWaiters.push(resolve);
+      await promise;
+    }
   }
 
   /**
@@ -419,7 +487,7 @@ export class FxPlayer {
   private armWatchdog(update: FxUpdate, epoch: number, budgetMs: number, slowMs: number): void {
     this.activeUpdate = { update, epoch, budgetMs, slowMs };
     this.clearWatchdog();
-    if (this.watchdogPaused || this.destroyed) return;
+    if (this.watchdogPaused || this.destroyed || this.holds.size > 0) return;
     this.slowTimer = globalThis.setTimeout(() => {
       this.slowTimer = null;
       this.forceEnd(update, epoch, `[fx] slow update seq=${update.seq} played past 3x its ${slowMs}ms budget; adopting the newest state`, true);
@@ -440,6 +508,7 @@ export class FxPlayer {
     if (slow) this.slowCount += 1;
     console.warn(warning);
     this.epoch += 1; // make the in-flight pump stop before applying anything else
+    this.clearHolds();
     this.slowTimer = null;
     this.activeUpdate = null;
     this.watchdogPaused = false;
@@ -465,7 +534,7 @@ export class FxPlayer {
     this.watchdogPaused = waiting;
     if (waiting) {
       this.clearWatchdog();
-    } else if (this.activeUpdate && this.activeUpdate.epoch === this.epoch && !this.destroyed) {
+    } else if (this.activeUpdate && this.activeUpdate.epoch === this.epoch && !this.destroyed && this.holds.size === 0) {
       const active = this.activeUpdate;
       this.armWatchdog(active.update, active.epoch, active.budgetMs, active.slowMs);
     }
@@ -659,6 +728,12 @@ export class FxPlayer {
           this.queue = [this.queue[this.queue.length - 1]];
         }
         this.host.onQueueChange(this.queue.length);
+        // 元ネタを読んでいる間は次の状態を適用しない（ソロ/ローカルのみ。安全網は hold 側）。
+        if (this.holds.size > 0) {
+          this.clearWatchdog();
+          await this.waitForHolds(epoch);
+          if (this.epoch !== epoch || this.destroyed) return;
+        }
         if (!this.destroyed) {
           try {
             this.host.applyState(update.state, update.deadline, update.seq, update.gen);

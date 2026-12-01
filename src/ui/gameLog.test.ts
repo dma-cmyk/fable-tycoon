@@ -264,6 +264,8 @@ describe('GameLog: イベント', () => {
       '📰 イベント「AIバブル再来!?」：あなたは「便乗する」を選択 → IT・AI 収益 ×2.00（2年）',
     );
     expect(entry.cats).toEqual(expect.arrayContaining(['event', 'money']));
+    // 情報ダイアログの行から元ネタを開けるように、イベント id を残す（報告 174d）。
+    expect(entry.eventId).toBe('ev-ai-bubble');
   });
 
   it('選択肢の無いイベントも 1 行残る', () => {
@@ -279,6 +281,7 @@ describe('GameLog: イベント', () => {
     expect(log.entries.length).toBe(1);
     expect(last(log).text).toBe('📰 イベント「豊作の年に」');
     expect(last(log).amounts).toEqual([{ playerId: 0, label: 'あなた', delta: 30 }]);
+    expect(last(log).eventId).toBe('ev-harvest-fable');
   });
 
   it('イベントの業種倍率は「お金」ではなく「イベント」で拾える', () => {
