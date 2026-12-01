@@ -74,12 +74,16 @@ export function openCharacterPicker(options: CharacterPickerOptions): void {
     attrs: { type: 'button' },
     on: { click: () => resetFilters() },
   });
-  const randomButton = h('button', {
-    class: 'btn btn-ghost char-random',
-    text: '🎲 ランダム',
-    attrs: { type: 'button', 'aria-label': '条件に合うキャラクターからランダムに選ぶ' },
-    on: { click: () => shuffleRandom() },
-  });
+  const randomButton = h(
+    'button',
+    {
+      class: 'btn btn-ghost char-random',
+      attrs: { type: 'button', 'aria-label': '条件に合うキャラクターからランダムに選ぶ' },
+      on: { click: () => shuffleRandom() },
+    },
+    h('span', { class: 'char-random-icon', text: '🎲', attrs: { 'aria-hidden': 'true' } }),
+    h('span', { text: 'ランダム' }),
+  );
   const confirmButton = h('button', {
     class: 'btn btn-gold char-confirm',
     text: 'キャラをえらんでください',
@@ -286,7 +290,7 @@ export function openCharacterPicker(options: CharacterPickerOptions): void {
         h(
           'div',
           { class: 'char-detail-empty' },
-          h('span', { class: 'char-detail-empty-icon', text: '👤', attrs: { 'aria-hidden': 'true' } }),
+          h('span', { class: 'char-detail-empty-kicker', text: '人物紹介' }),
           h('p', { text: 'キャラクターをえらぶと、紹介文と特性を確認できます。' }),
         ),
       );
@@ -318,7 +322,7 @@ export function openCharacterPicker(options: CharacterPickerOptions): void {
         'div',
         { class: 'char-detail-name-row' },
         h('h3', { class: 'char-detail-name', text: character.nameJa }),
-        options.current === character.id ? h('span', { class: 'badge badge-gold', text: '✓ いまの相棒' }) : null,
+        options.current === character.id ? h('span', { class: 'char-detail-current', text: 'いまの相棒' }) : null,
       ),
       h('p', { class: 'char-detail-origin', text: `${character.origin} ・ ${character.originRegion}` }),
       h('p', { class: 'char-detail-personality', text: character.personality }),
@@ -331,13 +335,23 @@ export function openCharacterPicker(options: CharacterPickerOptions): void {
       h(
         'div',
         { class: 'char-detail-perk' },
-        h('span', { class: 'char-detail-perk-label', text: `${perk.icon} ${perk.label}` }),
+        h(
+          'div',
+          { class: 'char-detail-perk-head' },
+          h('span', { class: 'char-detail-perk-kind', text: '特性' }),
+          h('span', { class: 'char-detail-perk-label', text: perk.label }),
+        ),
         h('p', { class: 'char-detail-perk-desc', text: perk.desc }),
       ),
       h(
         'div',
         { class: 'char-detail-perk char-detail-skill' },
-        h('span', { class: 'char-detail-perk-label', text: `✨ 固有技 ${character.skill.name}` }),
+        h(
+          'div',
+          { class: 'char-detail-perk-head' },
+          h('span', { class: 'char-detail-perk-kind', text: '固有技' }),
+          h('span', { class: 'char-detail-perk-label', text: character.skill.name }),
+        ),
         h('p', { class: 'char-detail-perk-desc', text: `${character.skill.desc}（1 年 1 回）` }),
       ),
     );
@@ -358,7 +372,7 @@ export function openCharacterPicker(options: CharacterPickerOptions): void {
         h('span', { class: 'char-detail-compact-name', text: character.nameJa }),
         h('span', {
           class: 'char-detail-compact-meta',
-          text: `${perk.icon} ${perk.label} ・ ✨ ${character.skill.name}`,
+          text: `特性 ${perk.label} ・ 固有技 ${character.skill.name}`,
         }),
       ),
       h('span', {
@@ -578,11 +592,21 @@ function characterCard(
         : null,
       h('span', { class: 'char-card-role', text: ROLE_JA[character.role] }),
       taken ? h('span', { class: 'char-card-taken', text: '選択中' }) : null,
-      current ? h('span', { class: 'char-card-current', text: '✓' }) : null,
+      current ? h('span', { class: 'char-card-current', text: '相棒' }) : null,
     ),
     h('span', { class: 'char-card-name', text: character.nameJa }),
     h('span', { class: 'char-card-origin', text: `${character.origin} ・ ${character.originRegion}` }),
-    h('span', { class: 'char-card-perk-label', text: `${perk.icon} ${perk.label}` }),
-    h('span', { class: 'char-card-skill', text: `✨ ${character.skill.name}` }),
+    h(
+      'span',
+      { class: 'char-card-perk-label' },
+      h('span', { class: 'char-card-meta-key', text: '特性' }),
+      h('span', { class: 'char-card-meta-text', text: perk.label }),
+    ),
+    h(
+      'span',
+      { class: 'char-card-skill' },
+      h('span', { class: 'char-card-meta-key', text: '固有技' }),
+      h('span', { class: 'char-card-meta-text', text: character.skill.name }),
+    ),
   );
 }
