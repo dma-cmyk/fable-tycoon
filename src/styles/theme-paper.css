@@ -8484,3 +8484,9 @@
     display: none;
   }
 }
+
+/* 資産推移の年表（報告 174g）: 結果画面では外側の .result-panel が紙面の額縁を持つ。
+   内側のカードの角飾りが「資産推移」の見出しに重なるため、絵柄だけ外す（面と罫は残す）。 */
+.paper .result-chart-card.asset-history {
+  background-image: none;
+}

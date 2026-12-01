@@ -79,6 +79,7 @@ import { openInfoDialog, type NewsLogEntry } from '../components/infoDialog';
 import { openEventMetaDialog } from '../components/eventMeta';
 import { GameLog } from '../gameLog';
 import { TurnDigest } from '../components/turnDigest';
+import { ChronicleLog } from '../chronicleLog';
 import { openSquareLegendDialog } from '../components/squareLegend';
 import { openYearEndDialog, type YearEndHandle } from '../components/yearEndDialog';
 import { openShopDialog, type ShopHandle } from '../components/shopDialog';
@@ -239,6 +240,8 @@ export class GameScreen implements ScreenHandle {
   private readonly turnDigest = new TurnDigest();
   private lastPresentedTurn: number | null = null;
   private digestCursorId = 0;
+  /** 400行のログ上限に影響されない、年表用の大きな出来事だけの記録（表示専用）。 */
+  private readonly chronicle = new ChronicleLog();
   private readonly newsLog: NewsLogEntry[] = [];
   private readonly rankBubbles = new Map<number, { text: string; expires: number }>();
   private citySheet: CitySheetHandle | null = null;
@@ -1599,6 +1602,7 @@ export class GameScreen implements ScreenHandle {
         this.turnDigest.clear();
         this.lastPresentedTurn = null;
         this.digestCursorId = 0;
+        this.chronicle.observe(this.gameLog.entries);
         this.applyState(msg.state, msg.deadline, msg.seq, true, gen);
         this.eventPanel.resetChosen();
         break;
@@ -1621,6 +1625,7 @@ export class GameScreen implements ScreenHandle {
         // 情報ログは受け取った時点で記録する。演出はスキップ・早送り・watchdog で欠け得るが、
         // ログは「何が起きたか」の記録なので、受け取った fx を 1 つも落とさない。
         this.gameLog.ingest(msg.fx, msg.state);
+        this.chronicle.observe(this.gameLog.entries);
         this.fxPlayer.enqueue({ seq: msg.seq, fx: msg.fx, state: msg.state, deadline: msg.deadline, gen });
         this.updateHud();
         break;
@@ -3137,6 +3142,8 @@ export class GameScreen implements ScreenHandle {
           state,
           canAct,
           actorName: this.actorLabel(state.current),
+          log: this.chronicle.snapshot(),
+          localSeats: this.myPlayerIds(),
           onAck: () => {
             this.yearEnd?.close();
             this.yearEnd = null;
@@ -5550,9 +5557,13 @@ export class GameScreen implements ScreenHandle {
       onEditorial: () => this.app.showEditorial(),
       onTitle: () => this.app.goTitle(),
       onRematch: () => this.app.rematch(),
+      log: this.chronicle.snapshot(),
+      localSeats: this.myPlayerIds(),
+      modal: this.app.modal,
     });
     this.app.toasts.el.replaceChildren();
-    document.body.append(this.resultScreen.el);
+    // The result must live inside the app root so the modal host (z-index 90) can open above it.
+    this.app.root.append(this.resultScreen.el);
     this.setBgm('result');
     this.skipHint.hidden = true;
   }

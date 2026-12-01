@@ -38,10 +38,30 @@ export interface LogAmount {
   delta: number;
 }
 
+/**
+ * 行を生んだ記録の種類（表示専用）。資産推移の年表が「イベント」「独占」などを
+ * 文面から推測せずに選べるようにする。セーブにも通信にも載らない。
+ */
+export type GameLogKind =
+  | 'move'
+  | 'card'
+  | 'buy'
+  | 'sell'
+  | 'buyout'
+  | 'goal'
+  | 'piper'
+  | 'skill'
+  | 'event'
+  | 'errand'
+  | 'settle'
+  | 'resume';
+
 export interface GameLogEntry {
   id: number;
   year: number;
   month: number;
+  /** 行の種類（`openDraft` が付ける）。裸の現金・会話・システム行は undefined。 */
+  kind?: GameLogKind;
   /** その行が起きた手番のプレイヤー。手番に属さない行（決算など）は null。 */
   actorId: number | null;
   /** 見出しに出す手番の名前。本文と同じ規則（CPU はキャラ名、自分の席は「あなた」）。 */
@@ -264,6 +284,11 @@ export class GameLog {
     return this.rows;
   }
 
+  /** 400 行の上限で古い行が落ちたか（資産推移の年表が「記録なし」を示すのに使う）。 */
+  get truncated(): boolean {
+    return this.rows.length >= this.maxEntries && (this.rows[0]?.id ?? 1) > 1;
+  }
+
   reset(): void {
     this.rows.length = 0;
     this.ctx = { year: 1, month: 4, actor: null };
@@ -301,6 +326,7 @@ export class GameLog {
     this.draft = null;
     this.openEvent = null;
     this.pushRow({
+      kind: 'resume',
       icon: '✂️',
       category: 'event',
       cats: ['event'],
@@ -981,6 +1007,7 @@ export class GameLog {
     this.draft = null;
     const row = this.pushRow({
       actorId,
+      kind,
       icon,
       category,
       cats: [category],
@@ -1010,6 +1037,7 @@ export class GameLog {
     if (index >= 0) this.rows.splice(index, 1);
     const entry: LogRow = {
       ...row,
+      kind,
       icon: kind === 'buy' ? '🏠' : '🃏',
       category: kind === 'buy' ? 'property' : 'card',
       cats: [kind === 'buy' ? 'property' : 'card'],
@@ -1054,6 +1082,7 @@ export class GameLog {
 
   private pushRow(input: {
     actorId?: number | null;
+    kind?: GameLogKind;
     icon: string;
     category: LogCategory;
     cats: LogCategory[];
@@ -1068,6 +1097,7 @@ export class GameLog {
       id: this.nextId++,
       year: this.ctx.year,
       month: this.ctx.month,
+      kind: input.kind,
       actorId: input.actorId === undefined ? this.ctx.actor : input.actorId,
       actorLabel: null,
       category: input.category,

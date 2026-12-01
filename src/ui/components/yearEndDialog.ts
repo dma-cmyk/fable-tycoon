@@ -10,7 +10,7 @@ import { characterSprite, charsById, displayPlayerName, formatDelta, formatOku, 
 import { resolvePlayerChartColors } from '../playerChartColors';
 import { plannedFinalYear, yearsLabel } from '../../core/years';
 import { headlineSpeechOf } from '../../core/headlineSpeech';
-import { assetLegend, drawAssetChart } from './assetChart';
+import { createAssetHistoryPanel, type AssetHistoryLog, type AssetHistoryPanelHandle } from './assetHistory';
 
 export interface YearEndOptions {
   modal: ModalHost;
@@ -18,6 +18,9 @@ export interface YearEndOptions {
   canAct: boolean;
   actorName: string;
   onAck: () => void;
+  /** この端末の記録（年表つきの全画面を開くため）。 */
+  log?: AssetHistoryLog | null;
+  localSeats?: readonly number[];
 }
 
 export interface YearEndHandle {
@@ -34,14 +37,13 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
   let reveal: YearEndRevealHandle | null = null;
   const body = h('div', { class: 'yearend' });
   let modalHandle: ModalHandle | null = null;
-  let resizeObserver: ResizeObserver | null = null;
+  let chartPanel: AssetHistoryPanelHandle | null = null;
 
   const reportOf = (): YearReport | null => (state.phase.t === 'year_end' ? state.phase.report : null);
 
   const render = (): void => {
     const report = reportOf();
     if (!report) return;
-    resizeObserver?.disconnect();
     const rows = [...report.assets].sort((a, b) => b.total - a.total);
     const incomeById = new Map(report.income.map((entry) => [entry.playerId, entry.amount]));
     const finalYearValue = plannedFinalYear(state);
@@ -86,13 +88,16 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
 
     const confettiHost = h('div', { class: 'yearend-confetti', attrs: { 'aria-hidden': 'true' } });
 
-    const canvas = h('canvas', { class: 'asset-chart', attrs: { 'aria-label': '資産推移グラフ' } });
-    const chartCard = h(
-      'div',
-      { class: 'yearend-chart-card' },
-      h('div', { class: 'yearend-chart-head' }, h('h3', { text: '資産推移' }), assetLegend(state)),
-      canvas,
-    );
+    chartPanel?.destroy();
+    chartPanel = createAssetHistoryPanel({
+      state,
+      log: options.log ?? null,
+      localSeats: options.localSeats ?? [],
+      finalAssets: report.assets.map((entry) => entry.total),
+      compact: true,
+      modal: options.modal,
+      className: 'yearend-chart-card',
+    });
 
     const ackButton = h(
       'button',
@@ -132,7 +137,7 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
         raceHost,
         confettiHost,
       ),
-      chartCard,
+      chartPanel.el,
       h('p', {
         class: 'yearend-note muted',
         text: '物件収益と独占ボーナスを精算し、全員の総資産が確定しました。',
@@ -172,22 +177,6 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
         confettiBurst(confettiHost, 22);
       },
     });
-
-    requestAnimationFrame(() => {
-      drawAssetChart({
-        canvas,
-        state,
-        finalAssets: report.assets.map((entry) => entry.total),
-      });
-      resizeObserver = new ResizeObserver(() => {
-        drawAssetChart({
-          canvas,
-          state,
-          finalAssets: report.assets.map((entry) => entry.total),
-        });
-      });
-      resizeObserver.observe(canvas);
-    });
   };
 
   render();
@@ -219,7 +208,8 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
     close() {
       reveal?.finish();
       reveal = null;
-      resizeObserver?.disconnect();
+      chartPanel?.destroy();
+      chartPanel = null;
       modalHandle?.close();
       // 決算の声はこの画面のもの。確認して閉じたら次の月へ持ち越さない。
       Audio.stopVoice('skip');

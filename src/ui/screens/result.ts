@@ -4,7 +4,7 @@ import {  annualIncome, netWorth, type PublicState } from '../../core/engine';
 import type {} from '../../core/types';
 import { plannedFinalYear, yearsLabel } from '../../core/years';
 import { GAME_DATA } from '../../data/index';
-import { avatar, h, uiIcon } from '../dom';
+import { avatar, h, uiIcon, type ModalHost } from '../dom';
 import {
   characterSprite,
   charsById,
@@ -13,7 +13,11 @@ import {
   formatOku,
   playerColor,
 } from '../format';
-import { assetLegend, drawAssetChart } from '../components/assetChart';
+import {
+  createAssetHistoryPanel,
+  type AssetHistoryLog,
+  type AssetHistoryPanelHandle,
+} from '../components/assetHistory';
 import type { BestComparison, ResultAddendum } from '../../editorial/types';
 
 export interface ResultScreenOptions {
@@ -25,11 +29,16 @@ export interface ResultScreenOptions {
   onEditorial?: () => void;
   onTitle: () => void;
   onRematch: () => void;
+  /** この端末の記録（資産推移の年表）。 */
+  log?: AssetHistoryLog | null;
+  localSeats?: readonly number[];
+  /** 「全画面で開く」の入れ物。 */
+  modal?: ModalHost;
 }
 
 export class ResultScreen {
   readonly el: HTMLElement;
-  private resizeObserver: ResizeObserver | null = null;
+  private readonly historyPanel: AssetHistoryPanelHandle;
   private destroyed = false;
 
   constructor(options: ResultScreenOptions) {
@@ -107,13 +116,17 @@ export class ResultScreen {
       );
     });
 
-    const canvas = h('canvas', { class: 'asset-chart result-chart', attrs: { 'aria-label': '最終資産推移' } });
-    const chart = h(
-      'div',
-      { class: 'result-chart-card' },
-      h('div', { class: 'result-chart-head' }, h('h3', { text: '資産推移' }), assetLegend(state)),
-      canvas,
-    );
+    const finalAssets = state.players.map((player) => netWorth(GAME_DATA, state, player.id));
+    this.historyPanel = createAssetHistoryPanel({
+      state,
+      log: options.log ?? null,
+      localSeats: options.localSeats ?? [],
+      finalAssets,
+      modal: options.modal,
+      className: 'result-chart-card',
+      canvasClass: 'result-chart',
+    });
+    const chart = this.historyPanel.el;
 
     const titleButton = h(
       'button',
@@ -234,22 +247,6 @@ export class ResultScreen {
       addendumSection.remove();
     }
 
-    requestAnimationFrame(() => {
-      drawAssetChart({
-        canvas,
-        state,
-        finalAssets: state.players.map((player) => netWorth(GAME_DATA, state, player.id)),
-      });
-      this.resizeObserver = new ResizeObserver(() => {
-        drawAssetChart({
-          canvas,
-          state,
-          finalAssets: state.players.map((player) => netWorth(GAME_DATA, state, player.id)),
-        });
-      });
-      this.resizeObserver.observe(canvas);
-    });
-
     // 結果ボードの声（報告書 155）。ここへ来る前に決算パーティーが優勝者を読み上げているが、
     // 会話をスキップした場合と、会話のあとの「結果画面」そのものに声が無かった。
     // 名前・金額は画面だけが担当する（既存の「数値は画面に任せ、声は種類だけ」に合わせる）。
@@ -259,7 +256,7 @@ export class ResultScreen {
   destroy(): void {
     this.destroyed = true;
     this.el.remove();
-    this.resizeObserver?.disconnect();
+    this.historyPanel.destroy();
     Audio.stopVoice('leave');
   }
 }

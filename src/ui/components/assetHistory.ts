@@ -1,0 +1,413 @@
+/**
+ * 資産推移のパネル — チャート・選択した時点の読み出し・年表を 1 つにまとめる。
+ *
+ * 結果画面と年度決算の両方が同じ部品を使う。決算では `compact` でチャートだけを出し、
+ * 「大きく開く」でこのパネルの全画面版（年表つき）を開く。
+ *
+ * 通信は増やさない: 入力は state と、その端末が既に持っている GameLog の行だけ。
+ */
+
+import type { PublicState } from '../../core/engine';
+import { h, uiIcon, type ModalHost } from '../dom';
+import {
+  CHRONICLE_KIND_COLORS,
+  CHRONICLE_KIND_GLYPHS,
+  CHRONICLE_KIND_LABELS,
+  CHRONICLE_KINDS,
+  buildChronicle,
+  filterChronicleItems,
+  rankingOf,
+  selectChartMarkers,
+  yearMonthOfRound,
+  type ChronicleCoverageInput,
+  type ChronicleItem,
+  type ChronicleKind,
+} from '../assetChronicle';
+import type { GameLogEntry } from '../gameLog';
+import { displayPlayerName, formatOku } from '../format';
+import { resolvePlayerChartColors } from '../playerChartColors';
+import { assetLegend, createAssetChart, type AssetChartPoint } from './assetChart';
+
+export interface AssetHistoryLog {
+  entries: readonly GameLogEntry[];
+  truncated?: boolean;
+  /** `ChronicleLog` の記録範囲（400行のログ上限とは別）。 */
+  coverage?: ChronicleCoverageInput;
+}
+
+export interface AssetHistoryPanelOptions {
+  state: PublicState;
+  /** この端末の記録。null なら出来事なし（履歴の変化だけ）。 */
+  log?: AssetHistoryLog | null;
+  /** ローカルの席。年表の「自分」絞り込みに使う。 */
+  localSeats?: readonly number[];
+  finalAssets?: number[];
+  /** 決算用の簡易表示: チャートと「大きく開く」だけ。 */
+  compact?: boolean;
+  modal?: ModalHost;
+  /** 全画面版の中では「全画面で開く」を出さない。 */
+  openFullscreen?: boolean;
+  className?: string;
+  /** 結果画面の既存プローブが使う `.result-chart` などを足す。 */
+  canvasClass?: string;
+}
+
+export interface AssetHistoryPanelHandle {
+  readonly el: HTMLElement;
+  destroy(): void;
+}
+
+export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): AssetHistoryPanelHandle {
+  const { state } = options;
+  const localSeats = options.localSeats ?? [];
+  const nameOf = (playerId: number): string => {
+    const player = state.players[playerId];
+    return player ? displayPlayerName(player) : `プレイヤー${playerId + 1}`;
+  };
+  const chronicle = buildChronicle(state, options.log?.entries ?? [], localSeats, {
+    logTruncated: options.log?.truncated === true,
+    coverage: options.log?.coverage,
+    nameOf,
+  });
+  const colors = resolvePlayerChartColors(state.players);
+  const itemsById = new Map(chronicle.items.map((item) => [item.id, item]));
+
+  let audience: 'all' | 'mine' = 'all';
+  let kindFilter: ChronicleKind | 'all' = 'all';
+  let activeItem: ChronicleItem | null = null;
+  let activePoint: AssetChartPoint | null = null;
+  /** クリックで固定した選択だけ詳細を開く（ホバーで高さが跳ねないように）。 */
+  let readoutPinned = false;
+  let visibleItems: ChronicleItem[] = [];
+  const rowById = new Map<string, HTMLElement>();
+  let lastWidth = -1;
+
+  const canvas = h('canvas', {
+    class: `asset-chart ${options.canvasClass ?? ''}`.trim(),
+    attrs: {
+      'aria-label': '資産推移グラフ。線をタップするか、左右キーで月を選べます。',
+      tabindex: '0',
+      role: 'img',
+    },
+  });
+  const readout = h('div', { class: 'asset-chart-readout', attrs: { 'aria-live': 'polite' } });
+  const timeline = h('ol', { class: 'asset-timeline-list' });
+  const timelineEmpty = h('p', { class: 'asset-timeline-empty muted', text: 'この絞り込みに合う大きな出来事はありません。' });
+
+  const markActiveRow = (): void => {
+    for (const [id, row] of rowById) row.classList.toggle('is-active', id === activeItem?.id);
+  };
+
+  const scrollRow = (item: ChronicleItem | null): void => {
+    if (!item) return;
+    rowById.get(item.id)?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const scrollChartIntoView = (): void => {
+    if (options.compact) return;
+    canvas.scrollIntoView({ block: 'nearest' });
+  };
+
+  const renderReadout = (): void => {
+    if (!activeItem && !activePoint) {
+      readout.replaceChildren(
+        h('p', {
+          class: 'asset-chart-hint muted',
+          text: '線をタップ（PC はマウスを乗せる）するとその月の順位、印をタップすると出来事が出ます。',
+        }),
+      );
+      return;
+    }
+    const point = activePoint;
+    const stamp = activeItem
+      ? { year: activeItem.year, month: activeItem.month }
+      : point
+        ? yearMonthOfRound(point.round)
+        : null;
+    const head = stamp ? `${stamp.year}年目 ${stamp.month}月` : '';
+    const ranking = point ? rankingOf(point.totals) : [];
+    const rows = point
+      ? ranking.map((playerId, rank) => {
+          const total = point.totals[playerId] ?? 0;
+          return h(
+            'li',
+            { class: `asset-readout-row ${rank === 0 ? 'is-top' : ''}`.trim() },
+            h('span', { class: 'asset-readout-rank', text: `${rank + 1}` }),
+            h('span', { class: 'asset-readout-dot', attrs: { style: `background:${colors[playerId] ?? '#888'}` } }),
+            h('span', { class: 'asset-readout-name', text: nameOf(playerId) }),
+            h('strong', { class: 'asset-readout-total', text: formatOku(total) }),
+          );
+        })
+      : [];
+    const children: Node[] = [
+      h(
+        'div',
+        { class: 'asset-readout-head' },
+        h('span', { class: 'asset-readout-month', text: head }),
+        activeItem
+          ? h(
+              'span',
+              { class: 'asset-kind-chip', attrs: { style: `--kind-color:${CHRONICLE_KIND_COLORS[activeItem.kind]}` } },
+              h('span', { class: 'asset-kind-glyph', text: CHRONICLE_KIND_GLYPHS[activeItem.kind] }),
+              CHRONICLE_KIND_LABELS[activeItem.kind],
+            )
+          : null,
+      ),
+    ];
+    if (rows.length > 0) children.push(h('ul', { class: 'asset-readout-rows' }, ...rows));
+    if (activeItem) {
+      children.push(h('p', { class: 'asset-readout-title', text: activeItem.title }));
+      if (readoutPinned && activeItem.detail.length > 0) {
+        children.push(
+          h(
+            'ul',
+            { class: 'asset-readout-detail' },
+            ...activeItem.detail.map((line) => h('li', { text: line })),
+          ),
+        );
+      }
+    }
+    readout.replaceChildren(...children);
+  };
+
+  const rebuild = (widthOnly = false): void => {
+    const filtered = filterChronicleItems(chronicle.items, audience, kindFilter);
+    const width = canvas.getBoundingClientRect().width || 560;
+    if (widthOnly && Math.abs(width - lastWidth) < 2) return;
+    lastWidth = width;
+    visibleItems = selectChartMarkers(filtered, width);
+    const scrollTop = timeline.scrollTop;
+    rowById.clear();
+    timeline.replaceChildren(
+      ...visibleItems.map((item) => {
+        const row = h(
+          'button',
+          {
+            class: 'asset-timeline-row',
+            attrs: {
+              type: 'button',
+              'data-item-id': item.id,
+              'aria-label': `${item.year}年目${item.month}月、${CHRONICLE_KIND_LABELS[item.kind]}、${item.title}`,
+            },
+            on: {
+              click: () => {
+                activeItem = item;
+                activePoint = null;
+                chart?.setSelection(item.pointIndex, item.id);
+                scrollChartIntoView();
+              },
+            },
+          },
+          h('span', { class: 'asset-timeline-month', text: `${item.year}年目 ${item.month}月` }),
+          h(
+            'span',
+            { class: 'asset-timeline-mark', attrs: { style: `--kind-color:${CHRONICLE_KIND_COLORS[item.kind]}` } },
+            CHRONICLE_KIND_GLYPHS[item.kind],
+          ),
+          h('span', { class: 'asset-timeline-body' }, h('strong', { text: item.title })),
+        );
+        rowById.set(item.id, row);
+        return h('li', { class: 'asset-timeline-item' }, row);
+      }),
+    );
+    timelineEmpty.hidden = visibleItems.length > 0;
+    chart?.setMarkers(
+      visibleItems.map((item) => ({
+        id: item.id,
+        pointIndex: item.pointIndex,
+        kind: item.kind,
+        playerIds: item.playerIds,
+        round: item.round,
+      })),
+    );
+    if (activeItem !== null && !visibleItems.some((item) => item.id === activeItem?.id)) {
+      activeItem = null;
+      chart?.setSelection(activePoint?.index ?? null);
+    }
+    timeline.scrollTop = scrollTop;
+    markActiveRow();
+  };
+
+  const chipRow = <T extends string>(
+    entries: ReadonlyArray<{ value: T; label: string }>,
+    initial: T,
+    onChange: (value: T) => void,
+  ): HTMLElement => {
+    const buttons = entries.map((entry) =>
+      h(
+        'button',
+        {
+          class: `asset-chip ${entry.value === initial ? 'is-on' : ''}`.trim(),
+          attrs: { type: 'button', 'aria-pressed': entry.value === initial },
+          on: {
+            click: () => {
+              for (const button of buttons) {
+                const on = button.dataset.chipValue === entry.value;
+                button.classList.toggle('is-on', on);
+                button.setAttribute('aria-pressed', String(on));
+              }
+              onChange(entry.value);
+            },
+          },
+        },
+        entry.label,
+      ),
+    );
+    buttons.forEach((button, index) => {
+      button.dataset.chipValue = entries[index].value;
+    });
+    return h('div', { class: 'asset-chips' }, ...buttons);
+  };
+
+  const audienceRow = chipRow(
+    [
+      { value: 'all', label: '全員' },
+      { value: 'mine', label: '自分' },
+    ],
+    'all',
+    (value) => {
+      audience = value === 'mine' ? 'mine' : 'all';
+      rebuild();
+    },
+  );
+
+  const kindRow = chipRow(
+    [
+      { value: 'all', label: 'すべて' },
+      ...CHRONICLE_KINDS.map((kind) => ({ value: kind, label: CHRONICLE_KIND_LABELS[kind] })),
+    ],
+    'all',
+    (value) => {
+      kindFilter = value;
+      rebuild();
+    },
+  );
+
+  const root = h(
+    'div',
+    { class: `asset-history ${options.compact ? 'is-compact' : ''} ${options.className ?? ''}`.trim() },
+    h('div', { class: 'asset-history-head' }, h('h3', { class: 'asset-history-title', text: '資産推移' }), assetLegend(state)),
+    h('div', { class: 'asset-chart-wrap' }, canvas, readout),
+    chronicle.coverage.note
+      ? h('p', { class: 'asset-history-note muted', text: chronicle.coverage.note })
+      : null,
+  );
+
+  const modal = options.modal;
+  if (modal && options.openFullscreen !== false) {
+    const open = (): void => {
+      openAssetHistory({
+        state,
+        log: options.log ?? null,
+        localSeats,
+        finalAssets: options.finalAssets,
+        modal,
+      });
+    };
+    root.append(
+      h(
+        'button',
+        {
+          class: 'btn btn-ghost asset-history-open',
+          attrs: { type: 'button' },
+          on: { click: open },
+        },
+        uiIcon('expand', '⤢', 'btn-icon'),
+        options.compact ? '大きく開く' : '全画面で開く',
+      ),
+    );
+  }
+
+  if (!options.compact) {
+    root.append(
+      h(
+        'section',
+        { class: 'asset-timeline' },
+        h(
+          'div',
+          { class: 'asset-timeline-head' },
+          h('h4', { class: 'asset-timeline-title', text: 'この対局の年表' }),
+          h('div', { class: 'asset-timeline-filters' }, audienceRow, kindRow),
+        ),
+        h('p', {
+          class: 'asset-timeline-hint muted',
+          text: '大きな出来事だけを並べています。年表の行を押すとチャートのその時点、チャートの印を押すとこの行を示します。',
+        }),
+        timeline,
+        timelineEmpty,
+      ),
+    );
+  }
+
+  const chart = createAssetChart({
+    canvas,
+    state,
+    finalAssets: options.finalAssets,
+    recordedFromRound: chronicle.coverage.missingBefore ? chronicle.coverage.fromRound : null,
+    onResize: () => rebuild(true),
+    onSelect: (selection) => {
+      if (!selection) {
+        activeItem = null;
+        activePoint = null;
+        readoutPinned = false;
+        renderReadout();
+        markActiveRow();
+        return;
+      }
+      activePoint = selection.point;
+      activeItem = selection.markerId ? itemsById.get(selection.markerId) ?? null : null;
+      readoutPinned = selection.pinned;
+      renderReadout();
+      markActiveRow();
+      if (selection.pinned && selection.source === 'pick') scrollRow(activeItem);
+    },
+  });
+
+  rebuild();
+  renderReadout();
+
+  return {
+    el: root,
+    destroy() {
+      chart.destroy();
+    },
+  };
+}
+
+export interface OpenAssetHistoryOptions {
+  state: PublicState;
+  log?: AssetHistoryLog | null;
+  localSeats?: readonly number[];
+  finalAssets?: number[];
+  modal: ModalHost;
+}
+
+/** 全画面（スマホではほぼ全画面）で資産推移と年表を開く。 */
+export function openAssetHistory(options: OpenAssetHistoryOptions): void {
+  const panel = createAssetHistoryPanel({
+    state: options.state,
+    log: options.log ?? null,
+    localSeats: options.localSeats ?? [],
+    finalAssets: options.finalAssets,
+    className: 'asset-history-full',
+    modal: options.modal,
+    openFullscreen: false,
+  });
+  options.modal.open(
+    h(
+      'div',
+      { class: 'asset-fullscreen-body' },
+      panel.el,
+      h('p', {
+        class: 'asset-fullscreen-note muted',
+        text: '印と年表は、この端末が受け取った記録から作っています。',
+      }),
+    ),
+    {
+      title: '資産推移と年表',
+      subtitle: '線をタップすると、その月の順位と出来事が出ます。',
+      className: 'asset-history-modal',
+      onClose: () => panel.destroy(),
+    },
+  );
+}
