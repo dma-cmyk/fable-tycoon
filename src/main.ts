@@ -20,6 +20,7 @@ import './styles/mapScreen.css';
 import './styles/skill.css';
 import './styles/showdown.css';
 import './styles/errand.css';
+import './styles/editorial.css';
 // Newspaper/engraving theme. Must stay last: it overrides the tokens and component rules above.
 import './styles/theme-paper.css';
 import { App } from './ui/app';

@@ -4,7 +4,7 @@
 // ServerMsg, and the RoomController enforces turn ownership, seq, timers and communication limits.
 // All human seats are owned by this client; actions are routed to the currently acting seat.
 
-import type { PlayerSetup } from '../core/types';
+import type { PlayerSetup, PublicState } from '../core/types';
 import { GAME_DATA } from '../data/index';
 import type { ChatLine, ClientMsg, LobbyView, ServerMsg } from './protocol';
 import { ALLOWED_YEARS, PROTOCOL_VERSION } from './protocol';
@@ -33,12 +33,42 @@ export interface LocalSetup {
   players: PlayerSetup[];
   years: number;
   seed?: number;
+  /**
+   * 今号の取材（CPU戦の任意のお題）。ブラウザ内の起動オプションであり、
+   * ロビーの settings・GameConfig・セーブには入れない。
+   */
+  themeId?: string;
+  /** 編集部の記録フック。記録できない場合も対局はそのまま進む。 */
+  editorial?: LocalEditorialHook;
   /** Presentation and CPU pacing multiplier (1..16). Used by ?speed= automated playtests. */
   speed?: number;
   /** Live pacing getter (e.g. effectiveFxSpeed) so Settings changes apply to subsequent CPU actions. */
   getSpeed?: () => number;
   /** Live 「演出の長さ」 getter so CPU-only compact beats are budgeted exactly as they play here. */
   getTempoLevel?: () => FxTempoLevel;
+}
+
+/** 通常戦の登録に必要な、セッション側だけが知っている起動情報。 */
+export interface LocalEditorialSessionInfo {
+  gameId: string;
+  createdAt: number;
+  years: number;
+  themeId?: string;
+  players: PlayerSetup[];
+  humanSeats: number[];
+  seatToPlayer: (seat: number) => number | null;
+  state: PublicState;
+  /** true = セーブからの再開。再開は新しい通常戦として登録しない。 */
+  resumed: boolean;
+}
+
+/**
+ * 編集部（記録層）との唯一の接続点。呼び出しはすべて同期で、
+ * 記録側の失敗・未完了を対局の処理が待つことはない。
+ */
+export interface LocalEditorialHook {
+  session(info: LocalEditorialSessionInfo): void;
+  adopted(msg: Extract<ServerMsg, { t: 'snapshot' | 'update' }>): void;
 }
 
 function clampSpeed(value: number | undefined): number {
@@ -145,7 +175,9 @@ export class LocalSession implements Session {
   private lastLobby: LobbyView | null = null;
   private lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null = null;
   private lastUpdate: Extract<ServerMsg, { t: 'update' }> | null = null;
-  private readonly gameId: string;
+  /** Editorial record hook; never awaited and never allowed to throw into the game. */
+  private editorial: LocalEditorialHook | null = null;
+  readonly gameId: string;
   private readonly saveCreatedAt: number;
   private readonly saveMode: SaveMode;
   private readonly saveYears: number;
@@ -170,6 +202,11 @@ export class LocalSession implements Session {
   }
 
   // ---------------------------------------------------------------- factories
+
+  /** Installed by the factory only after a successful start / restore. */
+  private setEditorial(hook: LocalEditorialHook | null): void {
+    this.editorial = hook;
+  }
 
   static create(setup: LocalSetup): LocalSession {
     if (!Array.isArray(setup.players) || setup.players.length < 2 || setup.players.length > 4) {
@@ -263,6 +300,30 @@ export class LocalSession implements Session {
       settings: { years: setup.years as (typeof ALLOWED_YEARS)[number], turnSeconds: 0, visibility: 'private' },
     });
     controller.message(hostConn, { t: 'start' });
+    session.setEditorial(setup.editorial ?? null);
+    // 部屋だけ作れて開始できなかった場合は登録しない。初回の成功した snapshot だけを見る。
+    const started = session.lastSnapshot;
+    if (started && setup.editorial) {
+      try {
+        setup.editorial.session({
+          gameId: session.gameId,
+          createdAt: session.saveCreatedAt,
+          years: started.state.config.years,
+          themeId: setup.themeId,
+          players: setup.players,
+          humanSeats: [...humanSeats],
+          seatToPlayer: (seat) => controller.seatToPlayer(seat),
+          state: started.state,
+          resumed: false,
+        });
+        setup.editorial.adopted(started);
+        // createGame's initial fx (destination announcement, first monthly article) is sent as
+        // the update right after the snapshot; local observation lives here, not in GameScreen.
+        if (session.lastUpdate) setup.editorial.adopted(session.lastUpdate);
+      } catch {
+        /* 記録の失敗は対局を止めない */
+      }
+    }
     return session;
   }
 
@@ -271,6 +332,7 @@ export class LocalSession implements Session {
     getSpeed?: () => number,
     getTempoLevel?: () => FxTempoLevel,
     identity?: SaveIdentity,
+    editorial?: LocalEditorialHook,
   ): LocalSession | null {
     const parsed = parseSave(raw);
     if (!parsed) return null;
@@ -328,6 +390,34 @@ export class LocalSession implements Session {
       },
     );
 
+    session.setEditorial(editorial ?? null);
+    const state = controller.publicState();
+    if (editorial && state) {
+      const players: PlayerSetup[] = [];
+      for (const seat of lobby.seats) {
+        if ((seat.kind !== 'human' && seat.kind !== 'cpu') || !seat.characterId) continue;
+        players.push({
+          name: seat.name,
+          characterId: seat.characterId,
+          isCpu: seat.kind === 'cpu',
+          cpuLevel: seat.cpuLevel,
+        });
+      }
+      try {
+        editorial.session({
+          gameId: session.gameId,
+          createdAt: session.saveCreatedAt,
+          years: lobby.settings.years,
+          players,
+          humanSeats: [...humans],
+          seatToPlayer: (seat) => controller.seatToPlayer(seat),
+          state,
+          resumed: true,
+        });
+      } catch {
+        /* 記録の失敗は再開を止めない */
+      }
+    }
     session.record({
       t: 'welcome',
       roomId: controller.roomId,
@@ -336,7 +426,6 @@ export class LocalSession implements Session {
       lobby,
       chat: controller.chatHistory(),
     });
-    const state = controller.publicState();
     if (state) {
       session.record({
         t: 'snapshot',
@@ -510,6 +599,14 @@ export class LocalSession implements Session {
         break;
     }
     if (msg.t === 'update' || msg.t === 'snapshot' || msg.t === 'lobby') this.persist();
+    if (msg.t === 'snapshot' || msg.t === 'update') {
+      // 記録は対局の採用状態だけを見る。例外も非同期の拒否もここで対局へ返さない。
+      try {
+        this.editorial?.adopted(msg);
+      } catch {
+        /* isolated */
+      }
+    }
   }
 
   private persist(): void {
@@ -596,6 +693,8 @@ export interface ResumeTarget {
   saveId?: string;
   getSpeed?: () => number;
   getTempoLevel?: () => FxTempoLevel;
+  /** 編集部の記録フック（再開は新しい通常戦として登録しない）。 */
+  editorial?: LocalEditorialHook;
 }
 
 /**
@@ -628,6 +727,7 @@ export function resumeLocal(target: ResumeTarget = {}): LocalSession | null {
       mode: payload.summary.mode,
       years: payload.summary.years,
     },
+    target.editorial,
   );
   if (!session) saveIssue = 'セーブデータを復元できませんでした。新しいゲームを始めてください。';
   return session;

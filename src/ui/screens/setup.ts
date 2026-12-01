@@ -11,6 +11,7 @@ import { readSavedName, saveName } from '../settings';
 import { openCharacterPicker } from '../components/charPicker';
 import { assignDistinctChangedIds, assignDistinctIds, pickRandom } from '../randomPick';
 import { readSetupPrefs, saveSetupPrefs, type StartRandomMode } from '../setupPrefs';
+import { THEMES } from '../../editorial/themes';
 import type { ScreenHandle, SetupMode } from './types';
 
 type SeatKind = 'human' | 'cpu' | 'none';
@@ -40,6 +41,8 @@ export class SetupScreen implements ScreenHandle {
   private readonly seats: SeatDraft[] = [];
   private years = 3;
   private startRandom: StartRandomMode = 'none';
+  /** 今号の取材。'' = 指定なし。ブラウザ内の起動オプションで、セーブには入れない。 */
+  private themeId = '';
   private readonly seatsHost: HTMLElement;
   private readonly footerHint: HTMLElement;
   private readonly startButton: HTMLButtonElement;
@@ -162,6 +165,42 @@ export class SetupScreen implements ScreenHandle {
       startRandomSeg.append(button);
     }
 
+    // CPU戦だけの任意のお題。初期値は「指定なし」。
+    const themeNote = h('p', {
+      class: 'muted setup-option-note setup-theme-note',
+      text: '取材なしの通常対局。',
+    });
+    const themeSelect = h('select', {
+      class: 'input setup-theme-select',
+      attrs: { 'aria-label': '今号の取材' },
+      on: {
+        change: (event) => {
+          this.themeId = (event.target as HTMLSelectElement).value;
+          const theme = THEMES.find((entry) => entry.id === this.themeId);
+          themeNote.textContent = theme ? `${theme.condition}。${theme.note}` : '取材なしの通常対局。';
+        },
+      },
+    });
+    themeSelect.append(h('option', { text: '指定なし', attrs: { value: '' } }));
+    for (const theme of THEMES) {
+      themeSelect.append(
+        h('option', {
+          text: `${theme.name}（${theme.title}）`,
+          attrs: { value: theme.id },
+        }),
+      );
+    }
+    const themeRow =
+      options.mode === 'solo'
+        ? h(
+            'div',
+            { class: 'setup-option-row setup-theme-row' },
+            h('span', { class: 'setup-option-label', text: '今号の取材' }),
+            themeSelect,
+            themeNote,
+          )
+        : null;
+
     const content = h(
       'div',
       { class: 'setup-body' },
@@ -200,6 +239,7 @@ export class SetupScreen implements ScreenHandle {
             yearsHost,
             h('span', { class: 'muted setup-option-note', text: '4月開始・3月決算' }),
           ),
+          themeRow,
           h(
             'div',
             { class: 'setup-option-row setup-option-row-random' },
@@ -563,7 +603,7 @@ export class SetupScreen implements ScreenHandle {
         ...(seat.kind === 'cpu' ? { cpuLevel: seat.cpuLevel } : {}),
       });
     });
-    return { players, years: this.years };
+    return { players, years: this.years, ...(this.themeId ? { themeId: this.themeId } : {}) };
   }
 
   private refreshFooter(): void {

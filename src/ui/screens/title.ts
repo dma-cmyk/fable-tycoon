@@ -10,6 +10,7 @@ export interface TitleCallbacks {
   onSolo: () => void;
   onHotseat: () => void;
   onOnline: () => void;
+  onEditorial: () => void;
   onResume: () => void;
   onSaves: () => void;
   onHelp: () => void;
@@ -85,6 +86,7 @@ export class TitleScreen implements ScreenHandle {
       callbacks.hasResume
         ? this.smallButton('hourglass', 'つづきから', callbacks.onResume, 'title-btn-resume')
         : null,
+      this.smallButton('newspaper', '編集部', callbacks.onEditorial, 'title-btn-editorial'),
       this.smallButton('treasure', 'セーブデータ', callbacks.onSaves),
       this.smallButton('help', '遊び方', callbacks.onHelp),
       this.smallButton('gear', '設定', callbacks.onSettings),

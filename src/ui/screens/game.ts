@@ -1564,6 +1564,10 @@ export class GameScreen implements ScreenHandle {
         this.fxPlayer.dropThrough(gen, msg.seq);
         this.latestGen = gen;
         this.latestSeq = Math.max(this.latestSeq, msg.seq);
+        if (this.session.mode === 'online') {
+          // 採用した snapshot だけ。記事は受け取ったもの、都市は自分の人間席だけ。
+          this.app.editorial.observeOnline(this.session, msg.state, [], 'snapshot');
+        }
         this.lobby = msg.lobby;
         this.syncFlaggedSeats();
         this.latestDeadline = msg.deadline;
@@ -1584,6 +1588,9 @@ export class GameScreen implements ScreenHandle {
         if (gen === this.latestGen && msg.seq <= this.latestSeq) break;
         this.latestGen = gen;
         this.latestSeq = msg.seq;
+        if (this.session.mode === 'online') {
+          this.app.editorial.observeOnline(this.session, msg.state, msg.fx, 'update');
+        }
         this.latestDeadline = msg.deadline;
         this.deadline = msg.deadline;
         this.actionPending = false;
@@ -5478,6 +5485,8 @@ export class GameScreen implements ScreenHandle {
     this.resultScreen = new ResultScreen({
       state,
       mode: this.session.mode,
+      editorial: this.app.editorial.resultAddendum(this.session, state),
+      onEditorial: () => this.app.showEditorial(),
       onTitle: () => this.app.goTitle(),
       onRematch: () => this.app.rematch(),
     });

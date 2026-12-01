@@ -14,10 +14,15 @@ import {
   playerColor,
 } from '../format';
 import { assetLegend, drawAssetChart } from '../components/assetChart';
+import type { BestComparison, ResultAddendum } from '../../editorial/types';
 
 export interface ResultScreenOptions {
   state: PublicState;
   mode: 'local' | 'online';
+  /** 編集部の「今号の追記」。保存が確定した内容だけが後から届く。 */
+  editorial?: Promise<ResultAddendum | null>;
+  /** 新着が多くて畳んだときの「編集部で見る」。 */
+  onEditorial?: () => void;
   onTitle: () => void;
   onRematch: () => void;
 }
@@ -25,6 +30,7 @@ export interface ResultScreenOptions {
 export class ResultScreen {
   readonly el: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
+  private destroyed = false;
 
   constructor(options: ResultScreenOptions) {
     const { state } = options;
@@ -130,6 +136,17 @@ export class ResultScreen {
       options.mode === 'online' ? '別のルームへ' : 'もう一度',
     );
 
+    const addendumBody = h('div', {
+      class: 'result-addendum-body',
+      attrs: { 'aria-live': 'polite' },
+    }, h('p', { class: 'muted', text: '記録を集計しています…' }));
+    const addendumSection = h(
+      'section',
+      { class: 'result-panel panel result-addendum' },
+      h('h2', { class: 'section-title', text: '今号の追記' }),
+      addendumBody,
+    );
+
     const confetti = h('div', { class: 'result-confetti', attrs: { 'aria-hidden': 'true' } });
     for (let i = 0; i < 18; i++) {
       confetti.append(
@@ -173,6 +190,7 @@ export class ResultScreen {
         ),
         h('section', { class: 'result-panel panel' }, h('h2', { class: 'section-title', text: '最終順位' }), podium),
         h('section', { class: 'result-panel panel' }, chart),
+        addendumSection,
         h('p', {
           class: 'result-disclaimer',
           text: 'この物語はフィクションです。実在の人物・団体・国家を名指しで評価するものではありません。',
@@ -192,6 +210,29 @@ export class ResultScreen {
         }),
       ),
     );
+
+    if (options.editorial) {
+      options.editorial
+        .then((data) => {
+          if (this.destroyed) return;
+          if (!data) {
+            addendumSection.remove();
+            return;
+          }
+          renderResultAddendum(addendumBody, data, options.onEditorial);
+        })
+        .catch(() => {
+          if (this.destroyed) return;
+          addendumBody.replaceChildren(
+            h('p', {
+              class: 'muted',
+              text: '記録を読み込めませんでした。対局の結果そのものは変わりません。',
+            }),
+          );
+        });
+    } else {
+      addendumSection.remove();
+    }
 
     requestAnimationFrame(() => {
       drawAssetChart({
@@ -216,8 +257,123 @@ export class ResultScreen {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.el.remove();
     this.resizeObserver?.disconnect();
     Audio.stopVoice('leave');
   }
+}
+
+/** 保存が確定した取材・自己ベスト・新着・次の目標だけを並べる。 */
+function renderResultAddendum(
+  host: HTMLElement,
+  data: ResultAddendum,
+  onEditorial?: () => void,
+): void {
+  host.replaceChildren();
+  if (data.unavailable) {
+    const text = data.note ?? '記録を保存できませんでした。対局の結果そのものは変わりません。';
+    host.append(
+      h('p', {
+        class: 'result-addendum-alert',
+        text: text.startsWith('記録未保存') ? text : `記録未保存：${text}`,
+      }),
+    );
+    return;
+  }
+  if (data.note) host.append(h('p', { class: 'muted', text: data.note }));
+
+  if (data.theme) {
+    host.append(
+      h(
+        'div',
+        { class: `result-addendum-row ${data.theme.met ? 'is-achieved' : 'is-missed'}` },
+        h('span', { class: 'result-addendum-label', text: `取材「${data.theme.name}」` }),
+        h('strong', { text: data.theme.title }),
+        h('span', {
+          class: data.theme.met ? 'result-addendum-badge' : 'result-addendum-badge is-missed',
+          text: data.theme.met ? '達成' : '未達',
+        }),
+        h('span', { class: 'muted', text: data.theme.condition }),
+      ),
+    );
+  }
+
+  if (data.best) {
+    const row = h('div', { class: 'result-addendum-row' }, h('span', { class: 'result-addendum-label', text: '自己ベスト' }));
+    row.append(bestLine('総資産', data.best.netWorth, 'money'));
+    row.append(bestLine('目的地到着', data.best.goals, 'count'));
+    host.append(row);
+  }
+
+  const newCount = data.newArticles.length + data.newCities.length;
+  const newRow = h(
+    'div',
+    { class: 'result-addendum-row' },
+    h('span', { class: 'result-addendum-label', text: `新着 ${newCount} 件` }),
+  );
+  if (newCount === 0) {
+    newRow.append(h('span', { class: 'muted', text: '新しく保存された記録はありません。' }));
+  } else {
+    const chips = h('span', { class: 'result-addendum-chips' });
+    const items = [
+      ...data.newArticles.map((article) => ({ icon: 'newspaper', text: article.title })),
+      ...data.newCities.map((city) => {
+        const marks = [city.visit ? '訪問' : '', city.monopoly ? '独占' : ''].filter(Boolean).join('・');
+        return { icon: 'city', text: `${city.nameJa}（${marks}）` };
+      }),
+    ];
+    for (const item of items.slice(0, 5)) {
+      chips.append(
+        h(
+          'span',
+          { class: 'result-addendum-chip' },
+          uiIcon(item.icon, '', 'result-addendum-chip-icon'),
+          item.text,
+        ),
+      );
+    }
+    newRow.append(chips);
+    const hidden = items.length - 5;
+    if (hidden > 0) {
+      if (onEditorial) {
+        newRow.append(
+          h('button', {
+            class: 'btn btn-ghost result-addendum-more',
+            text: `残り${hidden}件を編集部で見る`,
+            attrs: { type: 'button' },
+            on: { click: () => onEditorial() },
+          }),
+        );
+      } else {
+        newRow.append(h('span', { class: 'muted', text: `ほか${hidden}件（編集部で確認できます）` }));
+      }
+    }
+  }
+  host.append(newRow);
+
+  if (data.nextGoal) {
+    host.append(
+      h(
+        'div',
+        { class: 'result-addendum-row result-addendum-goal' },
+        h('span', { class: 'result-addendum-label', text: '次の目標' }),
+        h('span', { text: data.nextGoal.text }),
+      ),
+    );
+  }
+}
+
+function bestLine(label: string, value: BestComparison, format: 'money' | 'count'): HTMLElement {
+  const status = value.first ? '初記録' : value.updated ? '更新！' : '更新なし';
+  return h(
+    'span',
+    { class: 'result-addendum-best' },
+    h('span', { class: 'muted', text: `${label} ` }),
+    h('strong', { text: format === 'money' ? formatOku(value.value) : `${value.value}回` }),
+    h('span', {
+      class: value.updated || value.first ? 'result-addendum-badge' : 'muted',
+      text: status,
+    }),
+  );
 }

@@ -24,6 +24,8 @@ import { openSaveManager, openSavePicker } from './components/saveSlots';
 import { openSettingsDialog } from './components/settingsDialog';
 import { openHelpDialog } from './components/helpDialog';
 import { openCreditsDialog } from './components/creditsDialog';
+import { EditorialService } from '../editorial/recorder';
+import { EditorialScreen } from './screens/editorial';
 import { setServiceWorkerNotice } from './serviceWorker';
 import { installFullscreen } from './fullscreen';
 import type { ScreenHandle, SetupMode } from './screens/types';
@@ -36,10 +38,12 @@ export class App {
   private readonly screenHost: HTMLElement;
   private screen: ScreenHandle | null = null;
   /** Which screen is showing; used by the browser-back handler (報告 173g). */
-  private screenKind: 'title' | 'setup' | 'online-entry' | 'lobby' | 'game' | 'other' = 'title';
+  private screenKind: 'title' | 'setup' | 'online-entry' | 'lobby' | 'game' | 'editorial' | 'other' = 'title';
   private session: Session | null = null;
   private lastLocalSetup: LocalSetup | null = null;
   private booted = false;
+  /** 編集部（やり込み要素）の記録サービス。対局からは await されない。 */
+  readonly editorial: EditorialService;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -48,6 +52,7 @@ export class App {
     this.screenHost = h('div', { class: 'screen-host' });
     this.modal = new ModalHost();
     this.toasts = new ToastHost();
+    this.editorial = new EditorialService((message) => this.toasts.show(message, 'warn', 6000));
     root.append(this.screenHost, this.modal.el, this.toasts.el);
     applyMotionPreference();
     installFullscreen();
@@ -62,7 +67,9 @@ export class App {
   }
 
   private readonly onBrowserBack = (): void => {
-    if (this.screenKind === 'setup' || this.screenKind === 'online-entry') this.showTitle();
+    if (this.screenKind === 'setup' || this.screenKind === 'online-entry' || this.screenKind === 'editorial') {
+      this.showTitle();
+    }
   };
 
   /** One history entry per non-title screen so the browser back returns to the previous screen. */
@@ -114,6 +121,7 @@ export class App {
       onSolo: () => this.showSetup('solo'),
       onHotseat: () => this.showSetup('hotseat'),
       onOnline: () => this.showOnlineEntry(),
+      onEditorial: () => this.showEditorial(),
       onResume: () => {
         this.resumeLocalGame();
       },
@@ -127,6 +135,20 @@ export class App {
 
   goTitle(): void {
     this.showTitle();
+  }
+
+  /** タイトル → 編集部（新聞／都市／決算・称号）。 */
+  showEditorial(): void {
+    this.screenKind = 'editorial';
+    this.pushScreenHistory('editorial');
+    this.closeSession();
+    const screen = new EditorialScreen({
+      modal: this.modal,
+      toasts: this.toasts,
+      service: this.editorial,
+      onBack: () => this.showTitle(),
+    });
+    this.showScreen(screen);
   }
 
   showSetup(mode: SetupMode): void {
@@ -197,6 +219,7 @@ export class App {
       this.closeSession();
       const session = createLocal({
         ...setup,
+        editorial: this.editorial.localHook(),
         getSpeed: () => effectiveFxSpeed(),
         getTempoLevel: () => uiSettings().pacing ?? 'standard',
       });
@@ -212,6 +235,7 @@ export class App {
     try {
       const session = resumeLocal({
         saveId,
+        editorial: this.editorial.localHook(),
         getSpeed: () => effectiveFxSpeed(),
         getTempoLevel: () => uiSettings().pacing ?? 'standard',
       });
