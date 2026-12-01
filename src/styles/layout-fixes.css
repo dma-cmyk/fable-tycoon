@@ -6146,3 +6146,32 @@
     overscroll-behavior: auto;
   }
 }
+
+/* ============================================================================
+   174e — スマホの順位札は上バーの「実際の高さ」の直下に固定する。
+   チップが 2 段目・3 段目へ折り返しても順位を覆わないよう、順位パネルは
+   上バーの子（.pc-topbar-ranking）に置き、top:100% で追従させる。
+   PC（900px 以上）は従来どおり上バー内の横並びのまま。
+   ========================================================================== */
+@media (max-width: 899px) {
+  .game-screen .game-topbar .pc-topbar-ranking {
+    display: contents;
+  }
+
+  .game-screen .pc-topbar-ranking .ranking-panel {
+    position: absolute !important;
+    top: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+    max-width: none;
+  }
+}
+
+/* 横向きは 4 枚が左端に固まるので、パネルの当たり判定を札の幅だけに戻す。 */
+@media (max-width: 899px) and (max-height: 520px) {
+  .game-screen .pc-topbar-ranking .ranking-panel {
+    right: auto !important;
+    width: max-content !important;
+  }
+}

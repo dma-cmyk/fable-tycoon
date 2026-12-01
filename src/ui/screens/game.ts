@@ -3640,7 +3640,8 @@ export class GameScreen implements ScreenHandle {
         h(
           'span',
           { class: 'realm-chip-line realm-chip-exit' },
-          h('span', { class: 'realm-chip-stop', text: `出口: ${model.stopRuleShort}` }),
+          h('span', { class: 'realm-chip-exit-label', text: '出口:' }),
+          h('span', { class: 'realm-chip-stop', text: model.stopRuleShort }),
         ),
         model.alsoMine
           ? h('span', { class: 'realm-chip-mine', text: `あなた: ${REALM_ICON[model.alsoMine]} ${realmLabel(model.alsoMine)}` })
@@ -3694,10 +3695,13 @@ export class GameScreen implements ScreenHandle {
   /** Keep PC-only DOM placements cleanly separated from the mobile vertical/landscape tree. */
   private syncResponsiveLayout(): void {
     const isPc = this.isPcLayout();
+    // The rank row lives in the top bar at every size: on PC it is the in-bar column, on
+    // phones it is absolutely anchored to the bar's real bottom (CSS), so a wrapped chip
+    // row can never cover it.
+    if (this.rankingHost.parentElement !== this.pcRankingSlot) {
+      this.pcRankingSlot.append(this.rankingHost);
+    }
     if (isPc) {
-      if (this.rankingHost.parentElement !== this.pcRankingSlot) {
-        this.pcRankingSlot.append(this.rankingHost);
-      }
       if (this.chat.panel.parentElement !== this.pcCommBody) {
         this.pcCommBody.append(this.chat.panel);
       }
@@ -3705,9 +3709,6 @@ export class GameScreen implements ScreenHandle {
         this.pcCommBody.append(this.emotes.panel);
       }
     } else {
-      if (this.rankingHost.parentElement !== this.el && this.miniMapCanvas.isConnected) {
-        this.miniMapCanvas.after(this.rankingHost);
-      }
       if (this.chat.panel.parentElement !== this.el) {
         this.el.append(this.chat.panel);
       }
@@ -4341,12 +4342,12 @@ export class GameScreen implements ScreenHandle {
     if (narrow) {
       if (ranking) top = Math.max(top, ranking.bottom - root.top + 6);
       if (money) bottomInset = Math.max(bottomInset, root.bottom - money.top + 6);
-    } else {
-      // On PC (>= 900px) ranking sits inside the top bar, so left stays full-width.
-      if (ranking && this.rankingHost.parentElement !== this.pcRankingSlot) {
-        left = Math.max(0, ranking.right - root.left + 8);
-      }
-      if (event) right = Math.max(0, root.right - event.left + 8);
+      // The errand cut-in, achievement toasts and the game banner sit below this line on
+      // phones (theme-paper.css), so a temporary ticket can never cover the rank row.
+      if (ranking) this.app.root.style.setProperty('--game-hud-bottom', `${Math.round(ranking.bottom)}px`);
+    } else if (event) {
+      // On PC (>= 900px) the rank row sits inside the top bar, so the left edge is full-width.
+      right = Math.max(0, root.right - event.left + 8);
     }
     if (event && narrow) top = Math.max(top, event.top - root.top + 6);
     // Never collapse the board: keep at least 40% of each axis, or at least 110px vertically
@@ -4469,8 +4470,7 @@ export class GameScreen implements ScreenHandle {
     const event = this.eventPanel.isOpen ? toLocal(this.eventPanel.el) : null;
     // 狭い画面では順位表が横一列（上部）、PC版でも上バー右に統合されているため左は全幅使える。
     const narrow = window.matchMedia('(max-width: 899px)').matches;
-    const rankingOnSide = !narrow && ranking && this.rankingHost.parentElement !== this.pcRankingSlot;
-    let left = rankingOnSide ? Math.max(6, ranking.right - rect.left + 10) : 6;
+    const left = 6;
     let right = rect.width - 6;
     let top = Math.max(6, topbar ? topbar.bottom - rect.top + 8 : 6);
     if (narrow && ranking) top = Math.max(top, ranking.bottom - rect.top + 8);
@@ -4492,7 +4492,7 @@ export class GameScreen implements ScreenHandle {
     add(this.portraitHost);
     add(this.moneyHost, !this.moneyHost.hidden);
     add(this.miniMapCanvas);
-    if (this.rankingHost.parentElement !== this.pcRankingSlot) add(this.rankingHost);
+    add(this.rankingHost);
     add(this.pcCommFab);
     add(this.pcCommDrawer, !this.pcCommDrawer.hidden);
     add(this.recenterDock, !this.recenterDock.hidden);

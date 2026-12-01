@@ -8417,3 +8417,70 @@
   -webkit-mask: var(--mask-dice) center/contain no-repeat;
   mask: var(--mask-dice) center/contain no-repeat;
 }
+
+/* ============================================================================
+   174e — スマホで順位札を覆わないための HUD 再配置。
+   1) 1 段目を「年月・目的地・手番（＋異世界名）」で固定的に収める。目的地は
+      0 基準で伸縮させ、長い手番名でも折り返して 3 段目を作らない。
+   2) 依頼は 2 段目を 60% 基準で確保し、異世界名と同居しても都市名が読める幅を残す。
+   3) 異世界名は名前だけに畳む（倍率・出口は世界地図と aria-label に残る）。
+   ========================================================================== */
+@media (max-width: 899px) and (min-height: 521px) {
+  .paper .game-screen .game-topbar .game-chips .chip.dest-chip {
+    flex: 1 1 0;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip {
+    flex: 1 1 60%;
+  }
+
+  .paper .game-screen .game-topbar .game-chips .chip.realm-chip {
+    flex: 0 1 auto;
+    max-width: 36vw;
+    min-width: 0;
+  }
+
+  /* 異世界名は「世界名＋倍率＋出口の決まり」を 2 行のまま残す（173d G3）。
+     場所を空けるのは飾りのアイコンだけにする。 */
+  .paper .game-screen .game-topbar .game-chips .chip.realm-chip .realm-chip-icon,
+  .paper .game-screen .game-topbar .game-chips .chip.realm-chip .realm-chip-exit-label {
+    display: none;
+  }
+
+  /* 異世界名と同居するときは、依頼の飾りアイコンを落として都市名の幅を残す。 */
+  .paper .game-screen .game-topbar .game-chips:has(.realm-chip:not([hidden])) .errand-chip .errand-icon {
+    display: none;
+  }
+
+  /* 依頼の「あとNマス」はスマホでも残す（都市名・報酬と並べて読めるように）。 */
+  .paper .game-screen .game-topbar .game-chips .chip.errand-chip .errand-steps {
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+}
+
+/* 一時演出（依頼カットイン・達成トースト・金バナー）は、順位札の下端より下の
+   空いた地図の上に出す。--game-hud-bottom は game.ts が順位パネルの下端を実測して
+   設定するので、チップの折り返しでヘッダが伸びても追従する。 */
+@media (max-width: 899px) {
+  .app-root:has(.game-screen) .toast-host,
+  .app-root:has(.game-screen):has(.game-banner.is-visible) .toast-host {
+    top: calc(var(--game-hud-bottom, 160px) + 8px);
+  }
+
+  .paper .game-screen .game-banner,
+  .game-screen .game-banner {
+    top: calc(var(--game-hud-bottom, 160px) + 8px);
+  }
+
+  .game-screen .errand-cutin {
+    padding-top: calc(var(--game-hud-bottom, 160px) + 8px);
+  }
+
+  /* 札から上へ飛び出す飾り（テーマ側が display:inline-block を持つ）は順位札に
+     重なるため、スマホでは出さない。 */
+  .paper .game-screen .errand-cutin-ribbon,
+  .game-screen .errand-cutin .errand-cutin-ribbon {
+    display: none;
+  }
+}
