@@ -195,11 +195,16 @@ export class MessageWindow {
   }
 
   /**
-   * Automatic advance (timer / safety timeout). If the line's voice has not settled yet, the
-   * caller's `onHoldCut` stops it first: text never leaves while its voice is audible (報告166).
+   * Automatic advance (timer / safety timeout).
+   *
+   * One line has one clip: a page turn *inside* the line must keep that clip playing (報告 172e).
+   * The voice is cut here only when the line itself is leaving the screen — the last page — or
+   * when the reveal is being finished (same page). A player send goes through
+   * {@link advanceByPlayer}, which cuts via `onPlayerAdvance` only when the line leaves.
    */
   advance(): void {
-    if (!this.voiceSettled) {
+    const leavingLine = !this.revealing && this.pageIndex + 1 >= this.pages.length;
+    if (leavingLine && !this.voiceSettled) {
       const line = this.cursor.current;
       line?.onHoldCut?.();
     }

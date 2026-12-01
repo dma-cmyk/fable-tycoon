@@ -120,7 +120,13 @@ export const PIPER_VOICE_LINES: Readonly<Record<1 | 2 | 3, readonly string[]>> =
 /** 「1回休み」の代わりに示談金を払う 2 択。engine の event フェーズをそのまま流用する。 */
 export const PIPER_DEAL_EVENT_ID = 'piper_deal';
 
-export const PIPER_DEAL_NARRATION = '取り立て屋が「休むか、示談か」を迫ってきた！';
+/**
+ * 示談イベントの開幕ナレーション。パネルに出す題と 2 つの選択肢を、そのまま声でも読む
+ * （このイベントは engine の特別分岐で開くため、通常の eventOpeningSpeech / choiceMadeSpeech を
+ * 通らない。題と選択肢をここで読まないと、画面上の文字が声にならない）。
+ */
+export const PIPER_DEAL_NARRATION =
+  '取り立て屋の示談。休むか、示談金を払って動くか、選んでください。';
 
 export const PIPER_DEAL_EVENT: GameEventDef = {
   id: PIPER_DEAL_EVENT_ID,
@@ -156,7 +162,12 @@ export const PIPER_DEAL_EVENT: GameEventDef = {
  */
 export const PIPER_CONFISCATE_EVENT_ID = 'piper_confiscate';
 
-export const PIPER_CONFISCATE_NARRATION = '取り立て屋が、物件か示談金かを迫ってきた！';
+/**
+ * 物件没収イベントの開幕ナレーション。パネルに出す題と 2 つの選択肢を、そのまま声でも読む
+ * （示談と同じく engine の特別分岐で開くため、題・選択肢・結果の通常の say 経路を通らない）。
+ */
+export const PIPER_CONFISCATE_NARRATION =
+  '取り立て屋の物件没収。物件を差し出すか、示談金を払うか、選んでください。';
 
 export const PIPER_CONFISCATE_EVENT: GameEventDef = {
   id: PIPER_CONFISCATE_EVENT_ID,

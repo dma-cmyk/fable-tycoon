@@ -14,7 +14,12 @@ import { rubyName } from '../ruby';
 import { effectiveUiSettings } from '../settings';
 
 export interface EventPanelOptions {
-  onChoose: (index: number) => void;
+  /**
+   * The host takes the choice. Returning `false` means it was *not* accepted (stale stage, not
+   * actionable…): the panel then stays pressable instead of locking itself with
+   * 「選択を送信しました…」 and no action ever leaving (報告 172).
+   */
+  onChoose: (index: number) => boolean | void;
   onSkipFx?: () => void;
   /** ステージが閉じたとき（イベント終了）。演出の出し遅れを拾うための通知。 */
   onHide?: () => void;
@@ -73,6 +78,12 @@ export class EventPanel {
   private readonly cpuCue: HTMLElement;
   /** Name of the CPU whose event this is, or null for a human's event (drives the thinking cue). */
   private cpuActorName: string | null = null;
+  /**
+   * True from `show()` until `hide()`: the stage is presenting an event that still has to be
+   * resolved. The screen's adopted state lags a whole fx batch behind while the intro narration
+   * plays, so it must never decide whether this event is still live (報告 172).
+   */
+  private stageLive = false;
   /** No message-window line on screen while the stage is open. */
   private waiting = false;
   private readonly card: HTMLElement;
@@ -230,11 +241,21 @@ export class EventPanel {
     return this.open;
   }
 
+  /**
+   * True while the stage is presenting an unresolved event. The screen's adopted state can lag a
+   * whole fx batch behind (the intro narration), so the host must ask the stage rather than
+   * `GameScreen.state` whether a press is still valid.
+   */
+  get choiceLive(): boolean {
+    return this.open && this.stageLive && this.event !== null;
+  }
+
   show(event: GameEventDef, state: PublicState, playerName: string): void {
     this.event = event;
     this.state = state;
     this.chosen = false;
     this.open = true;
+    this.stageLive = true;
     // 前のイベントの紙面を引き継がない（表示前に切り替えるので白飛びしない）。
     const paperVariant = eventPaperVariant(event);
     this.el.dataset.paper = paperVariant;
@@ -274,6 +295,7 @@ export class EventPanel {
   hide(): void {
     const wasOpen = this.open;
     this.open = false;
+    this.stageLive = false;
     this.chosen = false;
     this.cpuActorName = null;
     this.waiting = false;
@@ -373,7 +395,9 @@ export class EventPanel {
       this.choicesSkipBtn.hidden = true;
       return;
     }
-    const phaseActive = state.phase.t === 'event';
+    // Liveness comes from the stage (`show` → `hide`), never from the adopted screen state:
+    // during the intro that state is still the phase before the event.
+    const phaseActive = this.stageLive;
     const waitingFx = this.fxPlaying && !this.chosen;
     const enabled = phaseActive && this.canAct && !this.chosen && (!waitingFx || this.earlyChoice);
     const actor = state.players[state.current];
@@ -475,9 +499,14 @@ export class EventPanel {
   /** 選択肢を確定する（クリックとタップ復旧の両方から呼ぶ）。 */
   private pickChoice(index: number): void {
     if (this.chosen || !this.choicesEnabled) return;
+    // Lock first so a second click in the same gesture cannot slip through, then unlock again if
+    // the host did not take it. Staying locked on a refused press used to make the stage
+    // permanently unpressable (the event never finished; 報告 172).
     this.chosen = true;
     this.refreshChoices();
-    this.options.onChoose(index);
+    if (this.options.onChoose(index) !== false) return;
+    this.chosen = false;
+    this.refreshChoices();
   }
 
   /**

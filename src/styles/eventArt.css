@@ -1723,3 +1723,72 @@
     --stage-w: min(1100px, 92vw, calc((100dvh - 478px) * 16 / 9));
   }
 }
+
+/* スマホ縦: 台詞ウィンドウの帯（下）に選択肢シートをはみ出させない。
+   シートは残りの高さでスクロールし、ナレーションの文が隠れない（報告 172e F5）。 */
+@media (max-width: 899px) and (min-height: 521px) {
+  .game-screen.event-open .event-panel .event-rail {
+    width: var(--stage-w);
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  /* シートはカードと同じ幅（--stage-w）に揃える。100vw 基準の幅だと rail から
+     はみ出し、右の縁取りが切れる（報告 172e 差し戻し 1）。 */
+  .game-screen.event-open .event-panel .event-rail .event-choice-area {
+    flex: 0 1 auto;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+}
+
+/* 高さの短いスマホ縦（〜740px）: 選択肢シートに 200px 以上を確保する（報告 172e 差し戻し 2）。
+   絵を縮め、題の余白を詰め、台詞ウィンドウの帯を実高に合わせてシートと台詞の間を空けない。 */
+@media (max-width: 899px) and (min-height: 521px) and (max-height: 800px) {
+  .event-panel,
+  .event-panel.is-compact {
+    --stage-msgwin: 112px;
+    gap: 6px;
+    padding-top: calc(6px + var(--safe-top));
+  }
+
+  /* 挿絵は幅いっぱいの 16:9 のまま高さだけを抑える（object-fit: contain で全体を保つ）。 */
+  .event-panel .event-hero,
+  .event-panel .event-hero:not(.no-image) {
+    max-height: 19vh;
+  }
+
+  .event-panel .event-ribbon {
+    padding: 2px 8px;
+    gap: 4px;
+  }
+
+  .event-panel .event-title {
+    padding: 2px 10px 0;
+    font-size: 17px;
+    line-height: 1.2;
+  }
+
+  .event-panel .event-meta {
+    margin: 2px 10px 2px;
+  }
+
+  .event-panel .event-meta-toggle {
+    min-height: 24px;
+    padding: 0 8px;
+  }
+
+  .game-screen.event-open:has(.msgwin:not([hidden])) .event-panel {
+    padding-bottom: calc(var(--stage-msgwin) + 2px);
+  }
+
+  .game-screen.event-open .event-panel .event-rail .event-choice-area {
+    padding: 6px 8px;
+  }
+}

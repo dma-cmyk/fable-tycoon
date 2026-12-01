@@ -34,8 +34,31 @@ export interface PreloadProgress {
 
 const POOL_LIMIT = 6;
 const IDLE_POOL_LIMIT = 4;
+/** 細い回線では idle の同時接続を半分にして、前景の画像・音声に帯域を譲る。 */
+const IDLE_POOL_LIMIT_CONSTRAINED = 2;
 const RETRIES = 2;
 const RETRY_DELAYS_MS = [320, 900];
+
+/** Network Information API の一部（Chromium / Android Chrome のみ）。 */
+interface ConnectionLike {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+const METERED_EFFECTIVE_TYPES: Record<string, true> = { 'slow-2g': true, '2g': true, '3g': true };
+
+/**
+ * 節約モード、または実効速度が 3G 以下のときは、idle 段のイベント絵（147 枚・約 20 MB）
+ * をまとめて取りに行かない。必要になった絵は `prefetchEventArt` と通常の `<img>` が
+ * そのとき取りに行き、既に暖まっていればキャッシュから使う（報告172f F4 追加）。
+ */
+export function constrainedNetwork(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const connection = (navigator as Navigator & { connection?: ConnectionLike }).connection;
+  if (!connection) return false;
+  if (connection.saveData === true) return true;
+  return connection.effectiveType !== undefined && METERED_EFFECTIVE_TYPES[connection.effectiveType] === true;
+}
 
 /** Shared image cache. `assets.ts` reads it so the map never re-fetches a preloaded file. */
 const images = new Map<string, HTMLImageElement>();
@@ -289,6 +312,7 @@ function startTier(tier: AssetTier): void {
   const state = tierState(tier);
   state.started = true;
   if (tier === 'map') fetchMapJson(state);
+  if (tier === 'idle') idleQueue.limit = constrainedNetwork() ? IDLE_POOL_LIMIT_CONSTRAINED : IDLE_POOL_LIMIT;
   pump(queueFor(tier));
 }
 
@@ -389,20 +413,29 @@ function idlePaths(): string[] {
     urls.push(`assets/chars/${character.id}_joy.webp`);
     urls.push(`assets/chars/${character.id}_sad.webp`);
   }
+  // `enqueue` resolves every path with `assetUrl`, so these keep their `assets/` prefix.
+  // Stripping it (the old bug) asked for `/realms/heaven.webp` instead of
+  // `/assets/realms/heaven.webp`: 40+ 404s a session, two retries each, and the decoded
+  // event art no longer matched `BIG_ART_PREFIX`, so 147 full bitmaps were kept in memory.
   for (const id of Object.keys(REALMS) as RealmId[]) {
-    urls.push(REALMS[id].background.replace(/^assets\//, ''));
+    urls.push(REALMS[id].background);
   }
+  // 節約モード / 3G 以下ではイベント絵 147 枚（約 20 MB）をまとめて取らない。
+  // 実際にそのイベントが起きたときは prefetchEventArt / <img> が取りに行く。
+  const skipEventArt = constrainedNetwork();
   for (const event of GAME_DATA.events) {
-    if (event.image) urls.push(event.image.replace(/^assets\//, ''));
+    if (!event.image) continue;
+    if (skipEventArt && event.image.startsWith('assets/events/')) continue;
+    urls.push(event.image);
   }
   // 取り立て屋の場面絵（報告168）。示談・没収の 2 枚は上のイベント表で入るので、
   // ここではルーレット・災害・善行・憑依のぶんだけを足す。
   for (const path of Object.values(PIPER_SCENE_IMAGE)) {
-    const rel = path.replace(/^assets\//, '');
-    if (!urls.includes(rel)) urls.push(rel);
+    if (skipEventArt && path.startsWith('assets/events/')) continue;
+    if (!urls.includes(path)) urls.push(path);
   }
   for (const npc of GAME_DATA.npcs) {
-    if (npc.sprite) urls.push(npc.sprite.replace(/^assets\//, ''));
+    if (npc.sprite) urls.push(npc.sprite);
   }
   for (const id of new Set(GAME_DATA.cities.map((city) => city.landmark).filter(Boolean) as string[])) {
     urls.push(`assets/landmarks/${id}.webp`);
@@ -428,6 +461,15 @@ const TIER_PATHS: Record<AssetTier, () => string[]> = {
   map: mapImagePaths,
   idle: idlePaths,
 };
+
+/**
+ * Public-relative asset paths the boot warmer queues for `tier`, before `assetUrl` resolves
+ * them. Exported for the regression test that every path names a file in `public/` (the idle
+ * tier once stripped `assets/` and asked for 40+ missing files on every session).
+ */
+export function assetPathsForTier(tier: AssetTier): string[] {
+  return TIER_PATHS[tier]();
+}
 
 let prepared = false;
 

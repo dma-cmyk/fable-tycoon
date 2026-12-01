@@ -21,6 +21,7 @@ import {
   INDUSTRY_TONE,
   playerColor,
 } from '../format';
+import { requestMapCityFocus } from './mapScreen';
 
 export interface CitySheetOptions {
   modal: ModalHost;
@@ -234,6 +235,21 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
           city.port ? h('span', { class: 'badge', text: '⚓ 港' }) : null,
           city.airport ? h('span', { class: 'badge', text: '✈️ 空港' }) : null,
           h('span', { class: 'badge', text: `物件 ${city.properties.length} 件` }),
+          destination
+            ? h('button', {
+                class: 'city-locate-map',
+                text: '🗺 地図で見る',
+                attrs: { type: 'button', 'aria-label': `世界地図で ${city.nameJa} の位置を見る` },
+                on: {
+                  click: () => {
+                    // シートを閉じてから、プレイヤーが押すのと同じ世界地図の入口へ渡す。
+                    // 手番にもフェーズにも触らないので、他人の手番中でも進行を止めない。
+                    modalHandle?.close();
+                    requestMapCityFocus(city.id);
+                  },
+                },
+              })
+            : null,
         ),
       ),
     );

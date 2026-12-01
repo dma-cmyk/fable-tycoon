@@ -25,7 +25,7 @@ const CHOICE_LABEL_SPEECH: Record<string, string> = {
 
 /** 見出しの読み上げ。英字・数字を含むタイトルだけ上書きする。 */
 const TITLE_SPEECH: Record<string, string> = {
-  'ai-bubble-again': 'エーアイバブル再来',
+  'ai-bubble-again': 'エーアイ投資熱、収益なき時価総額が先行',
   'crash-1929': 'ニューヨーク株が記録的急落、一時的調整論に疑問符',
   'bitcoin-pizza': '暗号資産で初の決済、ピザ二枚に一万ビットコイン',
   'zimbabwe-hyperinflation': '百兆ドル紙幣が登場、運賃支払いに不足',

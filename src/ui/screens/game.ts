@@ -101,6 +101,7 @@ import { openPlayerMenu, openPlayerRoster, type PlayerView } from '../components
 import { playEmoteVoice, resolveEmoteLines } from '../components/emotePlayback';
 import { ResultScreen } from './result';
 import { FxPlayer, type PlaybackControl } from '../fxPlayer';
+import { decideEventChoicePress } from '../eventChoiceFlow';
 import { FxDirector } from '../fx/fxDirector';
 import { createFxAnchors } from '../fx/fxAnchor';
 import { cashCue } from '../fx/fxMoney';
@@ -317,6 +318,12 @@ export class GameScreen implements ScreenHandle {
   private emptyBuyNudge: { cityId: string; timer: number } | null = null;
   /** Local/solo: a choice clicked while the intro lines played, sent once the fx queue drains. */
   private pendingEventChoice: number | null = null;
+  /**
+   * The update's own state while its event stage is open (the state the stage was opened with).
+   * The adopted `state` still belongs to the previous update during the intro narration, so the
+   * event readiness must not read it (報告 172).
+   */
+  private eventStageState: PublicState | null = null;
   private handoffResolve: (() => void) | null = null;
   private errandCutin: ErrandCutinHandle | null = null;
   /** イベントステージ中に来た寄り道カットイン（閉じてから出す）。 */
@@ -875,22 +882,35 @@ export class GameScreen implements ScreenHandle {
 
     this.eventPanel = new EventPanel({
       onChoose: (index) => {
-        if (!this.state || this.state.phase.t !== 'event') return;
+        const state = this.state;
+        if (!state || this.destroyed) return false;
+        const route = decideEventChoicePress({
+          stageLive: this.eventPanel.choiceLive,
+          interactive: this.interactiveNow(),
+          fxBusy: this.fxBusy,
+          online: this.session.mode === 'online',
+          actionPending: this.actionPending,
+          staleBoard: this.appliedGen !== this.latestGen,
+        });
+        if (route === 'refuse') return false;
         // このイベントを人間が選んだ、という印。タップ待ちはこれがある結果だけに許す
         // （自動適用イベントや CPU の選択で 20 秒止まらないように）。
         this.eventChosenByHuman = true;
-        if (this.interactiveNow()) {
+        if (route === 'send') {
           this.eventPanel.markChosen();
           this.sendAction({ t: 'choose', index });
-          return;
+          return true;
         }
         // ソロ/ローカル: 台詞の途中で選べる。残りを飛ばし、演出が終わり次第 choice を送る。
         // オンラインはホストの演出タイミングを崩さないよう従来どおり待たせる。
-        if (this.fxBusy && this.session.mode !== 'online') {
-          this.pendingEventChoice = index;
-          this.eventPanel.markChosen();
-          this.skipEventIntro();
-        }
+        // 判定は GameScreen.state ではなくステージ自身の状態（choiceLive）で行う:
+        // イベント導入のナレーション中は、採用済みの state がまだイベント前の
+        // フェーズ（choose_dest / turn_start など）のままで、state で弾くと押下が
+        // どこにも送られないまま「選択を送信しました…」で固まる（報告 172）。
+        this.pendingEventChoice = index;
+        this.eventPanel.markChosen();
+        this.skipEventIntro();
+        return true;
       },
       onSkipFx: () => this.skipEventIntro(),
       onHide: () => this.onEventStageClosed(),
@@ -1061,6 +1081,8 @@ export class GameScreen implements ScreenHandle {
         this.resolveHandoff();
         this.pendingPhaseEnd = null;
         this.pendingEventChoice = null;
+        // The forced adoption never sent the pressed choice: the stage must stay pressable.
+        this.eventPanel.resetChosen();
         this.map?.cancelAnimations(false);
         this.stopStepsCounter();
         this.transientMsgPending = false;
@@ -1383,6 +1405,7 @@ export class GameScreen implements ScreenHandle {
     this.latestDeadline = null;
     this.actionPending = false;
     this.pendingPhaseEnd = null;
+    this.pendingEventChoice = null;
     this.clearPendingTimer();
     this.eventPanel.resetChosen();
   }
@@ -3137,11 +3160,21 @@ export class GameScreen implements ScreenHandle {
     const pending = this.pendingEventChoice;
     if (pending === null) return false;
     const state = this.state;
-    if (!state || state.phase.t !== 'event') {
+    // The stage must still be on the event the choice belongs to. Anything else (a resync, a
+    // watchdog adoption, a newer event) has invalidated it: drop it and unlock the stage so it
+    // is never left with 「選択を送信しました…」 and no way to press again.
+    if (!state || state.phase.t !== 'event' || this.eventPanel.eventId !== state.phase.eventId) {
       this.pendingEventChoice = null;
+      this.eventPanel.resetChosen();
       return false;
     }
-    if (!this.interactiveNow()) return true;
+    if (!this.interactiveNow()) {
+      // The queue drained, so this is not "the intro is still playing": the seat moved on (turn
+      // timer / resync / another action). Drop it and unlock instead of holding the stage forever.
+      this.pendingEventChoice = null;
+      this.eventPanel.resetChosen();
+      return false;
+    }
     this.pendingEventChoice = null;
     this.eventPanel.markChosen();
     this.sendAction({ t: 'choose', index: pending });
@@ -3151,12 +3184,15 @@ export class GameScreen implements ScreenHandle {
   /** True when the event's choices may be pressed right now (local/solo allows an early pick). */
   private eventChoiceReady(state: PublicState): boolean {
     if (this.interactiveNow()) return true;
+    // While the stage is open it is the authority: the adopted `state` is still the previous
+    // update's during the intro narration, so it would say "not an event yet" (報告 172).
+    const stageState = this.eventPanel.isOpen && this.eventStageState ? this.eventStageState : state;
     return (
       !this.destroyed &&
       this.fxBusy &&
       this.session.mode !== 'online' &&
-      state.phase.t === 'event' &&
-      this.isActorMine(state) &&
+      stageState.phase.t === 'event' &&
+      this.isActorMine(stageState) &&
       !this.actionPending
     );
   }
@@ -3664,6 +3700,7 @@ export class GameScreen implements ScreenHandle {
    * （ゲーム画面の破棄時はトーストの保留だけ解除し、画面のないバナーは捨てる。）
    */
   private onEventStageClosed(): void {
+    this.eventStageState = null;
     this.flushPendingErrandCutin();
     this.app.toasts.release();
     if (this.destroyed) return;
@@ -5230,6 +5267,8 @@ export class GameScreen implements ScreenHandle {
   private openEventPanel(eventId: string, state: PublicState): void {
     const event = eventsById.get(eventId);
     if (!event) return;
+    // The stage shows this update's state, which is not adopted yet while the intro plays.
+    this.eventStageState = state;
     // A new stage must never inherit the previous event's stamp (resync / fast skips).
     this.eventResultCue?.close();
     this.eventResultCue = null;

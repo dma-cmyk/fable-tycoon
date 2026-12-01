@@ -306,13 +306,18 @@
       linear-gradient(180deg, rgba(5, 14, 34, 0.72) 0%, rgba(5, 14, 34, 0.12) 34%, rgba(5, 14, 34, 0.55) 76%, rgba(5, 14, 34, 0.82) 100%);
   }
 
+  /* Phone masthead: stretch the box between the plate's edges instead of centring it with a
+     transform. The logo-bob animation owns `transform`, and browsers without the `translate`
+     property ignore `translate: -50%`, which left `left: 50%` un-corrected and pushed the
+     masthead ~half a screen to the right (reported from a 375x667 phone). */
   .title-logo {
     top: calc(24px + var(--safe-top));
-    left: 50%;
+    left: 0;
+    right: 0;
     align-items: center;
-    transform: translateX(-50%) rotate(-1.5deg);
-    width: 100%;
-    padding: 0 12px;
+    transform: rotate(-1.5deg);
+    width: auto;
+    padding: 0 14px;
   }
 
   .logo-main {
@@ -472,6 +477,17 @@
 
   .title-footnote {
     display: none;
+  }
+}
+
+/* Portrait phones: lift the painted plate so the hero faces sit above the bottom menu,
+   which grows by a row when 「つづきから」 appears. The strip this leaves at the bottom of
+   the screen is behind the menu and the paper fade, so the plate's edge is not visible. */
+@media (max-width: 899px) and (min-height: 521px) {
+  .title-keyart {
+    top: -17%;
+    bottom: auto;
+    height: 100%;
   }
 }
 

@@ -89,7 +89,7 @@ describe('event speech: opening', () => {
   it('reads the headline first, then the fact, with the kind announced', () => {
     const event = withFactSpeech({
       id: 'ai-bubble-again',
-      title: 'AIバブル再来!?',
+      title: 'AI投資熱、収益なき時価総額が先行',
       kind: 'news',
       satireNote: 'x',
       weight: 1,
@@ -97,7 +97,7 @@ describe('event speech: opening', () => {
       effects: [{ op: 'cash', who: 'self', amount: 1 }],
     });
     const lines = eventOpeningSpeech(event);
-    expect(lines[0]).toBe('世界ニュース！エーアイバブル再来');
+    expect(lines[0]).toBe('世界ニュース！エーアイ投資熱、収益なき時価総額が先行');
     expect(lines[1]).toBe(event.factSpeech);
     // 半角の !? は全角にそろえる（VOICEVOX が読みやすい形）。
     expect(lines[0]).not.toMatch(/[!?]/);

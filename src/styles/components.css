@@ -1520,6 +1520,16 @@
   gap: 14px;
 }
 
+/* 情報ダイアログは .modal-panel の紙の額縁の中身。theme-paper.css は他の「ダイアログ」
+   と同じく内側にも額縁と内側の影を描くが、この要素は本文そのものなので二重になり、
+   角の飾りと内側の影が本文の左端・右端に重なって見出しや「あと N マス」が欠けて
+   見えていた（報告172f F3）。内側の額縁だけを外し、外側のモーダルに任せる。 */
+.paper .modal-body .info-dialog {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .info-section {
   padding-bottom: 10px;
   border-bottom: 1px dashed #ded3b8;
@@ -1934,6 +1944,35 @@
   background: rgba(255, 255, 255, 0.55);
   border-color: rgba(255, 255, 255, 0.85);
   color: #17355b;
+}
+
+/* 目的地シートの「地図で見る」（報告172f F7）。バッジ列に並ぶ小さな操作ボタン。 */
+.city-locate-map {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 34px;
+  padding: 3px 11px;
+  border: 1.5px solid #b8860b;
+  border-radius: 999px;
+  background: #fff8dc;
+  color: #5a3b00;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.city-locate-map:hover,
+.city-locate-map:focus-visible {
+  border-color: #7a5a00;
+  background: #ffefb0;
+}
+
+@media (max-width: 899px) {
+  .city-locate-map {
+    min-height: 44px;
+    padding: 6px 13px;
+  }
 }
 
 .city-monopoly {
@@ -2815,6 +2854,63 @@
   width: 100%;
   height: 32px;
   accent-color: #d99a00;
+}
+
+/* スマホの音量スライダーは高さ 32px だと親指で掴みにくい（報告172f F10）。
+   触れる高さを 44px に広げ、つまみも 28px にする。PC は従来の 32px のまま。 */
+@media (max-width: 899px) {
+  .range {
+    height: 44px;
+  }
+
+  .slider-row .range {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+
+  .slider-row .range::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      #d99a00 0 var(--range-fill, 50%),
+      #ded3b8 var(--range-fill, 50%) 100%
+    );
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+
+  .slider-row .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 28px;
+    height: 28px;
+    margin-top: -10px;
+    border: 2px solid #fffdf5;
+    border-radius: 50%;
+    background: #d99a00;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  .slider-row .range::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: #ded3b8;
+  }
+
+  .slider-row .range::-moz-range-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: #d99a00;
+  }
+
+  .slider-row .range::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border: 2px solid #fffdf5;
+    border-radius: 50%;
+    background: #d99a00;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
 }
 
 .settings-row {

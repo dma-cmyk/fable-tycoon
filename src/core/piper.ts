@@ -24,6 +24,7 @@ import {
 } from './economy';
 import { nodeForCity } from './graph';
 import { formatOku } from './formatMoney';
+import { EVENT_RESULT_LINES } from './eventSpeech';
 import { sayCharacterLine } from './speech';
 import { effectiveDistance, realmEntryNodeId } from './realm';
 import {
@@ -561,6 +562,9 @@ export function applyPiperDeal(
   if (!player) return 'rest';
   if (choiceIndex <= 0) {
     player.skipTurns += 1;
+    // 結果も声で読む（報告 172e）。「一回休みです。」は EVENT_RESULT_LINES.skipTurn として
+    // 既にクリップがあるので、無音の結果にしない。
+    fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.skipTurn });
     fx.push({ t: 'toast', text: `${player.name} は取り立て屋の要求を飲んで、この手番を休んだ。` });
     return 'rest';
   }

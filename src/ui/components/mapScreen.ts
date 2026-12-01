@@ -71,6 +71,25 @@ export interface MapScreenOptions {
   onRequestClose: () => void;
 }
 
+/** The live map screen, if the host has created one. */
+let activeScreen: MapScreen | null = null;
+/** City asked for while the map was still closed; consumed by the next `open()`. */
+let queuedCityFocus: string | null = null;
+
+/**
+ * 「地図で見る」から世界地図の都市へ飛ぶ（目的地ダイアログ。報告172f F7）。
+ * 地図が開いていればその場で寄せ、閉じていればプレイヤーが押すのと同じ HUD の
+ * 世界地図ボタンを押す。開いた直後はまだ地図のレイアウト前なので、open() が消費する。
+ */
+export function requestMapCityFocus(cityId: string): void {
+  if (activeScreen?.isOpen) {
+    activeScreen.focusCity(cityId);
+    return;
+  }
+  queuedCityFocus = cityId;
+  document.querySelector<HTMLButtonElement>('.hud-cmd-map')?.click();
+}
+
 export class MapScreen {
   readonly el: HTMLElement;
   private readonly options: MapScreenOptions;
@@ -104,6 +123,7 @@ export class MapScreen {
   private raf = 0;
   private opened = false;
   private searchFocusId: string | null = null;
+  private pendingCityFocus: string | null = null;
   private destroyed = false;
 
   constructor(options: MapScreenOptions) {
@@ -167,6 +187,25 @@ export class MapScreen {
     }
 
     this.playersHost = h('div', { class: 'map-screen-players', attrs: { 'aria-label': 'プレイヤーの位置' } });
+    // スマホ縦では横 1 列になる。2 枚目が途中で切れるだけでは横に続くことが分からないので、
+    // 移動先チップと同じ ‹ › のページ送りを添える（報告172f F8）。
+    const playersRow = h(
+      'div',
+      { class: 'map-screen-players-row' },
+      h('button', {
+        class: 'map-screen-player-page',
+        text: '‹',
+        attrs: { type: 'button', 'aria-label': '前のプレイヤー' },
+        on: { click: () => this.pagePlayers(-1) },
+      }),
+      this.playersHost,
+      h('button', {
+        class: 'map-screen-player-page',
+        text: '›',
+        attrs: { type: 'button', 'aria-label': '次のプレイヤー' },
+        on: { click: () => this.pagePlayers(1) },
+      }),
+    );
     this.statusEl = h('span', { class: 'map-screen-status', text: '' });
     this.closeButton = h(
       'button',
@@ -236,11 +275,12 @@ export class MapScreen {
           h('div', { class: 'map-screen-section-head' }, h('span', { text: '表示レイヤー' })),
           this.layersHost,
           h('div', { class: 'map-screen-section-head' }, h('span', { text: 'プレイヤー' })),
-          this.playersHost,
+          playersRow,
         ),
       ),
     );
     options.host.append(this.el);
+    activeScreen = this;
     this.syncTabUi();
   }
 
@@ -254,6 +294,10 @@ export class MapScreen {
 
   open(realm: MapViewId = 'world'): void {
     if (this.opened || this.destroyed) return;
+    if (queuedCityFocus !== null) {
+      this.pendingCityFocus = queuedCityFocus;
+      queuedCityFocus = null;
+    }
     this.opened = true;
     this.currentState = this.options.state();
     this.view = realm;
@@ -270,6 +314,7 @@ export class MapScreen {
       if (!this.opened) return;
       this.ensureMap();
       this.startMarkerLoop();
+      this.consumeCityFocus();
       this.closeButton.focus({ preventScroll: true });
     });
   }
@@ -285,6 +330,7 @@ export class MapScreen {
     this.markerHost.replaceChildren();
     this.el.hidden = true;
     this.searchResults.hidden = true;
+    this.pendingCityFocus = null;
     this.options.host.classList.remove('map-screen-open');
   }
 
@@ -292,6 +338,7 @@ export class MapScreen {
     this.close();
     this.destroyed = true;
     this.el.remove();
+    if (activeScreen === this) activeScreen = null;
   }
 
   update(state: PublicState): void {
@@ -303,6 +350,25 @@ export class MapScreen {
     this.rebuildMarkers();
     this.map?.setState(state);
     this.map && this.applyNativeLayers();
+  }
+
+  /** 目的地ダイアログの「地図で見る」から、その都市を地図の中央に寄せる。 */
+  focusCity(cityId: string): void {
+    if (this.destroyed) return;
+    if (!this.opened) {
+      this.pendingCityFocus = cityId;
+      return;
+    }
+    const city = citiesById.get(cityId);
+    if (!city) return;
+    this.ensureMap();
+    this.jumpToCity(city);
+  }
+
+  private consumeCityFocus(): void {
+    const cityId = this.pendingCityFocus;
+    this.pendingCityFocus = null;
+    if (cityId) this.focusCity(cityId);
   }
 
   private ensureMap(): void {
@@ -480,6 +546,12 @@ export class MapScreen {
     this.rebuildMarkers();
     this.map?.setView(realm);
     void this.map?.focusNode(node.id, { zoom: realm === 'world' ? 1.15 : 1, ms: 480 });
+  }
+
+  /** 横に並ぶプレイヤー行のページ送り（移動先チップと同じ 1 画面ぶん）。 */
+  private pagePlayers(direction: number): void {
+    const step = Math.max(180, this.playersHost.clientWidth * 0.88);
+    this.playersHost.scrollBy({ left: direction * step, behavior: 'smooth' });
   }
 
   private jumpToCity(city: City): void {

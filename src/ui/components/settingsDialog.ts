@@ -16,6 +16,11 @@ const VOLUME_ROWS: { kind: VolumeKind; label: string; icon: string }[] = [
   { kind: 'sfx', label: '効果音', icon: '✨' },
 ];
 
+/** Drives the mobile slider's painted track fill (see `.range` in styles/components.css). */
+function paintRange(slider: HTMLInputElement, value: number): void {
+  slider.style.setProperty('--range-fill', `${Math.max(0, Math.min(100, value))}%`);
+}
+
 export function openSettingsDialog(modal: ModalHost, session?: Session | null): void {
   const volumeBlock = h('div', { class: 'settings-block' });
   for (const row of VOLUME_ROWS) {
@@ -36,9 +41,13 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
           const next = Number(slider.value);
           Audio.setVolume(row.kind, next / 100);
           valueLabel.textContent = `${next}%`;
+          paintRange(slider, next);
         },
       },
     });
+    // スマホのスライダーは自前のトラックを描く（styles/components.css）。塗り分けの
+    // 割合を CSS 変数で渡す。PC のネイティブ表示では単に無視される。
+    paintRange(slider, value);
     volumeBlock.append(
       h(
         'div',

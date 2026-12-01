@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { GAME_DATA } from '../data/index';
 import { actorOf, createGame, cpuDecide, step } from '../core/engine';
 import { buildEndingTalk, ENDING_TALK } from '../core/endingTalk';
-import { allEventSpeechTexts } from '../core/eventSpeech';
+import { allEventSpeechTexts, EVENT_SPEECH_TABLES } from '../core/eventSpeech';
 import { HEADLINE_UNKNOWN_WHO, allHeadlineSpeeches, headlineFor, headlineSpeechOf } from '../core/headlineSpeech';
 import { piperNarrationTexts, piperVoiceLines } from '../core/piperLines';
 import type { Fx, GameState } from '../core/types';
@@ -26,6 +26,17 @@ const MANIFEST: Record<string, string> = JSON.parse(
 /** (voiceKey, 表示文) → manifest のハッシュ。gen-voice と同じ関数を使う。 */
 function clipMissing(voiceKey: string, text: string): boolean {
   return typeof MANIFEST[voiceHash(voiceKey, text)] !== 'string';
+}
+
+/**
+ * 文の「漢字の骨格」。数字（アラビア数字・漢数字）と英字・かなを落として比べる。
+ * 画面はアラビア数字・声は漢数字（報告169）という既存の読み替えを許しつつ、
+ * 題を別の文に差し替えてしまうような食い違い（読み上げ表の書き忘れ）だけを捕まえる。
+ */
+function kanjiCore(text: string): string {
+  return [...text]
+    .filter((ch) => /[\u3400-\u9fff]/.test(ch) && !/[〇零一二三四五六七八九十百千万億兆点]/.test(ch))
+    .join('');
 }
 
 function collectDataTexts(): { voiceKey: string; text: string; from: string }[] {
@@ -122,6 +133,48 @@ describe('voice coverage', () => {
     const problems = collectDataTexts()
       .filter(({ voiceKey, text }) => clipMissing(voiceKey, text))
       .map(({ voiceKey, text, from }) => `${from}: ${voiceKey} ${JSON.stringify(text)}`);
+    expect(problems).toEqual([]);
+  });
+
+  // イベントの題は画面（アラビア数字）と声（漢数字）で表記が違うが、文そのものは同じでなければ
+  // ならない。読み上げ表を書き忘れて題を差し替えたまま（例: 旧題の「エーアイバブル再来」）に
+  // なると、画面の見出しと声が別の話になる。
+  it('keeps every spoken event title the same sentence as the displayed title', () => {
+    const mismatches: string[] = [];
+    for (const [id, speech] of Object.entries(EVENT_SPEECH_TABLES.title)) {
+      const event = GAME_DATA.events.find((candidate) => candidate.id === id);
+      if (!event) continue;
+      if (kanjiCore(event.title) !== kanjiCore(speech)) {
+        mismatches.push(`${id}: display ${JSON.stringify(event.title)} / speech ${JSON.stringify(speech)}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  // イベント画面には題と選択肢が必ず出る。題と各選択肢の文は、どれかのナレーションで読まれて
+  // いなければならない（コード定義の取り立て屋イベントは通常の開幕 say を通らないため、
+  // 専用のナレーションで読む）。
+  it('voices every event title and choice label the stage shows', () => {
+    const narrated = [
+      ...allEventSpeechTexts(GAME_DATA.events),
+      ...piperNarrationTexts(),
+      ...allNarrationTexts(GAME_DATA.cities),
+      ...allHeadlineSpeeches(),
+    ].map(kanjiCore);
+    const problems: string[] = [];
+    for (const event of GAME_DATA.events) {
+      const title = kanjiCore(event.title);
+      if (title !== '' && !narrated.some((text) => text.includes(title))) {
+        problems.push(`title ${event.id}: ${JSON.stringify(event.title)}`);
+      }
+      for (const choice of event.choices ?? []) {
+        // 「休む（1回休み）」の括弧書きは補足なので、ラベルの本体だけを照合する。
+        const label = kanjiCore(choice.label.split(/[（(]/)[0]);
+        if (label !== '' && !narrated.some((text) => text.includes(label))) {
+          problems.push(`choice ${event.id}: ${JSON.stringify(choice.label)}`);
+        }
+      }
+    }
     expect(problems).toEqual([]);
   });
 

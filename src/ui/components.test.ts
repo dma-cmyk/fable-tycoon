@@ -310,6 +310,37 @@ describe('UI component regression tests', () => {
     win.destroy();
   });
 
+  it('MessageWindow keeps one line’s voice playing across its pages (報告 172e)', () => {
+    const cut = vi.fn();
+    const win = new MessageWindow({ speed: () => 8 });
+    // One long line = several pages, one clip. The clip must survive every inner page turn.
+    const done = win.show({
+      speaker: 'narrator',
+      name: 'ナレーター',
+      text: 'あ'.repeat(400),
+      speed: 8,
+      readFloor: { perCharMs: 167, minMs: 1500 },
+      voiceDone: new Promise<void>(() => undefined),
+      voiceStarted: () => true,
+      onHoldCut: cut,
+    });
+    const pager = win.el.querySelector('.msgwin-pager') as unknown as FakeElement;
+    expect(pager.textContent).toMatch(/^1\/\d+$/);
+    const total = Number(pager.textContent.split('/')[1]);
+    expect(total).toBeGreaterThan(1);
+    for (let page = 2; page <= total; page += 1) {
+      win.advance();
+      // A page turn is still the same line: its voice must not be cut here.
+      expect(cut).not.toHaveBeenCalled();
+      expect(pager.textContent).toBe(`${page}/${total}`);
+    }
+    // Leaving the last page is the only automatic advance that cuts a still-speaking line.
+    win.advance();
+    expect(cut).toHaveBeenCalledTimes(1);
+    void done;
+    win.destroy();
+  });
+
   it('ShopDialog preserves scroll position and updates remaining card count in heading and speech (#8, #9)', () => {
     const created = createGame(GAME_DATA, {
       years: 1,
@@ -418,6 +449,83 @@ describe('UI component regression tests', () => {
 
     unlockedChoices[0].click();
     expect(onChoose).toHaveBeenCalledWith(0);
+  });
+
+  it('EventPanel stays pressable when the host refuses the press (報告 172: no dead 「選択を送信しました」)', () => {
+    // ナレーション中に押したとき、GameScreen.state はまだイベント前のフェーズなので
+    // ホストは受け取れないことがある。パネルが先に chosen を立てたまま戻さないと、
+    // 選択肢が二度と押せずイベントが完了しなくなる（再読み込みが必要だった不具合）。
+    const onChoose = vi.fn(() => false);
+    const panel = new EventPanel({ onChoose });
+    const eventDef = GAME_DATA.events.find((e) => (e.choices?.length ?? 0) >= 2) as GameEventDef;
+    const created = createGame(GAME_DATA, {
+      years: 1,
+      seed: 12,
+      players: [
+        { name: 'あなた', characterId: 'momotaro', isCpu: false },
+        { name: 'CPU', characterId: 'aladdin', isCpu: true, cpuLevel: 1 },
+      ],
+    });
+    const eventState = {
+      ...created.state,
+      phase: { t: 'event', eventId: eventDef.id },
+      activeEventId: eventDef.id,
+    } as unknown as PublicState;
+
+    panel.show(eventDef, eventState, 'あなた');
+    panel.setState(eventState, true, { fxPlaying: true, isMine: true, earlyChoice: true });
+
+    const root = panel.el as unknown as FakeElement;
+    const choices = root.querySelectorAll('.event-choice');
+    expect(choices.length).toBeGreaterThanOrEqual(2);
+    expect(choices.every((btn) => !btn.disabled)).toBe(true);
+
+    choices[0].click();
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    // The refused press must not latch the stage: same buttons, pressable again, no "sent" note.
+    expect(choices.every((btn) => !btn.disabled)).toBe(true);
+    expect(root.querySelector('.event-choices-note')?.textContent ?? '').not.toContain('選択を送信しました');
+
+    choices[0].click();
+    expect(onChoose).toHaveBeenCalledTimes(2);
+    expect(onChoose).toHaveBeenLastCalledWith(0);
+  });
+
+  it('EventPanel.choiceLive follows the stage (show → hide), not the screen.adopted phase', () => {
+    const panel = new EventPanel({ onChoose: () => false });
+    const eventDef = GAME_DATA.events.find((e) => (e.choices?.length ?? 0) >= 2) as GameEventDef;
+    const created = createGame(GAME_DATA, {
+      years: 1,
+      seed: 12,
+      players: [
+        { name: 'あなた', characterId: 'momotaro', isCpu: false },
+        { name: 'CPU', characterId: 'aladdin', isCpu: true, cpuLevel: 1 },
+      ],
+    });
+    const eventState = {
+      ...created.state,
+      phase: { t: 'event', eventId: eventDef.id },
+      activeEventId: eventDef.id,
+    } as unknown as PublicState;
+
+    panel.show(eventDef, eventState, 'あなた');
+    panel.setState(eventState, true, { fxPlaying: true, isMine: true, earlyChoice: true });
+    expect(panel.choiceLive).toBe(true);
+
+    // The screen adopts the pre-event phase while the intro fx still play: the stage is still the
+    // live event, so a press must not be refused.
+    panel.setState({ ...eventState, phase: { t: 'turn_start' }, activeEventId: null } as unknown as PublicState, true, {
+      fxPlaying: true,
+      isMine: true,
+      earlyChoice: true,
+    });
+    expect(panel.choiceLive).toBe(true);
+    const root = panel.el as unknown as FakeElement;
+    expect(root.querySelectorAll('.event-choice').every((btn) => !btn.disabled)).toBe(true);
+
+    // Only closing the stage invalidates it.
+    panel.hide();
+    expect(panel.choiceLive).toBe(false);
   });
 
   it('EventPanel shows the placeholder hero without breaking when an event image is not yet generated', () => {

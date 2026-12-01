@@ -885,15 +885,17 @@
   bottom: calc(102px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 78;
-  padding: 4px 12px;
+  padding: 6px 14px;
   border-radius: 99px;
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
-  background: rgba(3, 10, 25, 0.68);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(3, 10, 25, 0.86);
   color: #fff;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
   pointer-events: none;
-  animation: skip-pulse 1.4s ease-in-out infinite;
+  animation: skip-pulse 1.6s ease-in-out infinite;
 }
 
 .skip-hint[hidden] {
@@ -902,7 +904,7 @@
 
 @keyframes skip-pulse {
   50% {
-    opacity: 0.5;
+    opacity: 0.72;
   }
 }
 
@@ -1001,6 +1003,14 @@
 
 .game-loading[hidden] {
   display: none;
+}
+
+/* 読み込みの膜が出ている間は、下の操作系を「押せそう」に見せない（報告 172e F12）。
+   膜は入力も横取りするので、押せないボタンを見せない。 */
+.game-screen:has(.game-loading:not([hidden])) .game-bottom-bar,
+.game-screen:has(.game-loading:not([hidden])) .portrait-area,
+.game-screen:has(.game-loading:not([hidden])) .skip-hint {
+  visibility: hidden;
 }
 
 .game-loading .loading-text {

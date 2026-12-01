@@ -438,6 +438,18 @@
 
 /* ---------------------------------------------------------------- players */
 
+.map-screen-players-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* ページ送りはスマホ幅でだけ出す（PC は縦一覧なので不要）。 */
+.map-screen-player-page {
+  display: none;
+}
+
 .map-screen-players {
   display: flex;
   flex-direction: column;
@@ -610,15 +622,61 @@
     font-size: 9.5px;
   }
 
+  /* 横スクロールは 2 枚目で切れて「続きがある」と分からなかった（報告172f F8）。
+     移動先チップと同じ ‹ › のページ送りを添え、2 枚目が途中で見える幅は保つ。 */
+  .map-screen-players-row {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .map-screen-player-page {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+    /* 濃紺の地図では白、紙テーマではインク色を継ぐ（theme-paper.css の .map-screen color）。 */
+    border: 1.5px solid color-mix(in srgb, currentColor 32%, transparent);
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    color: inherit;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .map-screen-player-page:hover,
+  .map-screen-player-page:focus-visible {
+    border-color: color-mix(in srgb, currentColor 60%, transparent);
+    background: color-mix(in srgb, currentColor 16%, transparent);
+  }
+
   .map-screen-players {
+    flex: 1 1 auto;
     flex-direction: row;
     overflow-x: auto;
+    min-width: 0;
     padding-bottom: 2px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .map-screen-players::-webkit-scrollbar {
+    display: none;
   }
 
   .map-screen-player {
     flex: 0 0 auto;
     min-width: 210px;
+    scroll-snap-align: start;
+  }
+
+  /* レイヤーボタンは 34px で指には小さかった（報告172f F9）。 */
+  .map-screen-layer {
+    min-height: 44px;
+    padding: 4px 11px;
   }
 
   .map-screen-search-input {
@@ -684,7 +742,16 @@
     text-align: left;
   }
 
+  .map-screen-players-row {
+    flex-direction: column;
+  }
+
+  .map-screen-player-page {
+    display: none;
+  }
+
   .map-screen-players {
+    display: flex;
     flex-direction: column;
     overflow: visible;
   }
