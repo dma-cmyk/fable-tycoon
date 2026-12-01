@@ -4162,14 +4162,19 @@
     touch-action: manipulation;
   }
 
-  .catalog-list {
-    max-height: none;
-  }
-
+  .catalog-list,
   .target-list,
   .discard-list,
   .sell-list {
+    /* With the height cap removed these lists are no longer scrollers. Keeping
+       `overflow-y: auto` + `overscroll-behavior: contain` makes the browser treat
+       each as a scroll container whose chain is contained: the modal body below
+       never receives the drag and the list looks frozen on touch (report 171).
+       Hand the scroll back to .modal-body, which is the real mobile scroller. */
     max-height: none;
+    overflow-y: visible;
+    overscroll-behavior: auto;
+    touch-action: auto;
   }
 }
 /* Placeholder slot while a portrait is still in the preload queue: a soft silhouette on the
