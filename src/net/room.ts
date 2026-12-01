@@ -26,12 +26,13 @@ import {
 import { COMM, MAX_SEATS, PROTOCOL_VERSION } from './protocol';
 import {
   createDramaLedger,
+  HOST_BUDGET_LEVEL,
   paceUpdate,
   routineFxDuration,
   type CompactDramaKind,
   type DramaLedger,
   type FxPacingContext,
-  type FxTempoLevel,
+  type FxPacingLevel,
 } from '../core/fxPacing';
 import type {
   AllowedYears,
@@ -89,12 +90,12 @@ export interface RoomDeps {
    */
   endGamePolicy?: 'host' | 'any-human';
   /**
-   * 「演出の長さ」 the room budgets CPU-only drama for. Online hosts keep `calm`: the nominal
-   * DESIGN length is the upper bound every client's setting can only shorten (see
-   * `src/core/fxPacing.ts`). A local room binds the local player's live setting so the solo
-   * game does not idle after a compact beat.
+   * テンポ tier the room schedules CPU actions with. Online hosts keep `HOST_BUDGET_LEVEL`: the
+   * legacy room timing is the upper bound every client's setting can only shorten (see
+   * `src/core/fxPacing.ts`). A local room binds the local player's live setting, so a じっくり
+   * solo game does not fire the next CPU action before this device has shown the last one.
    */
-  tempoLevel?: FxTempoLevel | (() => FxTempoLevel);
+  tempoLevel?: FxPacingLevel | (() => FxPacingLevel);
 }
 
 /** CPU / autoplay pacing (DESIGN §4). */
@@ -355,9 +356,9 @@ export class RoomController {
     return typeof value === 'function' ? value() : (value ?? 1);
   }
 
-  private get tempoLevel(): FxTempoLevel {
+  private get tempoLevel(): FxPacingLevel {
     const value = this.deps.tempoLevel;
-    return typeof value === 'function' ? value() : (value ?? 'calm');
+    return typeof value === 'function' ? value() : (value ?? HOST_BUDGET_LEVEL);
   }
 
   private get catchUpCapMs(): number {

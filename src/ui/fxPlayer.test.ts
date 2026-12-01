@@ -539,3 +539,126 @@ describe('FxPlayer backlog cut-in', () => {
     player.destroy();
   });
 });
+
+describe('FxPlayer テンポ (じっくり)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const cpuState = {
+    current: 1,
+    players: [
+      { id: 0, isCpu: false },
+      { id: 1, isCpu: true },
+    ],
+  } as unknown as PublicState;
+
+  it('never applies the automatic 2x catch-up in じっくり, while 標準 still does', async () => {
+    vi.useFakeTimers();
+    const play = async (pacing: 'calm' | 'standard'): Promise<number[]> => {
+      const speeds: number[] = [];
+      const player = new FxPlayer({
+        settings: () => ({ ...settings, fxSpeed: 1, pacing }),
+        handleFx: (_fx, _state, control) => {
+          speeds.push(control.speed);
+          return control.wait(100);
+        },
+        applyState: () => undefined,
+        setBusy: () => undefined,
+        setSkippable: () => undefined,
+        onQueueChange: () => undefined,
+      });
+      for (const seq of [1, 2, 3]) {
+        player.enqueue({ seq, fx: [{ t: 'toast', text: 'x' }], state: cpuState, deadline: null, gen: 1 });
+      }
+      await vi.advanceTimersByTimeAsync(500);
+      player.destroy();
+      return speeds;
+    };
+    // The head starts before the queue builds; the second update then has one waiting behind it,
+    // which is exactly the old auto-2x window. じっくり stays at 1x for every one of them.
+    expect(await play('standard')).toEqual([1, 2, 1]);
+    expect(await play('calm')).toEqual([1, 1, 1]);
+  });
+
+  it('keeps every queued じっくり update instead of collapsing to the newest', async () => {
+    vi.useFakeTimers();
+    const play = async (pacing: 'calm' | 'standard'): Promise<number[]> => {
+      const applied: number[] = [];
+      const player = new FxPlayer({
+        settings: () => ({ ...settings, fxSpeed: 1, pacing }),
+        handleFx: (_fx, _state, control) => control.wait(100),
+        applyState: (_state, _deadline, seq) => applied.push(seq),
+        setBusy: () => undefined,
+        setSkippable: () => undefined,
+        onQueueChange: () => undefined,
+      });
+      for (const seq of [1, 2, 3, 4]) {
+        player.enqueue({ seq, fx: [{ t: 'toast', text: 'x' }], state: cpuState, deadline: null, gen: 1 });
+      }
+      await vi.advanceTimersByTimeAsync(2000);
+      player.destroy();
+      return applied;
+    };
+    // 標準 still jumps to the newest state when it falls this far behind (unchanged).
+    expect(await play('standard')).toEqual([1, 4]);
+    // じっくり must not drop a turn the player has not seen.
+    expect(await play('calm')).toEqual([1, 2, 3, 4]);
+  });
+
+  it('holds a じっくり turn change longer than the nominal wait', async () => {
+    vi.useFakeTimers();
+    let done = false;
+    const player = new FxPlayer({
+      settings: () => ({ ...settings, fxSpeed: 1, pacing: 'calm' }),
+      handleFx: async (_fx, _state, control) => {
+        await control.wait(FX_MS.turn);
+        done = true;
+      },
+      applyState: () => undefined,
+      setBusy: () => undefined,
+      setSkippable: () => undefined,
+      onQueueChange: () => undefined,
+    });
+    player.enqueue({ seq: 1, fx: [{ t: 'turn', playerId: 0 }], state: cpuState, deadline: null, gen: 1 });
+    await vi.advanceTimersByTimeAsync(FX_MS.turn + 40);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(Math.round(FX_MS.turn * 0.7));
+    expect(done).toBe(true);
+    player.destroy();
+  });
+
+  it('caps an online じっくり client at the room budget (never slower than the host)', async () => {
+    vi.useFakeTimers();
+    const speeds = async (online: boolean): Promise<number[]> => {
+      const seen: number[] = [];
+      const player = new FxPlayer({
+        settings: () => ({ ...settings, fxSpeed: 1, pacing: 'calm' }),
+        tempoLevel: () => (online ? 'room' : 'calm'),
+        handleFx: (_fx, _state, control) => {
+          seen.push(control.speed);
+          return control.wait(10);
+        },
+        applyState: () => undefined,
+        setBusy: () => undefined,
+        setSkippable: () => undefined,
+        onQueueChange: () => undefined,
+      });
+      player.enqueue({
+        seq: 1,
+        fx: [
+          { t: 'turn', playerId: 1 },
+          { t: 'dice', values: [2] },
+        ],
+        state: cpuState,
+        deadline: null,
+        gen: 1,
+      });
+      await vi.advanceTimersByTimeAsync(200);
+      player.destroy();
+      return seen;
+    };
+    // Local: じっくり plays the CPU turn at its own speed.
+    expect(await speeds(false)).toEqual([1, 1]);
+    // Online: the room's legacy budget is the floor (old 3x), so this device cannot overrun it.
+    expect(await speeds(true)).toEqual([3, 3]);
+  });
+});

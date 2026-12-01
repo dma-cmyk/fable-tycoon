@@ -113,14 +113,15 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
     );
   }
 
-  // 「演出の長さ」: only CPU-only beats are condensed, and only on this device. じっくり keeps
-  // every cut-in at its old length, 標準 shortens CPU-only ones, さくさく shortens them further.
+  // テンポ: じっくり shows every CPU action at its own speed, without the automatic 2x catch-up,
+  // and holds turn changes / cash a little longer. 標準 and さくさく keep their old speed.
+  // An online room caps じっくり at the room's own tempo (see `playbackTempoLevel`).
   const PACING_CHOICES = [
-    { value: 'calm', label: 'じっくり', note: '今までどおり' },
-    { value: 'standard', label: '標準', note: 'CPU だけの演出を短く' },
-    { value: 'brisk', label: 'さくさく', note: 'もっと短く' },
+    { value: 'calm', label: 'じっくり', note: 'CPU の手番もゆっくり・自動 2 倍速なし' },
+    { value: 'standard', label: '標準', note: '今までどおり' },
+    { value: 'brisk', label: 'さくさく', note: 'CPU だけの演出をさらに短く' },
   ] as const;
-  const pacingSeg = h('div', { class: 'seg', attrs: { role: 'group', 'aria-label': '演出の長さ' } });
+  const pacingSeg = h('div', { class: 'seg', attrs: { role: 'group', 'aria-label': 'テンポ' } });
   for (const choice of PACING_CHOICES) {
     pacingSeg.append(
       h('button', {
@@ -238,7 +239,10 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         'div',
         { class: 'settings-row-text' },
         h('span', { class: 'settings-row-title', text: '演出速度' }),
-        h('span', { class: 'settings-row-desc', text: 'サイコロ・移動・台詞のテンポ。待ちがたまったら自動で 2 倍速。' }),
+        h('span', {
+          class: 'settings-row-desc',
+          text: 'サイコロ・移動・台詞の速さ。待ちがたまると自動で 2 倍速（じっくりは除く）。',
+        }),
       ),
       speedSeg,
     ),
@@ -248,10 +252,10 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
       h(
         'div',
         { class: 'settings-row-text' },
-        h('span', { class: 'settings-row-title', text: '演出の長さ' }),
+        h('span', { class: 'settings-row-title', text: 'テンポ' }),
         h('span', {
           class: 'settings-row-desc',
-          text: 'CPU だけの固有技・買収の見せ方。あなたが関わる演出の長さは変わりません。',
+          text: 'CPU の手番と台詞の送りかた。じっくりは 1 手ずつ声の終わりまで。標準・さくさくは今までどおり。オンラインは部屋のテンポ優先。',
         }),
       ),
       pacingSeg,

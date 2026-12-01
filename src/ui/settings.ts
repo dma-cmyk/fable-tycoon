@@ -12,8 +12,9 @@ export interface UiSettings {
   /** Prefer calmer UI motion. OS prefers-reduced-motion is honored on top of this. */
   reducedMotion: boolean;
   /**
-   * 「演出の長さ」: how much CPU-only drama is condensed. Client presentation only — the host's
-   * budget stays the upper bound (see `src/core/fxPacing.ts`), so changing it never desyncs a room.
+   * テンポ: how CPU turns, lines and the beats between them are presented. `calm` (じっくり) never
+   * speeds a CPU up and turns the 2x catch-up off; 標準/さくさく keep their old speed. Local rooms
+   * bind it on both sides; an online room caps calm at its own budget (see `src/core/fxPacing.ts`).
    * Absent = 標準.
    */
   pacing?: FxTempoLevel;
@@ -143,7 +144,7 @@ export function effectiveFxSpeed(): FxSpeed {
   return urlFxSpeed() ?? uiSettings().fxSpeed;
 }
 
-/** 「演出の長さ」 with the default filled in. */
+/** テンポ with the default filled in. */
 export function effectiveTempoLevel(): FxTempoLevel {
   return uiSettings().pacing ?? DEFAULT_TEMPO_LEVEL;
 }

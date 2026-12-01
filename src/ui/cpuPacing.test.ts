@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { PublicState } from '../core/engine';
 import type { Fx, LineKey } from '../core/types';
 import {
-  CPU_ROUTINE_BOOST,
   CpuTurnPacer,
   isRoutineCpuFx,
   isRoutineCpuSay,
@@ -92,6 +91,19 @@ describe('CPU pacing classification', () => {
 });
 
 describe('CpuTurnPacer', () => {
+  it('never speeds up a CPU in じっくり, while 標準 and さくさく keep their boosts', () => {
+    const pacer = new CpuTurnPacer();
+    expect(pacer.speedFor({ t: 'turn', playerId: 1 }, state, { level: 'calm' })).toBe(1);
+    expect(pacer.speedFor({ t: 'dice', values: [2] }, state, { level: 'calm' })).toBe(1);
+    expect(pacer.speedFor({ t: 'move', playerId: 1, path: ['a'] }, state, { level: 'calm' })).toBe(1);
+    expect(pacer.speedFor({ t: 'cash', playerId: 1, delta: 12, reason: '青マス' }, state, { level: 'calm' })).toBe(1);
+    expect(pacer.speedFor({ t: 'say', speaker: 'self', playerId: 1, text: 'x', lineKey: 'turn' }, state, { level: 'calm' })).toBe(1);
+    // 標準 / さくさく / the online room tier are untouched.
+    expect(pacer.speedFor({ t: 'turn', playerId: 1 }, state, { level: 'standard' })).toBe(ROUTINE_BOOST.standard);
+    expect(pacer.speedFor({ t: 'turn', playerId: 1 }, state, { level: 'brisk' })).toBe(ROUTINE_BOOST.brisk);
+    expect(pacer.speedFor({ t: 'turn', playerId: 1 }, state, { level: 'room' })).toBe(ROUTINE_BOOST.room);
+  });
+
   it('tracks the turn actor and returns the boost', () => {
     const pacer = new CpuTurnPacer();
     // 標準 (default) is one notch above the old ×3 baseline.
@@ -101,8 +113,8 @@ describe('CpuTurnPacer', () => {
     expect(pacer.speedFor({ t: 'goal', playerId: 1, cityId: 'x', bonus: 1 }, state)).toBe(1);
     // The next update may start without a fresh `turn` fx: the actor persists.
     expect(pacer.speedFor({ t: 'move', playerId: 1, path: ['a'] }, state)).toBe(ROUTINE_BOOST.standard);
-    // じっくり = 今までどおり.
-    expect(pacer.speedFor({ t: 'dice', values: [2] }, state, { level: 'calm' })).toBe(CPU_ROUTINE_BOOST);
+    // じっくり = CPU の日常も等速（何をしたか目で追える長さ）。
+    expect(pacer.speedFor({ t: 'dice', values: [2] }, state, { level: 'calm' })).toBe(1);
     expect(pacer.speedFor({ t: 'turn', playerId: 0 }, state)).toBe(1);
     expect(pacer.actorSeat).toBe(0);
     pacer.reset();

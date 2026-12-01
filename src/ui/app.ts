@@ -13,7 +13,7 @@ import {
 import type { Session } from '../net/session-types';
 import { h, ModalHost, ToastHost } from './dom';
 import { resetHorizontalScroll, watchHorizontalScroll } from './scrollGuard';
-import { effectiveFxSpeed, uiSettings } from './settings';
+import { effectiveFxSpeed, effectiveTempoLevel } from './settings';
 import { applyMotionPreference } from './motion';
 import { TitleScreen } from './screens/title';
 import { SetupScreen } from './screens/setup';
@@ -221,7 +221,7 @@ export class App {
         ...setup,
         editorial: this.editorial.localHook(),
         getSpeed: () => effectiveFxSpeed(),
-        getTempoLevel: () => uiSettings().pacing ?? 'standard',
+        getTempoLevel: () => effectiveTempoLevel(),
       });
       this.lastLocalSetup = setup;
       this.session = session;
@@ -237,7 +237,7 @@ export class App {
         saveId,
         editorial: this.editorial.localHook(),
         getSpeed: () => effectiveFxSpeed(),
-        getTempoLevel: () => uiSettings().pacing ?? 'standard',
+        getTempoLevel: () => effectiveTempoLevel(),
       });
       if (!session) {
         this.toasts.show(localSaveIssue() ?? '保存されたゲームが見つかりませんでした', 'bad', 6000);

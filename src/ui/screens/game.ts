@@ -77,6 +77,7 @@ import { openOwnedDialog } from '../components/ownedDialog';
 import { openPropertyCatalog } from '../components/propertyCatalog';
 import { openInfoDialog, type NewsLogEntry } from '../components/infoDialog';
 import { GameLog } from '../gameLog';
+import { TurnDigest } from '../components/turnDigest';
 import { openSquareLegendDialog } from '../components/squareLegend';
 import { openYearEndDialog, type YearEndHandle } from '../components/yearEndDialog';
 import { openShopDialog, type ShopHandle } from '../components/shopDialog';
@@ -132,6 +133,8 @@ import {
   eventVoiceTailMs,
   isEventUpdate,
   SAY_VOICE_TAIL_MS,
+  CALM_SAY_TAIL_MS,
+  playbackTempoLevel,
   sayHoldMs,
 } from '../cpuPacing';
 import { cityMoveInfo, moveChipPriceLabel, safeMoveRecommendation, shopCardPriceLabel, shopCardPriceInfo, type CityMoveInfo } from '../moveChipInfo';
@@ -231,6 +234,10 @@ export class GameScreen implements ScreenHandle {
     data: GAME_DATA,
     localSeats: () => this.myPlayerIds(),
   });
+  /** 「直前の手番」: the last finished turn's action lines, from `gameLog` verbatim. */
+  private readonly turnDigest = new TurnDigest();
+  private lastPresentedTurn: number | null = null;
+  private digestCursorId = 0;
   private readonly newsLog: NewsLogEntry[] = [];
   private readonly rankBubbles = new Map<number, { text: string; expires: number }>();
   private citySheet: CitySheetHandle | null = null;
@@ -1033,6 +1040,7 @@ export class GameScreen implements ScreenHandle {
       this.rankingHost,
       this.portraitHost,
       this.msgWindow.el,
+      this.turnDigest.el,
       this.moneyHost,
       this.bottomBar,
       this.eventPanel.el,
@@ -1061,6 +1069,9 @@ export class GameScreen implements ScreenHandle {
 
     this.fxPlayer = new FxPlayer({
       settings: () => effectiveUiSettings(),
+      // オンラインでは部屋の時間割り（ホストの上限）より遅くはできないので、じっくりは
+      // 部屋のテンポで再生する。ローカルはホストもこの端末なので、そのまま設定を使う。
+      tempoLevel: () => this.playbackTempo(),
       handleFx: (fx, state, control) => this.handleFx(fx, state, control),
       applyState: (state, deadline, seq, gen) => this.applyState(state, deadline, seq, false, gen),
       setBusy: (busy) => {
@@ -1577,6 +1588,9 @@ export class GameScreen implements ScreenHandle {
         this.clearPendingTimer();
         this.endingTalkPlayed = false;
         this.gameLog.markResume(msg.state);
+        this.turnDigest.clear();
+        this.lastPresentedTurn = null;
+        this.digestCursorId = 0;
         this.applyState(msg.state, msg.deadline, msg.seq, true, gen);
         this.eventPanel.resetChosen();
         break;
@@ -1729,6 +1743,8 @@ export class GameScreen implements ScreenHandle {
     this.prefetchActiveEventArt(state);
     const previousYear = this.state?.year;
     this.state = state;
+    this.turnDigest.setOwnTurn(state.phase.t !== 'game_over' && this.myPlayerIds().includes(state.current));
+    if (state.phase.t === 'game_over') this.turnDigest.clear();
     const pendingTimer = this.pendingTurnTimer && this.pendingTurnTimer.seq === seq ? this.pendingTurnTimer : null;
     if (pendingTimer) this.pendingTurnTimer = null;
     if (gen === this.latestGen && seq < this.latestSeq) {
@@ -1856,6 +1872,41 @@ export class GameScreen implements ScreenHandle {
       'is-mine',
       mine && state.phase.t !== 'game_over',
     );
+  }
+
+  /** The tier this device actually plays at (an online じっくり is capped at the room tempo). */
+  private playbackTempo() {
+    return playbackTempoLevel(effectiveTempoLevel(), this.session.mode === 'online');
+  }
+
+  /**
+   * The previous seat's turn just left the screen. Keep its action rows (never the dialogue rows,
+   * which the message window already showed) at the screen edge while the next turn — often the
+   * player's own — begins. Text is the `GameLog` line verbatim, so the summary never invents a
+   * second wording for the same event.
+   */
+  private showPreviousTurnDigest(nextActor: number): void {
+    const previous = this.lastPresentedTurn;
+    this.lastPresentedTurn = nextActor;
+    // While this device plays, keep the digest to one line at the edge (it can be opened).
+    const myIds = this.myPlayerIds();
+    this.turnDigest.setOwnTurn(myIds.includes(nextActor));
+    if (previous === null) return;
+    // Solo: the player's own turn needs no recap of what they just did.
+    if (myIds.length === 1 && myIds.includes(previous)) return;
+    const rows = this.gameLog.entries.filter(
+      (entry) =>
+        entry.id > this.digestCursorId &&
+        entry.actorId === previous &&
+        entry.category !== 'talk' &&
+        entry.text.length > 0,
+    );
+    if (rows.length === 0) return;
+    this.digestCursorId = rows[rows.length - 1].id;
+    // Where the seat went first, then the last two things that happened (max 3 lines).
+    const picked = rows.length <= 3 ? rows : [rows[0], ...rows.slice(-2)];
+    const label = picked[picked.length - 1].actorLabel ?? this.playerName(previous);
+    this.turnDigest.show(label, picked.map((entry) => entry.text));
   }
 
   /** Keep top turn badge, plate, wallet, ranking and portrait aligned with the speaker on turn handoff. */
@@ -5546,6 +5597,7 @@ export class GameScreen implements ScreenHandle {
     switch (fx.t) {
       case 'turn': {
         this.manualView = false;
+        this.showPreviousTurnDigest(fx.playerId);
         this.syncTurnPresentation(fx.playerId, pending);
         this.map?.follow(fx.playerId);
         const mine = this.myPlayerIds().includes(fx.playerId);
@@ -6335,7 +6387,7 @@ export class GameScreen implements ScreenHandle {
     const muted = speakerLobbySeat !== null && this.muteOf(speakerLobbySeat).voice;
     const speed = control.speed;
     const autoAdvance = uiSettings().autoAdvance;
-    const level = effectiveTempoLevel();
+    const level = this.playbackTempo();
     const update = control.update;
     // イベントの一幕（開幕・掛け合い・結果）は、コンパクト化も早送りもしない。物語そのものが
     // 内容なので、等速・読み切り・声の終わり待ちで見せる。
@@ -6472,8 +6524,11 @@ export class GameScreen implements ScreenHandle {
       // 自分の声が終わってから 0.6 秒後に送る。
       ...(inEvent ? { readFloor: eventReadFloor(level), tailMs: eventVoiceTailMs(level) } : {}),
       ...(manualResult ? { manualTimeoutMs: EVENT_TAP_TIMEOUT_MS } : {}),
-      // 標準/さくさく の小休止は 120 ms。じっくりは従来の 220/speed のまま。
-      ...(speaks && !inEvent && holdMs === null && level !== 'calm' ? { tailMs: SAY_VOICE_TAIL_MS } : {}),
+      // 標準/さくさく の小休止は 120 ms。じっくりは声のあと 420 ms 置いてから送る。
+      // オンラインのじっくり（部屋のテンポ = 'room'）は従来どおり既定の 220/speed のまま。
+      ...(speaks && !inEvent && holdMs === null && level !== 'room'
+        ? { tailMs: level === 'calm' ? CALM_SAY_TAIL_MS : SAY_VOICE_TAIL_MS }
+        : {}),
       // 声の行は、声が終わるまでテキストを消さない（報告166）。声のない行は従来の読み時間。
       ...(speaks ? { voiceDone, voiceStarted: () => voiceStarted } : {}),
     };

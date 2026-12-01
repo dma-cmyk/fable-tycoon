@@ -1,6 +1,6 @@
 import type { PublicState } from '../core/engine';
 import type {Fx} from '../core/types';
-import type { CompactDramaKind } from '../core/fxPacing';
+import { CALM_MAX_HOLD_SCALE, calmHoldScale, catchUpMultiplier, DEFAULT_TEMPO_LEVEL, type CompactDramaKind, type FxPacingLevel } from '../core/fxPacing';
 import { FX_MS } from '../net/session-types';
 import { voiceBudgetMs, voicePlaybackRate } from '../audio/voiceBudget';
 import type { UiSettings } from './settings';
@@ -89,6 +89,11 @@ export interface PlaybackControl {
 
 export interface FxPlayerHost {
   settings(): UiSettings;
+  /**
+   * Playback tier for this device. Defaults to the saved テンポ setting; GameScreen supplies
+   * {@link playbackTempoLevel} so an online じっくり never plays slower than the room's budget.
+   */
+  tempoLevel?(): FxPacingLevel;
   handleFx(fx: Fx, state: PublicState, control: PlaybackControl): Promise<void> | void;
   applyState(state: PublicState, deadline: number | null, seq: number, gen?: number): void;
   setBusy(busy: boolean): void;
@@ -186,11 +191,11 @@ export function updateVoiceWaitMs(fx: readonly Fx[], speed: number): number {
  * Three times its speed-scaled budget, never below {@link SLOW_UPDATE_FLOOR_MS}. Voice lines are
  * added unscaled because playback is capped at 1.2x, so 2x/4x must not cut a spoken line.
  */
-export function slowUpdateBudgetMs(fx: readonly Fx[], speed: number): number {
+export function slowUpdateBudgetMs(fx: readonly Fx[], speed: number, holdScale = 1): number {
   const rate = Math.max(1, Number.isFinite(speed) ? speed : 1);
   let estimatedMs = 0;
   for (const item of fx) estimatedMs += estimateFxDurationMs(item);
-  return Math.max(SLOW_UPDATE_FLOOR_MS, Math.round((estimatedMs * 3) / rate)) + updateVoiceWaitMs(fx, rate);
+  return Math.max(SLOW_UPDATE_FLOOR_MS, Math.round((estimatedMs * holdScale * 3) / rate)) + updateVoiceWaitMs(fx, rate);
 }
 
 export class FxPlayer {
@@ -209,9 +214,11 @@ export class FxPlayer {
   private activeUpdate: { update: FxUpdate; epoch: number; budgetMs: number; slowMs: number } | null = null;
   /** The fx currently holding the queue, when it is a full-screen cut-in that a backlog may cut. */
   private activeCutin: Fx | null = null;
-  /** CPU routine fx are painted at `fxSpeed × CPU_ROUTINE_BOOST`. */
+  /** CPU routine fx are painted at `fxSpeed × the routine boost of this tier`. */
   private readonly pacer = new CpuTurnPacer();
   private activeBoost = 1;
+  /** Fx currently holding the queue; じっくり reads it for its longer holds. */
+  private activeFx: Fx | null = null;
   /** Compact tier of the fx being played (skills, buyouts, repeated drama). */
   private activeCompact: CompactDramaKind | null = null;
   private stats: FxPlaybackStat[] = [];
@@ -262,7 +269,7 @@ export class FxPlayer {
     // A full-screen cut-in must not keep the human waiting on new state that is already here:
     // two newer updates than the one being played means the room moved on, so it ends now.
     // (Same threshold as the backlog compression below, so both decisions agree.)
-    if (this.running && this.queue.length > 2) this.cutActiveCutin();
+    if (this.running && this.catchUpAllowed() && this.queue.length > 2) this.cutActiveCutin();
     void this.pump();
   }
 
@@ -294,6 +301,7 @@ export class FxPlayer {
     this.finishActive();
     this.pacer.reset();
     this.activeBoost = 1;
+    this.activeFx = null;
     this.activeCompact = null;
     this.activeCutin = null;
     this.updateDeadlineAt = 0;
@@ -481,11 +489,26 @@ export class FxPlayer {
     if (this.stats.length > MAX_PLAYBACK_STATS) this.stats.splice(0, this.stats.length - MAX_PLAYBACK_STATS);
   }
 
+  /**
+   * The tier this device plays at. An online room caps じっくり at the host's own budget
+   * (`playbackTempoLevel`), so this can differ from the saved setting only online.
+   */
+  private tempo(): FxPacingLevel {
+    return this.host.tempoLevel?.() ?? this.host.settings().pacing ?? DEFAULT_TEMPO_LEVEL;
+  }
+
+  /** False in じっくり: no 2x race, no cut-in cut, no collapsing unseen updates. */
+  private catchUpAllowed(): boolean {
+    return catchUpMultiplier(this.tempo()) > 1;
+  }
+
   private speedFactor(): number {
     const settings = this.host.settings();
     const backlog = this.queue.length;
     // DESIGN/UI: once two or more updates are waiting, play at 2x even if the setting is 1x.
-    const base = Math.max(settings.fxSpeed, backlog >= 2 ? 2 : 1);
+    // じっくり keeps its own pace: the room waits for the human, so there is nothing to chase.
+    const catchUp = backlog >= 2 ? catchUpMultiplier(this.tempo()) : 1;
+    const base = Math.max(settings.fxSpeed, catchUp);
     // Routine CPU bookkeeping plays ~3x faster so the human is not forced to watch it.
     return Math.min(MAX_PACED_SPEED, base * this.activeBoost);
   }
@@ -495,7 +518,9 @@ export class FxPlayer {
     const stale = () => player.destroyed || player.epoch !== epoch;
     const sleepScaled = (ms: number): Promise<void> => {
       if (stale() || ms <= 0) return Promise.resolve();
-      const scaled = Math.max(40, Math.round(ms / player.speedFactor()));
+      // じっくり holds the beats the player must follow (turn change, cash) a little longer.
+      const hold = calmHoldScale(player.activeFx, player.tempo());
+      const scaled = Math.max(40, Math.round((ms * hold) / player.speedFactor()));
       // A busy main thread stretches every timer. Once the update is past its (3x) budget, stop
       // spending wall clock on presentation: waits collapse to the frame minimum so the queue
       // catches up instead of drifting further behind the room.
@@ -568,20 +593,24 @@ export class FxPlayer {
     try {
       while (this.queue.length > 0 && !this.destroyed && this.epoch === epoch) {
         const update = this.queue[0];
+        const level = this.tempo();
         const estimatedMs = update.fx.reduce((sum, fx) => sum + estimateFxDurationMs(fx), 0);
+        // じっくり's extra holds mean an update legitimately takes a little longer than its
+        // nominal estimate; widen its deadline so the residual-time clamp does not cut them.
+        const pacedEstimateMs = Math.round(estimatedMs * (level === 'calm' ? CALM_MAX_HOLD_SCALE : 1));
         const playbackSpeed = this.speedFactor();
         // Spoken lines cannot be sped up with the rest of the beat: budget their real wall time
         // into both the watchdog and the deadline, otherwise an event sequence would be declared
         // "slow" while it is doing exactly what 標準 promises (waiting for each line's voice).
         const voiceMs = updateVoiceWaitMs(update.fx, playbackSpeed);
-        const watchdogMs = (estimatedMs + voiceMs) * 2 + 8000;
-        const slowMs = slowUpdateBudgetMs(update.fx, playbackSpeed);
+        const watchdogMs = (pacedEstimateMs + voiceMs) * 2 + 8000;
+        const slowMs = slowUpdateBudgetMs(update.fx, playbackSpeed, level === 'calm' ? CALM_MAX_HOLD_SCALE : 1);
         this.updateStartedAt = performance.now();
         // Waits shrink once the update has used its own scaled budget, so a slow frame does not
         // compound into the next fx. The 3x slow net stays as the give-up bound above.
         this.updateDeadlineAt =
           this.updateStartedAt +
-          (Math.max(600, Math.round(estimatedMs / Math.max(1, playbackSpeed))) + voiceMs);
+          (Math.max(600, Math.round(pacedEstimateMs / Math.max(1, playbackSpeed))) + voiceMs);
         this.watchdogPaused = false;
         this.skipUpdateRequested = false;
         this.armWatchdog(update, epoch, watchdogMs, slowMs);
@@ -593,11 +622,12 @@ export class FxPlayer {
           // CPU routine bookkeeping plays faster; `turn` fx also update the paced actor.
           this.activeBoost = this.pacer.speedFor(fx, update.state, {
             update: update.fx,
-            level: this.host.settings().pacing,
+            level,
             ...(this.host.leaderWorth
               ? { leaderWorth: (state: PublicState) => this.host.leaderWorth!(state) }
               : {}),
           });
+          this.activeFx = fx;
           this.activeCompact = this.pacer.compactBeat;
           this.activeCutin = isCutinFx(fx) ? fx : null;
           this.host.setSkippable(true);
@@ -613,6 +643,7 @@ export class FxPlayer {
           }
         }
         this.activeCutin = null;
+        this.activeFx = null;
         this.activeBoost = 1;
         this.activeCompact = null;
         if (this.epoch !== epoch) return;
@@ -624,7 +655,7 @@ export class FxPlayer {
         this.queue.shift();
         // When 3+ newer updates pile up behind the finished update, collapse obsolete middle updates
         // and jump straight to the latest so slow clients never fall tens of seconds behind.
-        if (this.queue.length > 2) {
+        if (this.catchUpAllowed() && this.queue.length > 2) {
           this.queue = [this.queue[this.queue.length - 1]];
         }
         this.host.onQueueChange(this.queue.length);

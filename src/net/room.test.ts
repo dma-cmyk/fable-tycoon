@@ -671,6 +671,41 @@ describe('RoomController full game', () => {
     expect(latest(harness.broadcasts, 'update')?.by).toBe(1);
   });
 
+  it('budgets a local じっくり room with the calm tier, so its CPU never runs ahead', () => {
+    const harness = makeHarness({ tempoLevel: 'calm' });
+    join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+    const initial = latest(harness.broadcasts, 'update');
+    let state = initial?.state ?? snapshot.state;
+    let seq = initial?.seq ?? snapshot.seq;
+    let handover = initial;
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+    }
+    expect(actorOf(state)).toBe(1);
+    if (!handover) throw new Error('cpu handover missing');
+    const calmBudget = handover.fx.reduce(
+      (sum, item) =>
+        sum +
+        routineFxDuration(fxDuration(item), item, {
+          actor: handover.by,
+          isCpu: (playerId: number | null | undefined) =>
+            handover.state.players[playerId ?? -1]?.isCpu === true,
+          level: 'calm',
+        }),
+      0,
+    );
+    // The room schedules the CPU with the player's じっくり tier (the old code used 'calm' = 3x).
+    expect(harness.room.turnFxBudgetMs).toBe(calmBudget);
+  });
+
   it('starts a CPU decision as soon as every client has presented the update', () => {
     const harness = makeHarness();
     join(harness, 'a', 0, 'momotaro');

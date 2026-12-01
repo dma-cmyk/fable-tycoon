@@ -23,15 +23,19 @@ import {
   type CompactDramaKind,
   type DramaLedger,
   type FxPacingContext,
-  type FxTempoLevel,
+  type FxPacingLevel,
 } from '../core/fxPacing';
 import { effectiveTempoLevel } from './settings';
 
 export {
   BIG_SWING_RATIO,
+  CALM_HOLD_SCALE,
+  CALM_MAX_HOLD_SCALE,
+  CALM_SAY_TAIL_MS,
+  catchUpMultiplier,
+  calmHoldScale,
   COMPACT_VOICE_WAIT_MS,
   compactDramaMs,
-  CPU_ROUTINE_BOOST,
   cutsVoice,
   estimateSayVoiceMs,
   EVENT_READ_CHARS_PER_SECOND,
@@ -42,6 +46,7 @@ export {
   eventSayBudgetMs,
   eventVoiceTailMs,
   isEventUpdate,
+  playbackTempoLevel,
   ROUTINE_BOOST,
   READ_CHARS_PER_SECOND,
   SAY_MIN_HOLD_MS,
@@ -51,7 +56,7 @@ export {
   DEFAULT_TEMPO_LEVEL,
   type CompactDramaKind,
   type DramaRepeatKind,
-  type FxTempoLevel,
+  type FxPacingLevel,
 } from '../core/fxPacing';
 
 /** Hard ceiling after multiplying, so ?speed=8 does not turn into a single frame. */
@@ -93,8 +98,8 @@ export interface RoutineFxInput {
   actor: number | null;
   /** Every fx of the update being played; the 固有技 / 買収 rules read it. */
   update?: readonly Fx[];
-  /** 「演出の長さ」. Omitted = the player's saved setting. */
-  level?: FxTempoLevel;
+  /** テンポ tier. Omitted = the player's saved setting. */
+  level?: FxPacingLevel;
   /** Net worth (億) of the current leader, when the caller can compute it. */
   leaderWorth?: number;
 }
@@ -150,7 +155,7 @@ export class CpuTurnPacer {
     state: PublicState,
     options: {
       update?: readonly Fx[];
-      level?: FxTempoLevel;
+      level?: FxPacingLevel;
       leaderWorth?: (state: PublicState) => number;
     } = {},
   ): number {

@@ -1,0 +1,224 @@
+/* 「直前の手番」: the finished turn's actions, docked at the right edge under the top bar.
+   Paper kit only (paper ground, ink text, rule lines, vermillion kicker). Foldable; while the
+   player is choosing a destination or shopping it is one line and lets taps through to the map. */
+
+.turn-digest {
+  position: absolute;
+  top: calc(84px + var(--safe-top));
+  right: calc(12px + var(--safe-right));
+  z-index: 23;
+  width: min(320px, 34vw);
+  border: 1.5px solid var(--ink-0);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow: 0 0 0 4px var(--paper-1), 0 0 0 5px var(--rule-soft), 0 8px 18px rgba(43, 33, 24, 0.18);
+  color: var(--ink-0);
+  font-size: 12px;
+  line-height: 1.35;
+  /* Informational: only the fold header takes input, so the map/buttons under the paper
+     always receive their own taps (自分の操作中も他人の手番中も邪魔しない). */
+  pointer-events: none;
+}
+
+.turn-digest[hidden],
+.game-screen.event-open .turn-digest {
+  display: none;
+}
+
+.turn-digest-head {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 9px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 1px 1px 0 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.turn-digest-head:hover,
+.turn-digest-head:focus-visible {
+  background: rgba(43, 33, 24, 0.06);
+}
+
+.turn-digest-kicker {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--verm-2);
+}
+
+.turn-digest-actor {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-0);
+}
+
+.turn-digest-compact {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-0);
+}
+
+.turn-digest-toggle {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.turn-digest-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 3px 9px 6px;
+  list-style: none;
+}
+
+.turn-digest-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--rule-faint);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+.turn-digest-line:last-child {
+  border-bottom: 0;
+}
+
+.turn-digest-icon {
+  flex: 0 0 auto;
+  margin-top: 0.15em;
+  color: var(--verm-2);
+}
+
+.turn-digest-line-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.turn-digest.is-collapsed .turn-digest-head {
+  border-bottom: 0;
+  border-radius: 1px;
+}
+
+.turn-digest.is-collapsed .turn-digest-lines {
+  display: none;
+}
+
+/* The player's own turn: the body is informational and must never eat a map tap. The header
+   still folds/opens; only the panel ground is above the map, at the very edge and low. */
+.turn-digest.is-own-turn {
+  width: min(268px, 66vw);
+}
+
+.turn-digest.is-own-turn .turn-digest-lines {
+  user-select: none;
+}
+
+.turn-digest.is-own-turn:not(.is-collapsed) .turn-digest-lines {
+  max-height: 33vh;
+  overflow: hidden;
+}
+
+@media (max-width: 899px) {
+  .turn-digest {
+    /* Below the top bar *and* the portrait ranking row (two chip rows + the seat avatars). */
+    top: calc(164px + var(--safe-top));
+    right: calc(6px + var(--safe-right));
+    width: min(232px, 62vw);
+    font-size: 10.5px;
+  }
+
+  .turn-digest.is-own-turn {
+    width: min(214px, 56vw);
+  }
+
+  .turn-digest-head {
+    min-height: 24px;
+    padding: 3px 7px 2px;
+  }
+
+  .turn-digest-actor {
+    font-size: 11px;
+  }
+
+  .turn-digest-compact {
+    font-size: 10px;
+  }
+
+  .turn-digest-lines {
+    padding: 2px 7px 4px;
+  }
+
+  .turn-digest-line {
+    padding: 2px 0;
+    font-size: 10px;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 700px) {
+  .turn-digest {
+    /* Clear of the landscape top bar (58px tall at these widths). */
+    top: calc(68px + var(--safe-top));
+    right: calc(6px + var(--safe-right));
+    width: 218px;
+    font-size: 10px;
+  }
+
+  .turn-digest.is-own-turn {
+    width: 202px;
+  }
+
+  .turn-digest-head {
+    min-height: 22px;
+    padding: 2px 7px;
+  }
+
+  .turn-digest-kicker {
+    font-size: 8px;
+  }
+
+  .turn-digest-actor {
+    font-size: 10.5px;
+  }
+
+  .turn-digest-compact {
+    font-size: 9.5px;
+  }
+
+  .turn-digest-lines {
+    padding: 1px 7px 3px;
+  }
+
+  .turn-digest-line {
+    padding: 1px 0;
+    font-size: 9.5px;
+  }
+}

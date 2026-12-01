@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Fx } from './types';
 import {
   BIG_SWING_RATIO,
+  CALM_HOLD_SCALE,
+  CALM_SAY_TAIL_MS,
+  catchUpMultiplier,
+  calmHoldScale,
   COMPACT_VOICE_WAIT_MS,
   compactDramaKind,
   cutsVoice,
   estimateSayVoiceMs,
   compactDramaMs,
   compactSayBeat,
-  CPU_ROUTINE_BOOST,
   createDramaLedger,
   isCompactBuyout,
   isCompactSkill,
@@ -16,6 +19,7 @@ import {
   isRoutineCpuSay,
   noteDramaLedger,
   paceUpdate,
+  playbackTempoLevel,
   ROUTINE_BOOST,
   routineFxDuration,
   SAY_REVEAL_ALLOWANCE_MS,
@@ -95,13 +99,63 @@ describe('fxPacing (shared by host budget and client playback)', () => {
     expect(isRoutineCpuFx({ t: 'turn', playerId: 0 }, cpu)).toBe(false);
   });
 
-  it('ties the routine boost to the 演出の長さ tier', () => {
+  it('never speeds a CPU up in じっくり, and leaves 標準 / さくさく alone', () => {
     const turn: Fx = { t: 'turn', playerId: 1 };
-    expect(routineFxScale(turn, { ...cpu, level: 'calm' })).toBe(CPU_ROUTINE_BOOST);
-    expect(routineFxScale(turn, { ...cpu, level: 'standard' })).toBe(ROUTINE_BOOST.standard);
-    expect(routineFxScale(turn, { ...cpu, level: 'brisk' })).toBe(ROUTINE_BOOST.brisk);
-    expect(ROUTINE_BOOST.calm).toBeLessThan(ROUTINE_BOOST.standard);
-    expect(ROUTINE_BOOST.standard).toBeLessThan(ROUTINE_BOOST.brisk);
+    const dice: Fx = { t: 'dice', values: [2] };
+    // じっくり: every routine beat plays at its own 1x length (old code answered 3).
+    expect(routineFxScale(turn, { ...cpu, level: 'calm' })).toBe(1);
+    expect(routineFxScale(dice, { ...cpu, level: 'calm' })).toBe(1);
+    expect(routineFxDuration(800, turn, { ...cpu, level: 'calm' })).toBe(800 * CALM_HOLD_SCALE.turn!);
+    expect(routineFxDuration(800, dice, { ...cpu, level: 'calm' })).toBe(800);
+    // The two faster tiers keep the speed they shipped with.
+    expect(routineFxScale(turn, { ...cpu, level: 'standard' })).toBe(4);
+    expect(routineFxScale(turn, { ...cpu, level: 'brisk' })).toBe(6);
+    expect(ROUTINE_BOOST.standard).toBe(4);
+    expect(ROUTINE_BOOST.brisk).toBe(6);
+  });
+
+  it('keeps the online room tier at the timing every client can meet', () => {
+    const turn: Fx = { t: 'turn', playerId: 1 };
+    const skill = skillFx(1);
+    // The room still budgets a CPU routine turn 3x faster and never compacts a skill.
+    expect(routineFxScale(turn, { ...cpu, level: 'room' })).toBe(3);
+    expect(compactDramaMs('skill', 'room')).toBe(2200);
+    expect(compactDramaMs('skill', 'calm')).toBe(2200);
+    const update = [skill];
+    expect(routineFxDuration(2200, skill, { ...cpu, level: 'room', update })).toBe(2200);
+    // じっくり is the only tier the client is not allowed to play slower than the room.
+    expect(playbackTempoLevel('calm', true)).toBe('room');
+    expect(playbackTempoLevel('standard', true)).toBe('standard');
+    expect(playbackTempoLevel('brisk', true)).toBe('brisk');
+    expect(playbackTempoLevel('calm', false)).toBe('calm');
+    // The local solo/hotseat room binds calm, so its schedule follows the screen.
+    expect(playbackTempoLevel('calm', false)).not.toBe('room');
+  });
+
+  it('turns the automatic 2x off in じっくり only', () => {
+    expect(catchUpMultiplier('calm')).toBe(1);
+    expect(catchUpMultiplier('standard')).toBe(2);
+    expect(catchUpMultiplier('brisk')).toBe(2);
+    expect(catchUpMultiplier('room')).toBe(2);
+    expect(catchUpMultiplier(undefined)).toBe(2);
+  });
+
+  it('holds the turn change and a cash change longer in じっくり', () => {
+    const turn: Fx = { t: 'turn', playerId: 1 };
+    const cash: Fx = { t: 'cash', playerId: 1, delta: 12, reason: '青マス' };
+    expect(calmHoldScale(turn, 'calm')).toBe(CALM_HOLD_SCALE.turn);
+    expect(calmHoldScale(cash, 'calm')).toBe(CALM_HOLD_SCALE.cash);
+    expect(calmHoldScale({ t: 'dice', values: [1] }, 'calm')).toBe(1);
+    expect(calmHoldScale(turn, 'standard')).toBe(1);
+    expect(calmHoldScale(turn, 'room')).toBe(1);
+    expect(routineFxDuration(380, cash, { ...cpu, level: 'calm' })).toBe(380 * CALM_HOLD_SCALE.cash!);
+    // 標準 keeps the existing 4x bookkeeping for the same cash beat.
+    expect(routineFxDuration(380, cash, { ...cpu, level: 'standard' })).toBe(380 / ROUTINE_BOOST.standard);
+    // じっくり gives a spoken line a longer pause after its voice; the host budgets it too.
+    const line: Fx = { t: 'say', speaker: 'self', playerId: 1, text: 'あ'.repeat(20) };
+    expect(CALM_SAY_TAIL_MS).toBeGreaterThan(220);
+    expect(routineFxDuration(1950, line, { ...cpu, level: 'calm' })).toBe(1950 + CALM_SAY_TAIL_MS - 220);
+    expect(routineFxDuration(1950, line, { ...cpu, level: 'standard' })).toBe(1950);
   });
 
   it('routes routine character lines only for CPU speakers', () => {
@@ -292,8 +346,8 @@ describe('repeated drama compacts after the first occurrence of the year', () =>
     expect(routineFxDuration(1950, line(text), brisk)).toBe(
       sayHoldMs(text, { level: 'brisk' })! + SAY_REVEAL_ALLOWANCE_MS,
     );
-    // じっくり: the nominal budget is untouched.
-    expect(routineFxDuration(1950, line(text), calm)).toBe(1950);
+    // じっくり: the nominal budget plus its longer pause after the voice.
+    expect(routineFxDuration(1950, line(text), calm)).toBe(1950 + CALM_SAY_TAIL_MS - 220);
     expect(estimateSayVoiceMs(text)).toBe(900 + 20 * 110);
   });
 });

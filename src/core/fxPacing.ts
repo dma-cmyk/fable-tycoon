@@ -16,41 +16,94 @@
 //     is decided from the *whole update's* fx list, which both sides hold identically, so the
 //     host budget and the client playback always agree.
 //
-// `FxTempoLevel` is the player's 「演出の長さ」 setting. It only ever makes a *client* faster than
-// the host's budget: `calm` (じっくり) is the nominal DESIGN timing the host uses for online rooms,
-// so no client can ever be slower than the time the host already allotted.
+// `FxTempoLevel` is the player's テンポ setting:
+//
+//  - `calm` (じっくり): nothing a CPU does is sped up; the 2x catch-up is off; the beats the
+//    player must follow (turn change, cash) hold a little longer. A local room binds this tier
+//    for its own CPU schedule, so its clocks follow what the device shows.
+//  - `standard` / `brisk`: unchanged from the 2026-11-27 tempo slice.
+//
+// Online rooms cannot let one device be slower than the host's schedule, so they keep budgeting
+// with {@link HOST_BUDGET_LEVEL}: the legacy room timing (the old じっくり). `playbackTempoLevel`
+// caps a じっくり client in an online room at that same tier.
 
 import type { Fx, LineKey } from './types';
 
-/** How much faster a routine CPU fx plays, and how much shorter its host budget is. */
-export const CPU_ROUTINE_BOOST = 3;
-
-/** 「演出の長さ」: calm = 今までどおり, standard = 標準 (default), brisk = さくさく. */
+/** テンポ: calm = じっくり, standard = 標準 (default), brisk = さくさく. */
 export type FxTempoLevel = 'calm' | 'standard' | 'brisk';
 
-/** Default of the player-facing 「演出の長さ」 setting. */
+/** Host budget tier: the legacy room timing every online client can meet. Never saved as a setting. */
+export type FxRoomBudget = 'room';
+
+/** Any tier the pacing tables know, i.e. a player setting or the room's own budget tier. */
+export type FxPacingLevel = FxTempoLevel | FxRoomBudget;
+
+/** Default of the player-facing テンポ setting. */
 export const DEFAULT_TEMPO_LEVEL: FxTempoLevel = 'standard';
 
 /**
- * Tier a *room budget* assumes when no level is given: the nominal DESIGN timing. Online hosts
- * schedule with this, so a client can only ever finish early, never overrun the room's time.
+ * Tier a *room budget* assumes when no level is given: the nominal DESIGN timing of an online
+ * room (the old じっくり). The host schedules with this, so a client can only ever finish early.
  */
-export const HOST_BUDGET_LEVEL: FxTempoLevel = 'calm';
+export const HOST_BUDGET_LEVEL: FxRoomBudget = 'room';
 
 /**
- * Routine CPU bookkeeping by tier. `calm` is what the room always did; 標準 tightens the
- * ordinary CPU-only turn further (the playtest still felt those), さくさく adds two notches.
- * The host schedules with the same number, so a room never overruns.
+ * Routine CPU bookkeeping by tier. `room` is what an online room always did; `calm` (じっくり)
+ * shows every CPU action at its own speed; 標準 tightens the ordinary CPU-only turn further,
+ * さくさく adds two notches. The host schedules with the same number, so a room never overruns.
  */
-export const ROUTINE_BOOST: Record<FxTempoLevel, number> = {
-  calm: CPU_ROUTINE_BOOST,
+export const ROUTINE_BOOST: Record<FxPacingLevel, number> = {
+  room: 3,
+  calm: 1,
   standard: 4,
   brisk: 6,
 };
 
 /**
+ * じっくり: extra hold for the beats the player must follow, as a multiplier of the nominal
+ * wait. The host budgets the same number, so a local room's CPU schedule never runs ahead of
+ * what this device shows. 標準 / さくさく / the online room tier keep 1.
+ */
+export const CALM_HOLD_SCALE: Partial<Record<Fx['t'], number>> = { turn: 1.6, cash: 1.8 };
+
+/** じっくり: longest of the extra holds (widens one update's own deadline and give-up budget). */
+export const CALM_MAX_HOLD_SCALE = Math.max(
+  ...Object.values(CALM_HOLD_SCALE).filter((scale): scale is number => typeof scale === 'number'),
+);
+
+/** じっくり: pause after a line's voice ends before the window advances (1x, ms). */
+export const CALM_SAY_TAIL_MS = 420;
+
+/** Old message-window pause after a voice (1x, ms); the extra じっくり pause is measured from it. */
+const SAY_VOICE_PAUSE_BASE_MS = 220;
+
+/**
+ * How much a pile-up speeds playback up on this device. 2x is the long-standing catch-up;
+ * じっくり never races the room (the room waits for the human anyway).
+ */
+export function catchUpMultiplier(level: FxPacingLevel | undefined): number {
+  return (level ?? DEFAULT_TEMPO_LEVEL) === 'calm' ? 1 : 2;
+}
+
+/**
+ * Playback tier for this device. An online room cannot schedule slower than its host budget, so
+ * a じっくり client plays at {@link HOST_BUDGET_LEVEL} there (the old upper bound); local games
+ * bind the chosen tier on both sides.
+ */
+export function playbackTempoLevel(level: FxTempoLevel | undefined, online: boolean): FxPacingLevel {
+  const resolved = level ?? DEFAULT_TEMPO_LEVEL;
+  return online && resolved === 'calm' ? HOST_BUDGET_LEVEL : resolved;
+}
+
+/** Multiplier a じっくり device holds this fx for; 1 for every other tier and fx. */
+export function calmHoldScale(fx: Fx | null | undefined, level: FxPacingLevel | undefined): number {
+  if ((level ?? HOST_BUDGET_LEVEL) !== 'calm' || !fx) return 1;
+  return CALM_HOLD_SCALE[fx.t] ?? 1;
+}
+
+/**
  * Compact beat lengths (1x, ms). `standard` halves the 2.2s skill cut-in; `brisk` halves it
- * again. `calm` has no entry: it keeps the nominal DESIGN duration.
+ * again. `calm` (じっくり) and the online room tier have no entry: they keep the DESIGN duration.
  *
  * The repeat kinds (`goal` / `monopoly` / `piper_roulette` / `piper_mischief`) are the second
  * tier below: the first occurrence of each kind in a year plays its nominal beat, every later
@@ -133,8 +186,8 @@ export const BRISK_EVENT_VOICE_TAIL_MS = 300;
 /** A tap-wait on an event result gives up after this long (safety net, not normal pacing). */
 export const EVENT_TAP_TIMEOUT_MS = 20_000;
 
-/** Per-page reading floor of an event line (1x, ms), by 「演出の長さ」. */
-export function eventReadFloor(level: FxTempoLevel | undefined): { perCharMs: number; minMs: number } {
+/** Per-page reading floor of an event line (1x, ms), by テンポ tier. */
+export function eventReadFloor(level: FxPacingLevel | undefined): { perCharMs: number; minMs: number } {
   const brisk = (level ?? HOST_BUDGET_LEVEL) === 'brisk';
   return {
     perCharMs: Math.round(1000 / (brisk ? BRISK_EVENT_READ_CHARS_PER_SECOND : EVENT_READ_CHARS_PER_SECOND)),
@@ -143,7 +196,7 @@ export function eventReadFloor(level: FxTempoLevel | undefined): { perCharMs: nu
 }
 
 /** Pause after an event line's voice ends before the window advances (1x, ms). */
-export function eventVoiceTailMs(level: FxTempoLevel | undefined): number {
+export function eventVoiceTailMs(level: FxPacingLevel | undefined): number {
   return (level ?? HOST_BUDGET_LEVEL) === 'brisk' ? BRISK_EVENT_VOICE_TAIL_MS : EVENT_VOICE_TAIL_MS;
 }
 
@@ -154,7 +207,7 @@ export function eventVoiceTailMs(level: FxTempoLevel | undefined): number {
  *
  * It is deliberately not the room's schedule — see {@link eventSayRoomMs}.
  */
-export function eventSayBudgetMs(text: string, level: FxTempoLevel | undefined): number {
+export function eventSayBudgetMs(text: string, level: FxPacingLevel | undefined): number {
   const floor = eventReadFloor(level);
   const chars = [...text].length;
   return (
@@ -174,7 +227,7 @@ export function eventSayBudgetMs(text: string, level: FxTempoLevel | undefined):
  * longer than `estimateSayVoiceMs`, but the reading floor is the closest a text-only budget gets,
  * and being a little short is harmless: the next update merely queues behind the line.
  */
-export function eventSayRoomMs(text: string, level: FxTempoLevel | undefined): number {
+export function eventSayRoomMs(text: string, level: FxPacingLevel | undefined): number {
   const floor = eventReadFloor(level);
   const chars = [...text].length;
   return (
@@ -282,8 +335,8 @@ export interface FxPacingContext {
    * host and every client reach the same answer.
    */
   update?: readonly Fx[];
-  /** 「演出の長さ」. Omitted = 標準. */
-  level?: FxTempoLevel;
+  /** テンポ tier. Omitted = the host's room tier. */
+  level?: FxPacingLevel;
   /** Net worth (億) of the current leader; enables the "big swing keeps the full cut-in" rule. */
   leaderWorth?: number;
   /** Game year of the update. Clears {@link ledger} at a year boundary. */
@@ -350,7 +403,8 @@ export function isCompactSkill(
   ctx: FxPacingContext,
 ): boolean {
   if (!ctx.isCpu(fx.playerId)) return false;
-  if ((ctx.level ?? HOST_BUDGET_LEVEL) === 'calm') return false;
+  const level = ctx.level ?? HOST_BUDGET_LEVEL;
+  if (level === 'calm' || level === 'room') return false;
   const siblings = updateOf(fx, ctx);
   if (fx.targetId !== undefined && ctx.isCpu(fx.targetId) === false) return false;
   for (const item of siblings) {
@@ -373,7 +427,8 @@ export function isCompactSkill(
 
 /** True when both sides of a 買収 are CPUs — the human neither buys nor loses the property. */
 export function isCompactBuyout(fx: Extract<Fx, { t: 'buyout' }>, ctx: FxPacingContext): boolean {
-  if ((ctx.level ?? HOST_BUDGET_LEVEL) === 'calm') return false;
+  const level = ctx.level ?? HOST_BUDGET_LEVEL;
+  if (level === 'calm' || level === 'room') return false;
   if (!ctx.isCpu(fx.playerId) || !ctx.isCpu(fx.fromId)) return false;
   // A monopoly breaking reshapes the income race: keep its full beat (confetti + warning).
   if (fx.brokeMonopoly) return false;
@@ -429,7 +484,8 @@ export function paceUpdate(
  * same fx stream, so both decide identically.
  */
 export function repeatedDramaKind(fx: Fx, ctx: FxPacingContext): DramaRepeatKind | null {
-  if ((ctx.level ?? HOST_BUDGET_LEVEL) === 'calm') return null;
+  const level = ctx.level ?? HOST_BUDGET_LEVEL;
+  if (level === 'calm' || level === 'room') return null;
   const year = ctx.year ?? 0;
   const repeat = (kind: DramaRepeatKind): DramaRepeatKind | null =>
     dramaOrdinal(ctx.ledger, year, kind) >= 1 ? kind : null;
@@ -487,12 +543,12 @@ export function compactSayBeat(fx: Extract<Fx, { t: 'say' }>, ctx: FxPacingConte
 }
 
 /**
- * Host budget / client nominal length of a compacted beat. `calm` returns the DESIGN nominal,
- * so a じっくり room schedules exactly what it always did.
+ * Host budget / client nominal length of a compacted beat. じっくり and the online room tier
+ * return the DESIGN nominal, so they schedule exactly what the room always did.
  */
-export function compactDramaMs(kind: CompactDramaKind, level: FxTempoLevel | undefined): number {
+export function compactDramaMs(kind: CompactDramaKind, level: FxPacingLevel | undefined): number {
   const resolved = level ?? HOST_BUDGET_LEVEL;
-  if (resolved === 'calm') return NOMINAL_DRAMA_MS[kind];
+  if (resolved === 'calm' || resolved === 'room') return NOMINAL_DRAMA_MS[kind];
   return COMPACT_DRAMA_MS[kind][resolved];
 }
 
@@ -516,7 +572,7 @@ export const COMPACT_VOICE_WAIT_MS = 1200;
  */
 export function sayHoldMs(
   text: string,
-  options: { level?: FxTempoLevel; compact?: boolean } = {},
+  options: { level?: FxPacingLevel; compact?: boolean } = {},
 ): number | null {
   const level = options.level ?? HOST_BUDGET_LEVEL;
   if (level !== 'brisk') return null;
@@ -526,7 +582,7 @@ export function sayHoldMs(
 }
 
 /** True when the level lets a voice be cut (さくさく only). 標準 and じっくり never clip. */
-export function cutsVoice(level: FxTempoLevel | undefined): boolean {
+export function cutsVoice(level: FxPacingLevel | undefined): boolean {
   return (level ?? HOST_BUDGET_LEVEL) === 'brisk';
 }
 
@@ -626,15 +682,20 @@ export function routineFxDuration(nominalMs: number, fx: Fx, ctx: FxPacingContex
   if (kind !== null) return compactDramaMs(kind, ctx.level);
   const scale = routineFxScale(fx, ctx);
   const budget = scale === 1 ? nominalMs : nominalMs / scale;
-  if (fx.t !== 'say') return budget;
+  // じっくり holds the turn change and a cash change longer on *both* sides, so a local room's
+  // CPU schedule follows the screen instead of running ahead of it.
+  if (fx.t !== 'say') return budget * calmHoldScale(fx, ctx.level);
   // A routine CPU quip never plays a voice; its boosted nominal budget is the whole story.
   if (scale !== 1) return budget;
   const level = ctx.level ?? HOST_BUDGET_LEVEL;
   const compact = compactSayBeat(fx, ctx) !== null;
   const hold = sayHoldMs(fx.text, { level, compact });
   if (hold !== null) return hold + SAY_REVEAL_ALLOWANCE_MS;
-  // 標準 and じっくり: the client waits for the real clip, which decodes shorter than
-  // `estimateSpeechMs` (about 50ms/char at 1x). Budgeting the estimate made the room idle
+  // じっくり: the client keeps the line up for its own voice and then the longer calm pause.
+  // The room budgets that extra pause (the clip itself stays the client's own wait, as before).
+  if (level === 'calm') return budget + (CALM_SAY_TAIL_MS - SAY_VOICE_PAUSE_BASE_MS);
+  // 標準 and the online room tier: the client waits for the real clip, which decodes shorter
+  // than `estimateSpeechMs` (about 50ms/char at 1x). Budgeting the estimate made the room idle
   // 12.6s in the worst month, so the DESIGN nominal stays the host budget — the client is the
   // side that knows the decoded length, and it owns the wait.
   return budget;

@@ -44,7 +44,7 @@ export interface LocalSetup {
   speed?: number;
   /** Live pacing getter (e.g. effectiveFxSpeed) so Settings changes apply to subsequent CPU actions. */
   getSpeed?: () => number;
-  /** Live 「演出の長さ」 getter so CPU-only compact beats are budgeted exactly as they play here. */
+  /** Live テンポ getter so CPU turns are budgeted exactly as this device plays them. */
   getTempoLevel?: () => FxTempoLevel;
 }
 
