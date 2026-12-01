@@ -6,7 +6,7 @@
 // the recommended move prefers a stop where the human can actually buy something — but only
 // when that costs (nearly) no distance, so it can never sabotage a live race.
 
-import type { GameData, City, MoveOption } from '../core/types';
+import type { GameData, City, MoveOption, SquareKind } from '../core/types';
 import type { StateView } from '../core/engine';
 import { purchasePrice, yearScale } from '../core/economy';
 import { formatOkuShort } from './format';
@@ -118,6 +118,34 @@ export function biasedMoveRecommendation(input: MoveRecommendationInput): string
       if (errand === null || remain < errand.remain) errand = { nodeId: option.nodeId, remain };
     }
     if (errand && (best === null || errand.remain <= best.remain)) return errand.nodeId;
+  }
+  return best?.nodeId ?? null;
+}
+
+/**
+ * Final display recommendation. `biasedMoveRecommendation` only overrides for an affordable
+ * city / errand, so a plain distance win could still land on a red (expense) square even when
+ * a harmless candidate exists (audit 173e G13). When the bias has no opinion, pick the closest
+ * non-red candidate with the same distance/city/original-order tie-break the map uses. Null
+ * means "every candidate is red" (or unknown); the caller keeps the map's distance pick.
+ */
+export interface SafeMoveRecommendationInput extends MoveRecommendationInput {
+  kindOf: (nodeId: string) => SquareKind;
+}
+
+export function safeMoveRecommendation(input: SafeMoveRecommendationInput): string | null {
+  const biased = biasedMoveRecommendation(input);
+  if (biased !== null) return biased;
+  let best: { nodeId: string; remain: number; city: number } | null = null;
+  for (const option of input.options) {
+    const kind = input.kindOf(option.nodeId);
+    if (kind === 'red') continue;
+    const remain = input.remainOf(option.nodeId);
+    if (remain === null) continue;
+    const city = kind === 'city' ? 0 : 1;
+    if (best === null || remain < best.remain || (remain === best.remain && city < best.city)) {
+      best = { nodeId: option.nodeId, remain, city };
+    }
   }
   return best?.nodeId ?? null;
 }

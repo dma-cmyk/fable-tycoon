@@ -297,6 +297,13 @@
   margin-top: 4px;
   padding-top: 10px;
   border-top: 1px solid #d6c9a9;
+  /* ファイル入出力は一覧の下でも常に見えるよう、モーダル本文の底面に貼り付ける
+     （報告173 G10。PC 1568×765 では入力ボタンが t:876 で画面外だった）。 */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #f7efdc;
+  box-shadow: 0 -8px 14px rgba(88, 64, 20, 0.1);
 }
 
 .save-footer .btn {
@@ -313,4 +320,15 @@
   .save-card-players {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+.save-import-note {
+  margin: 6px 0 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #fff3cf;
+  border: 1px solid #e8c462;
+  color: #5a4300;
+  font-size: 12.5px;
+  line-height: 1.5;
 }

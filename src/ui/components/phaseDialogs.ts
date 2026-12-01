@@ -13,6 +13,7 @@ import {
   charsById,
   citiesById,
   cityNodeId,
+  displayPlayerName,
   formatOku,
   formatOkuShort,
   INDUSTRY_ICON,
@@ -663,7 +664,7 @@ export function openDiscardDialog(options: DiscardOptions): ModalHandle | null {
     }
     body.append(list);
   } else {
-    body.append(h('p', { class: 'muted center', text: `${player.name} がカードを捨てています…` }));
+    body.append(h('p', { class: 'muted center', text: `${displayPlayerName(player)} がカードを捨てています…` }));
   }
   return options.modal.open(body, {
     title: '🃏 手札を減らす',
@@ -764,15 +765,15 @@ export function openSellDialog(options: SellOptions): ModalHandle | null {
     }
     body.append(list);
   } else {
-    body.append(h('p', { class: 'muted center', text: `${player.name} が支払いのため物件を売却しています…` }));
+    body.append(h('p', { class: 'muted center', text: `${displayPlayerName(player)} が支払いのため物件を売却しています…` }));
   }
   return options.modal.open(body, {
     // 手番の表示（上部は CPU 名）とダイアログの主語が食い違って見えないよう、
     // 誰の支払いなのかをタイトルに出す（報告158 U-06）。
-    title: `💸 ${options.isSelf ? 'あなた' : player.name}の支払いのため売却`,
+    title: `💸 ${options.isSelf ? 'あなた' : displayPlayerName(player)}の支払いのため売却`,
     subtitle: options.isSelf
       ? '所持金がマイナス。あなたの支払いを物件の売却でまかないます'
-      : `${player.name} の支払いを物件の売却でまかないます`,
+      : `${displayPlayerName(player)} の支払いを物件の売却でまかないます`,
     className: 'sell-modal',
     dismissible: !options.canAct,
   });

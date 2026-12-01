@@ -7,6 +7,7 @@ import {
   cardArtUrl,
   cardsById,
   charsById,
+  displayPlayerName,
   formatOku,
   npcsById,
 } from '../format';
@@ -33,7 +34,18 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
   let renderedOnce = false;
   const scroll = h('div', { class: 'shop-scroll scroll-y' });
   const footer = h('footer', { class: 'shop-footer' });
-  const body = h('div', { class: 'shop-dialog' }, scroll, footer);
+  // 手札欄は棚の下にあり、PC でもスクロールしないと見えない。下に続きがあることを
+  // 常に一目で分かるように、スクロール枠の外に細い案内を出す（報告173 G7）。
+  const moreText = h('span', { class: 'shop-more-text' });
+  const more = h('div', { class: 'shop-more', attrs: { role: 'status', hidden: 'hidden' } }, moreText);
+  const body = h('div', { class: 'shop-dialog' }, scroll, more, footer);
+
+  const updateMore = (): void => {
+    const overflow = scroll.scrollHeight - scroll.clientHeight > 4;
+    const atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 8;
+    more.hidden = !overflow || atEnd;
+  };
+  scroll.addEventListener('scroll', updateMore, { passive: true });
 
   const render = (): void => {
     const player = state.players[state.current];
@@ -155,7 +167,7 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
         : canAffordAny
           ? `残り${stockCount}枚の在庫だ。買うも売るも、金次第。気に入ったら札束を置いていきな。`
           : `買えるカードなし。最安は ${formatOku(cheapestStock ?? 0)} だ。手持ちを売るか、金をためて来たまえ。`
-      : `${player.name} が品定め中だ。ゆっくり待とう。`;
+      : `${displayPlayerName(player)} が品定め中だ。ゆっくり待とう。`;
 
     scroll.replaceChildren(
       h(
@@ -231,9 +243,15 @@ export function openShopDialog(options: ShopDialogOptions): ShopHandle {
       scroll.scrollLeft = savedScrollLeft;
     }
     renderedOnce = true;
+    moreText.textContent = player.cards.length > 0 ? '▼ 下に続き（手持ちのカード）' : '▼ 下に続き';
+    requestAnimationFrame(updateMore);
   };
 
   render();
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => updateMore());
+    observer.observe(scroll);
+  }
   modalHandle = options.modal.open(body, {
     title: 'カード売り場',
     subtitle: '買うも売るも、所持金しだい。',

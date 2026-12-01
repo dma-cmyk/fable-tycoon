@@ -1178,6 +1178,36 @@
     gap: 3px;
   }
 
+  /* 横向きは高さが 390px しかない。異世界チップのタグを落として一段小さくし、
+     右端のメニューと重ならないようにする。 */
+  .game-screen .game-topbar .realm-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 170px;
+    gap: 3px;
+    padding: 2px 6px;
+    overflow: hidden;
+  }
+
+  .game-screen .game-topbar .realm-chip-feat {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .game-screen .game-topbar .realm-chip-name {
+    font-size: 9px;
+  }
+
+  .game-screen .game-topbar .realm-chip-feat,
+  .game-screen .game-topbar .realm-chip-exit {
+    font-size: 7.5px;
+  }
+
+  .game-screen .game-topbar .realm-chip-tag {
+    display: none;
+  }
+
   .player-plate {
     order: 0;
     flex: 0 1 180px;
@@ -2333,6 +2363,11 @@
     display: none;
   }
 
+  /* 異世界では「あとNマス」だけでは目的地か出口か分からないので、出口の前置きは残す。 */
+  .move-chip.is-realm-dest .move-chip-dest-prefix {
+    display: inline;
+  }
+
   .move-chip-dest {
     font-size: 9.5px;
   }
@@ -2369,14 +2404,33 @@
 
 /* ---------------------------------------------------------------- 新UIレビュー第1回 必須6: スマホHUD */
 @media (max-width: 899px) {
-  /* (a) 異世界チップはアイコンだけにし、「表示中」タグも落として手番・目的地の文字を確保する。 */
-  .realm-chip-tag,
-  .realm-chip-name {
-    display: none;
+  /* 異世界チップは名前と倍率を残し、出口の場所とタグを落として手番・目的地の幅を確保する。
+     出口そのものは盤上の旗・移動候補・世界地図のマーカーで示す。 */
+  .realm-chip {
+    order: 4;
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 4px;
+    max-width: 50vw;
+    padding: 2px 7px;
   }
 
-  .realm-chip {
-    flex: 0 0 auto;
+  .realm-chip-name {
+    display: block;
+    font-size: 9.5px;
+  }
+
+  .realm-chip-feat {
+    font-size: 8px;
+  }
+
+  .realm-chip-exit {
+    font-size: 8px;
+  }
+
+  .realm-chip-tag,
+  .realm-chip-mine {
+    display: none;
   }
 
   .game-turn-label {
@@ -2901,6 +2955,13 @@
 
 .lobby-comm-slot .comm-fab-icon img {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+
+/* ロビーの FAB は紺地。theme-paper.css の `.paper .comm-fab-icon { color: var(--ink-2) }`
+   がアイコンだけ濃いインクにしていたため、紺地に紺アイコンで見えなかった（報告173 G9）。
+   ボタンの文字色（#eef5ff）をアイコンにも継がせる。 */
+.paper .lobby-comm-slot .comm-fab-icon {
+  color: #eef5ff;
 }
 
 /* ボタン内の描き起こしアイコン（OS 絵文字の置き換え）。 */
@@ -3666,9 +3727,8 @@
     font-size: 10px;
     line-height: 1.25;
     margin-top: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* 横長でも店主の台詞は省略しない。全文を折り返して枠内に収める（報告173 G4）。 */
+    white-space: normal;
   }
 
   .shop-cash {
@@ -3832,6 +3892,24 @@
   background: rgba(24, 45, 86, 0.16);
   border-color: rgba(24, 45, 86, 0.42);
   color: #182b52;
+}
+
+/* 異世界の出口そのものが候補になったとき（出口まで あと0マス）。 */
+.move-chip.is-realm-exit {
+  border-color: #e0a81c;
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.6);
+}
+
+.move-chip-type.is-exit {
+  background: linear-gradient(180deg, #fff3b0, #ffd23f 70%, #f2a800);
+  border-color: #a87500;
+  color: #5a2b00;
+}
+
+.move-chip.is-selected .move-chip-type.is-exit {
+  background: #fff8dd;
+  border-color: #a87500;
+  color: #5a2b00;
 }
 
 /* 物件画面・カタログ・持ち物の見出しに添える small/ 都市タイル */
@@ -4340,11 +4418,19 @@
     line-height: 1.2;
   }
 
-  /* 異世界チップはスマホと同じくアイコンだけにし、最終年チップが出ている間は
-     重複する年月チップを畳んで、順位カードの幅を確保する。 */
-  .game-screen .game-topbar .realm-chip-name,
-  .game-screen .game-topbar .realm-chip-tag {
-    display: none;
+  /* 異世界チップは名前・倍率・出口ルールを出す。そのぶん依頼チップの名前を
+     省略して、順位カードの幅を確保する。最終年チップが出ている間は重複する
+     年月チップを畳む。 */
+  .game-screen .game-topbar .realm-chip {
+    max-width: 240px;
+  }
+
+  .game-screen .game-topbar .game-chips:has(.realm-chip:not([hidden])) .errand-chip {
+    max-width: 185px;
+  }
+
+  .game-screen .game-topbar .game-chips:has(.realm-chip:not([hidden])) .errand-name {
+    max-width: 5.2em;
   }
 
   .game-screen .game-topbar .game-chips:has(.chip-final-year:not([hidden])) .game-year-chip {

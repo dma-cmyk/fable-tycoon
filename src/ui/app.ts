@@ -35,6 +35,8 @@ export class App {
   readonly toasts: ToastHost;
   private readonly screenHost: HTMLElement;
   private screen: ScreenHandle | null = null;
+  /** Which screen is showing; used by the browser-back handler (報告 173g). */
+  private screenKind: 'title' | 'setup' | 'online-entry' | 'lobby' | 'game' | 'other' = 'title';
   private session: Session | null = null;
   private lastLocalSetup: LocalSetup | null = null;
   private booted = false;
@@ -54,6 +56,23 @@ export class App {
     this.modal.onChange(() => resetHorizontalScroll());
     onSaveIssue((message) => this.toasts.show(message, 'bad', 6000));
     this.installGlobalHandlers();
+    // ブラウザの戻る: セットアップ／オンライン入口はタイトルへ戻す（タイトルはそのまま＝
+    // 通常のブラウザ動作に任せる）。対局中は game.ts が履歴ガードで受ける（報告 173g）。
+    window.addEventListener('popstate', this.onBrowserBack);
+  }
+
+  private readonly onBrowserBack = (): void => {
+    if (this.screenKind === 'setup' || this.screenKind === 'online-entry') this.showTitle();
+  };
+
+  /** One history entry per non-title screen so the browser back returns to the previous screen. */
+  private pushScreenHistory(kind: string): void {
+    try {
+      const prev = typeof history.state === 'object' && history.state !== null ? history.state : {};
+      history.pushState({ ...prev, fableScreen: kind }, '');
+    } catch {
+      /* sandboxed documents cannot push state */
+    }
   }
 
   boot(): void {
@@ -88,6 +107,7 @@ export class App {
   // ---------------------------------------------------------------- screens
 
   showTitle(): void {
+    this.screenKind = 'title';
     this.closeSession();
     const title = new TitleScreen({
       hasResume: hasLocalSave(),
@@ -110,6 +130,8 @@ export class App {
   }
 
   showSetup(mode: SetupMode): void {
+    this.screenKind = 'setup';
+    this.pushScreenHistory('setup');
     this.closeSession();
     const setup = new SetupScreen({
       mode,
@@ -121,6 +143,8 @@ export class App {
   }
 
   showOnlineEntry(initialRoom?: string): void {
+    this.screenKind = 'online-entry';
+    this.pushScreenHistory('online-entry');
     this.closeSession();
     const entry = new OnlineEntryScreen({
       initialRoom,
@@ -156,10 +180,12 @@ export class App {
         if (this.session === session && this.screen === lobby) this.showGame(session);
       },
     });
+    this.screenKind = 'lobby';
     this.showScreen(lobby);
   }
 
   showGame(session: Session): void {
+    this.screenKind = 'game';
     this.adoptSession(session);
     const game = new GameScreen({ app: this, session });
     this.showScreen(game);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { City, GameData, GameState, MoveOption } from '../core/types';
 import type { StateView } from '../core/engine';
-import { biasedMoveRecommendation, cityMoveInfo, moveChipPriceLabel } from './moveChipInfo';
+import { biasedMoveRecommendation, cityMoveInfo, moveChipPriceLabel, safeMoveRecommendation } from './moveChipInfo';
 
 const city: City = {
   id: 'testville',
@@ -137,5 +137,78 @@ describe('biasedMoveRecommendation', () => {
         infoFor: () => cityInfo(true),
       }),
     ).toBe(null);
+  });
+});
+
+describe('safeMoveRecommendation (red-square guard, audit 173e G13)', () => {
+  const opt = (nodeId: string): MoveOption => ({ nodeId, path: [nodeId] });
+  const plain = () => ({ cheapest: 900, affordable: false, otherOwnerIds: [], total: 2 });
+  const remainOf = (values: Record<string, number>) => (id: string) => values[id] ?? null;
+  const kindOf = (kinds: Record<string, 'red' | 'blue' | 'news' | 'yellow' | 'city'>) => (id: string) =>
+    kinds[id] ?? 'blue';
+
+  it('does not fall back to a red square while a harmless candidate exists', () => {
+    const options = [opt('red1'), opt('blue1'), opt('news1')];
+    const values = { red1: 10, blue1: 12, news1: 13 };
+    const mapPick = 'red1';
+    const kinds = { red1: 'red', blue1: 'blue', news1: 'news' } as const;
+    const pick =
+      safeMoveRecommendation({
+        options,
+        remainOf: remainOf(values),
+        cityOf: () => null,
+        infoFor: () => plain(),
+        kindOf: kindOf(kinds),
+      }) ?? mapPick;
+    expect(pick).toBe('blue1');
+  });
+
+  it('keeps the map distance pick when every candidate is red', () => {
+    const options = [opt('red1'), opt('red2')];
+    expect(
+      safeMoveRecommendation({
+        options,
+        remainOf: remainOf({ red1: 10, red2: 12 }),
+        cityOf: () => null,
+        infoFor: () => plain(),
+        kindOf: kindOf({ red1: 'red', red2: 'red' }),
+      }),
+    ).toBe(null);
+  });
+
+  it('keeps the affordable-city bias even when the nearest square is a harmless one', () => {
+    const options = [opt('blue1'), opt('c1')];
+    const pick = safeMoveRecommendation({
+      options,
+      remainOf: remainOf({ blue1: 20, c1: 22 }),
+      cityOf: (id) => (id === 'c1' ? city : null),
+      infoFor: () => ({ cheapest: 30, affordable: true, otherOwnerIds: [], total: 3 }),
+      kindOf: kindOf({ blue1: 'blue', c1: 'city' }),
+    });
+    expect(pick).toBe('c1');
+  });
+
+  it('applies the same guard to realm exit distances', () => {
+    const options = [opt('red1'), opt('blue1')];
+    const pick = safeMoveRecommendation({
+      options,
+      remainOf: remainOf({ red1: 5, blue1: 6 }),
+      cityOf: () => null,
+      infoFor: () => plain(),
+      kindOf: kindOf({ red1: 'red', blue1: 'blue' }),
+    });
+    expect(pick).toBe('blue1');
+  });
+
+  it('ties prefer a station, then the original order', () => {
+    const options = [opt('blue1'), opt('city1'), opt('blue2')];
+    const pick = safeMoveRecommendation({
+      options,
+      remainOf: remainOf({ blue1: 8, city1: 8, blue2: 8 }),
+      cityOf: (id) => (id === 'city1' ? city : null),
+      infoFor: () => plain(),
+      kindOf: kindOf({ blue1: 'blue', city1: 'city', blue2: 'blue' }),
+    });
+    expect(pick).toBe('city1');
   });
 });

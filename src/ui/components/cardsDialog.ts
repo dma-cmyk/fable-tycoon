@@ -3,7 +3,7 @@ import { shortestDistance } from '../../core/graph';
 import type {} from '../../core/types';
 import { GAME_DATA } from '../../data/index';
 import { h, type ModalHandle, type ModalHost } from '../dom';
-import { cardArtUrl, cardsById, cityNodeId } from '../format';
+import { cardArtUrl, cardsById, cityNodeId, displayPlayerName } from '../format';
 import { prefetchCardArt } from '../assetPreload';
 import { insiderNotice } from '../warpInfo';
 
@@ -155,7 +155,7 @@ export function openCardsDialog(options: CardsDialogOptions): ModalHandle | null
   }
 
   return options.modal.open(body, {
-    title: `🃏 カード（${player.name}）`,
+    title: `🃏 カード（${displayPlayerName(player)}）`,
     subtitle: 'カードは演出ではなく、ゲームを動かす。',
     className: 'cards-modal',
   });

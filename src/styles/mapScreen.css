@@ -213,6 +213,31 @@
   animation: map-screen-focus-pulse 1.4s ease-in-out infinite;
 }
 
+/* 異世界の出口: 目的地と同じ金の旗色で、タブを開いただけで場所が分かる。 */
+.map-screen-marker.is-exit .map-screen-marker-pill {
+  padding: 2px 7px 2px 6px;
+  border-color: #ffd23f;
+  background: rgba(60, 40, 0, 0.94);
+  animation: map-screen-exit-pulse 1.8s ease-in-out infinite;
+}
+
+.map-screen-marker-text {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe9a3;
+  white-space: nowrap;
+}
+
+@keyframes map-screen-exit-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 210, 63, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 210, 63, 0);
+  }
+}
+
 @keyframes map-screen-focus-pulse {
   0%,
   100% {
@@ -300,6 +325,23 @@
   font-size: 10.5px;
   font-weight: 800;
   text-align: center;
+}
+
+/* 異世界タブの現在地: 世界名・マス倍率・出口の場所と戻り方（監査 173a G2/G3）。 */
+.map-screen-realm-hint {
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 210, 63, 0.45);
+  background: rgba(255, 210, 63, 0.1);
+  color: #ffe6a3;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.map-screen-realm-hint[hidden] {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- search */
@@ -591,9 +633,12 @@
   .map-screen-panel {
     flex: 0 0 auto;
     width: auto;
+    min-height: 0;
     max-height: 46vh;
     padding: 8px 10px calc(12px + var(--safe-bottom));
     gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-left: 0;
     border-top: 2px solid rgba(255, 255, 255, 0.12);
     border-radius: 18px 18px 0 0;
@@ -719,9 +764,12 @@
   .map-screen-panel {
     flex: 0 0 280px;
     width: 280px;
+    min-height: 0;
     max-height: none;
     padding: 8px 8px calc(8px + var(--safe-bottom));
     gap: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-top: 0;
     border-left: 2px solid rgba(255, 255, 255, 0.12);
     border-radius: 0;
@@ -995,4 +1043,14 @@
     min-height: 32px;
     font-size: 11px;
   }
+}
+
+/* Paper theme: the realm hint sits on a pale panel, so the dark-theme gold-on-navy
+   colours lose all contrast. Keep this override here (theme-paper.css is owned by the
+   shop/UI work); `!important` wins over that file's later rule. */
+.paper .map-screen-realm-hint {
+  border-color: var(--rule) !important;
+  border-radius: 2px;
+  background: var(--mustard-pale) !important;
+  color: var(--ink-2) !important;
 }

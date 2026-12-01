@@ -23,6 +23,7 @@ import {
   manualSaveId,
   migrateLegacySave,
   onSaveIssue,
+  previewImport,
   readSave,
   renameSave,
   reportSaveIssue,
@@ -872,14 +873,61 @@ describe('export and import', () => {
         context: { mode: 'solo', years: 20, label: `slot ${slot}` },
       });
     }
-    const exported = exportSaves();
-    expect(exported.ok).toBe(true);
-    if (!exported.ok) return;
     const before = listSaves().map((save) => `${save.id}:${save.label}`).sort();
-    const result = importSaves(exported.text);
+    // A save this device does not have yet: there is no free manual slot for it.
+    const result = importSaves(saveFile(manualSummary(1), fakeRoom()));
     expect(result.ok).toBe(false);
     expect(result.skipped[0]?.reason).toContain('空きスロット');
     expect(listSaves().map((save) => `${save.id}:${save.label}`).sort()).toEqual(before);
+  });
+
+  it('does not duplicate a save when its own export is imported back', () => {
+    installStorage();
+    writeManualSave({
+      slot: 2,
+      gameId: 'same-game',
+      room: fakeRoom(fakeState({ year: 5 })),
+      state: fakeState({ year: 5 }),
+      context: { mode: 'solo', years: 20, label: 'スロット2' },
+    });
+    writeAutoSave({
+      gameId: 'same-game',
+      room: fakeRoom(fakeState({ year: 5 })),
+      state: fakeState({ year: 5 }),
+      context: { mode: 'solo', years: 20, label: '' },
+      createdAt: Date.now(),
+    });
+    const exported = exportSaves();
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+    const before = listSaves().map((save) => `${save.id}:${save.gameId}:${save.savedAt}`).sort();
+
+    // The manual save and the auto save of the same run are both already registered.
+    expect(previewImport(exported.text)).toMatchObject({
+      ok: true,
+      total: 2,
+      importable: 0,
+      duplicates: 2,
+      invalid: 0,
+    });
+    const result = importSaves(exported.text);
+    expect(result.ok).toBe(true);
+    expect(result.imported).toHaveLength(0);
+    expect(result.duplicates).toBe(2);
+    expect(listSaves().map((save) => `${save.id}:${save.gameId}:${save.savedAt}`).sort()).toEqual(before);
+  });
+
+  it('imports the same file only once across repeated imports', () => {
+    installStorage();
+    const file = saveFile(manualSummary(1), fakeRoom());
+    const first = importSaves(file);
+    expect(first.ok).toBe(true);
+    expect(first.imported).toHaveLength(1);
+    const second = importSaves(file);
+    expect(second.ok).toBe(true);
+    expect(second.imported).toHaveLength(0);
+    expect(second.duplicates).toBe(1);
+    expect(listSaves()).toHaveLength(1);
   });
 
   it('validates the room JSON inside an imported save', () => {

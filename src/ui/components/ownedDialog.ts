@@ -4,6 +4,7 @@ import { GAME_DATA } from '../../data/index';
 import { h, type ModalHost } from '../dom';
 import {
   citiesById,
+  displayPlayerName,
   formatOku,
   formatOkuShort,
   INDUSTRY_ICON,
@@ -43,7 +44,7 @@ export function openOwnedDialog(options: OwnedDialogOptions): void {
       h(
         'div',
         { class: 'owned-summary-main' },
-        h('span', { class: 'owned-summary-name', text: player.name }),
+        h('span', { class: 'owned-summary-name', text: displayPlayerName(player) }),
         h('span', { class: 'muted', text: `所持金 ${formatOku(player.cash)} ・ ${byCity.size} 都市 / ${Object.values(options.state.owner).filter((id) => id === options.seat).length} 物件` }),
       ),
       h(
@@ -136,7 +137,7 @@ export function openOwnedDialog(options: OwnedDialogOptions): void {
   }
 
   options.modal.open(body, {
-    title: `🏠 持ち物 — ${player.name}`,
+    title: `🏠 持ち物 — ${displayPlayerName(player)}`,
     subtitle: '所有物件と年間収益の見込み',
     className: 'owned-modal',
   });

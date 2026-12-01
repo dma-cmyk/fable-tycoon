@@ -120,9 +120,80 @@ body.reduced-motion *::after {
 /* ---------------------------------------------------------------- realm */
 
 .realm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  padding: 3px 9px;
+  text-align: left;
+  cursor: pointer;
   background: linear-gradient(180deg, #7bdcff, #2e86d6 70%, #1c5daa);
   border-color: #e6f9ff;
   color: #fff;
+}
+
+.realm-chip-icon {
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.realm-chip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.16;
+}
+
+.realm-chip-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.realm-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+}
+
+.realm-chip-feat {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 800;
+  opacity: 0.92;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.realm-chip-exit {
+  gap: 5px;
+  font-size: 8.5px;
+}
+
+.realm-chip-stop,
+.realm-chip-mine {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.realm-chip-stop {
+  font-weight: 800;
+  opacity: 0.84;
+}
+
+.realm-chip-mine {
+  font-size: 8.5px;
+  font-weight: 800;
+  opacity: 0.9;
 }
 
 .realm-chip.realm-heaven { background: linear-gradient(180deg, #fff8d6, #ffd86e 65%, #e0a51f); color: #5a3a00; }
@@ -644,6 +715,27 @@ body.reduced-motion *::after {
 .shop-hand-desc { font-size: 9.5px; line-height: 1.45; color: var(--ink-3, #57442f); }
 .shop-hand-meta { font-size: 9px; }
 .shop-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; border-top: 2px solid #ded3b8; }
+/* スクロール枠の下に続き（手札）があることの案内。続きが無い/最後まで見たら hidden。 */
+.shop-more {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  margin: 0 16px;
+  border: 1px solid #d8c8a2;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #f8f0de, #eee0c0);
+  color: #6b5310;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.shop-more[hidden] { display: none; }
+@media (max-width: 899px) {
+  .shop-more { margin: 0 12px; }
+}
 .shop-footer-note { font-size: 9.5px; }
 .shop-leave { min-width: 170px; }
 .shop-card-vehicle .vehicle-badge { --vsize: 40px; }

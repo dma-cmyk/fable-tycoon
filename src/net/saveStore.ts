@@ -146,6 +146,10 @@ export interface ImportResult {
   ok: boolean;
   imported: SaveSummary[];
   skipped: { label: string; reason: string }[];
+  /** Candidates in the file, before validation. */
+  total?: number;
+  /** Candidates skipped because this device already has the same game + save time. */
+  duplicates?: number;
   /** How many imported saves came from the previous card-rule revision and were upgraded. */
   migrated?: number;
   error?: SaveError;
@@ -1512,12 +1516,115 @@ function importCandidate(
  * Import a downloaded JSON file. Accepts a bundle (`kind: 'saves'`) or one exported save.
  * The envelope, size and save count are checked before anything is read; each save lands in the
  * lowest free manual slot. A candidate that cannot be written leaves every existing save intact.
+ *
+ * A save point already registered on this device is skipped: identity is `gameId` + `savedAt`
+ * (the identifiers the save format already carries). Exporting a bundle and importing it back
+ * therefore does not duplicate the manual save into another slot, and the auto save of the same
+ * run is not turned into a second manual copy. A save of the same game at a different time is a
+ * different version and is still imported.
  */
 export function importSaves(text: string): ImportResult {
-  const fail = (message: string, code: SaveErrorCode = 'invalid'): ImportResult => ({
+  const plan = planImport(text);
+  if (!plan.ok) {
+    return { ok: false, imported: [], skipped: [], duplicates: 0, total: 0, error: plan.error };
+  }
+  const imported: SaveSummary[] = [];
+  const skipped = plan.skipped;
+  let migratedCount = 0;
+  let quotaFailure = false;
+  let workingIndex = readIndex();
+  for (const result of plan.candidates) {
+    // The index can change between the preview and the write; never overwrite a slot that
+    // another save took in the meantime.
+    if (result.summary.slot !== null && workingIndex.saves.some((save) => save.kind === 'manual' && save.slot === result.summary.slot)) {
+      skipped.push({ label: result.summary.label || 'セーブ', reason: '空きスロットがありません。' });
+      continue;
+    }
+    const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary: result.summary, room: result.room };
+    const upsert = upsertSummary(workingIndex, result.summary);
+    const write = commit(saveKey(result.summary.id), JSON.stringify(payload), upsert, result.summary.id, {
+      evictAutos: false,
+      quotaMessage: '取り込むセーブがこの端末の保存領域に収まりません。既存のセーブは残しています。',
+    });
+    if (!write.ok) {
+      if (write.error?.code === 'quota') quotaFailure = true;
+      skipped.push({ label: result.summary.label || 'セーブ', reason: write.error?.message ?? '保存できませんでした。' });
+      continue;
+    }
+    imported.push(result.summary);
+    if (result.migrated) migratedCount += 1;
+    workingIndex = upsert.index;
+  }
+  if (imported.length === 0) {
+    // Every candidate was already on this device: that is a successful no-op, not a failure.
+    if (plan.duplicates.length > 0 && skipped.length === 0) {
+      return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: 0 };
+    }
+    const reason = skipped[0]?.reason
+      ?? (plan.duplicates.length > 0 ? '同じセーブが既に登録されています。' : '読み込めるセーブがありませんでした。');
+    return {
+      ok: false,
+      imported,
+      skipped,
+      duplicates: plan.duplicates.length,
+      total: plan.total,
+      migrated: migratedCount,
+      error: { code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing', message: reason },
+    };
+  }
+  return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: migratedCount };
+}
+
+/** What the file picker can tell the player before anything is written. */
+export interface ImportPreview {
+  ok: boolean;
+  total: number;
+  importable: number;
+  duplicates: number;
+  invalid: number;
+  error?: SaveError;
+}
+
+/**
+ * Read a save file without writing: the UI confirms the counts (imported / duplicate / invalid)
+ * before `importSaves` applies it.
+ */
+export function previewImport(text: string): ImportPreview {
+  const plan = planImport(text);
+  if (!plan.ok) {
+    return { ok: false, total: 0, importable: 0, duplicates: 0, invalid: 0, error: plan.error };
+  }
+  return {
+    ok: true,
+    total: plan.total,
+    importable: plan.candidates.length,
+    duplicates: plan.duplicates.length,
+    invalid: plan.skipped.length,
+  };
+}
+
+/** `gameId` + `savedAt` is the save-point identity already stored in every summary. */
+function saveIdentity(gameId: string, savedAt: number): string {
+  return `${gameId}\u0000${savedAt}`;
+}
+
+interface ImportPlan {
+  ok: boolean;
+  total: number;
+  candidates: Array<{ summary: SaveSummary; room: string; migrated: boolean }>;
+  skipped: { label: string; reason: string }[];
+  duplicates: { label: string; reason: string }[];
+  error?: SaveError;
+}
+
+/** Parse the envelope and classify every candidate without touching storage. */
+function planImport(text: string): ImportPlan {
+  const fail = (message: string, code: SaveErrorCode = 'invalid'): ImportPlan => ({
     ok: false,
-    imported: [],
+    total: 0,
+    candidates: [],
     skipped: [],
+    duplicates: [],
     error: { code, message },
   });
   if (text.length > SAVE_IMPORT_MAX_CHARS) {
@@ -1555,41 +1662,38 @@ export function importSaves(text: string): ImportResult {
   for (let slot = 1; slot <= MANUAL_SLOT_COUNT; slot += 1) {
     if (!used.has(slot)) freeSlots.push(slot);
   }
-  const imported: SaveSummary[] = [];
-  const skipped: { label: string; reason: string }[] = [];
-  let migratedCount = 0;
-  let quotaFailure = false;
-  let workingIndex = index;
+  const existingByIdentity = new Map(index.saves.map((save) => [saveIdentity(save.gameId, save.savedAt), save]));
+  // Identity alone is not "the same save": the bytes must match too. A file for the same game
+  // and save time with different content is a distinct save (e.g. a repaired or migrated copy)
+  // and is validated/imported normally.
+  const plannedRooms = new Map<string, string>();
+  const planned: ImportPlan['candidates'] = [];
+  const skipped: ImportPlan['skipped'] = [];
+  const duplicates: ImportPlan['duplicates'] = [];
   for (const candidate of candidates) {
     const result = importCandidate(candidate, freeSlots);
     if (!result.ok) {
       skipped.push({ label: candidateLabel(candidate), reason: result.reason });
       continue;
     }
-    const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary: result.summary, room: result.room };
-    const plan = upsertSummary(workingIndex, result.summary);
-    const write = commit(saveKey(result.summary.id), JSON.stringify(payload), plan, result.summary.id, {
-      evictAutos: false,
-      quotaMessage: '取り込むセーブがこの端末の保存領域に収まりません。既存のセーブは残しています。',
-    });
-    if (!write.ok) {
-      if (write.error?.code === 'quota') quotaFailure = true;
-      skipped.push({ label: result.summary.label || 'セーブ', reason: write.error?.message ?? '保存できませんでした。' });
+    const key = saveIdentity(result.summary.gameId, result.summary.savedAt);
+    let duplicate = plannedRooms.get(key) === result.room;
+    if (!duplicate && !plannedRooms.has(key)) {
+      const existing = existingByIdentity.get(key);
+      if (existing) {
+        const read = readSave(existing.id);
+        duplicate = read.ok && read.payload.room === result.room;
+      }
+    }
+    if (duplicate) {
+      // importCandidate took a slot while validating; give it back for the next candidate.
+      if (result.summary.slot !== null) freeSlots.push(result.summary.slot);
+      freeSlots.sort((a, b) => a - b);
+      duplicates.push({ label: candidateLabel(candidate), reason: '同じセーブが既に登録されています。' });
       continue;
     }
-    imported.push(result.summary);
-    if (result.migrated) migratedCount += 1;
-    workingIndex = plan.index;
+    plannedRooms.set(key, result.room);
+    planned.push(result);
   }
-  if (imported.length === 0) {
-    const reason = skipped[0]?.reason ?? '読み込めるセーブがありませんでした。';
-    return {
-      ok: false,
-      imported,
-      skipped,
-      migrated: migratedCount,
-      error: { code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing', message: reason },
-    };
-  }
-  return { ok: true, imported, skipped, migrated: migratedCount };
+  return { ok: true, total: candidates.length, candidates: planned, skipped, duplicates };
 }

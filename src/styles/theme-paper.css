@@ -2052,10 +2052,14 @@
 }
 
 .paper .shop-speech {
+  /* 枠いっぱいに文字が接すると、最終行が枠線に重なって「はみ出して見える」。
+     紙の吹き出しとして内側に余白を取り、全文を折り返して収める（報告173 G4）。 */
+  padding: 4px 8px;
   background: var(--paper-2);
   border: 1px solid var(--rule-soft);
   border-radius: 2px;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .paper .shop-card {

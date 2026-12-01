@@ -21,6 +21,8 @@ import {
 } from '../format';
 import type { MapViewId } from '../mapMotion';
 import { filterCities, groupCityOwners } from '../mapScreenData';
+import { realmGuide } from '../realmHud';
+import { squareInfoOf } from '../squareInfo';
 import '../../styles/mapScreen.css';
 
 export type MapScreenLayer = 'own' | 'rival' | 'effects' | 'errand' | 'destination' | 'players';
@@ -52,11 +54,13 @@ interface MarkerSpec {
   nodeId: string;
   icon: string;
   count: number | null;
-  tone: 'mine' | 'rival' | 'focus';
+  tone: 'mine' | 'rival' | 'focus' | 'exit';
   color: string;
   offsetX: number;
   offsetY: number;
   label: string;
+  /** Extra word shown next to the icon (e.g. 出口). */
+  text?: string;
 }
 
 export interface MapScreenOptions {
@@ -99,6 +103,7 @@ export class MapScreen {
   private readonly loading: HTMLElement;
   private readonly statusEl: HTMLElement;
   private readonly tabsHost: HTMLElement;
+  private readonly realmHint: HTMLElement;
   private readonly layersHost: HTMLElement;
   private readonly playersHost: HTMLElement;
   private readonly searchInput: HTMLInputElement;
@@ -155,6 +160,8 @@ export class MapScreen {
       this.tabButtons.set(realm.id, button);
       this.tabsHost.append(button);
     }
+
+    this.realmHint = h('p', { class: 'map-screen-realm-hint', attrs: { hidden: 'hidden' } });
 
     this.searchInput = h('input', {
       class: 'map-screen-search-input',
@@ -265,6 +272,7 @@ export class MapScreen {
           'aside',
           { class: 'map-screen-panel', attrs: { 'aria-label': '地図の切り替えと検索' } },
           this.tabsHost,
+          this.realmHint,
           h(
             'div',
             { class: 'map-screen-search' },
@@ -468,6 +476,10 @@ export class MapScreen {
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', String(active));
     }
+    const guide = this.view === 'world' ? null : realmGuide(this.view);
+    this.realmHint.hidden = guide === null;
+    if (!guide) return;
+    this.realmHint.textContent = `${REALM_ICON[guide.realm]} ${guide.nameJa} ・ ${guide.feature} ・ 出口: ${guide.exitWhere} ・ ${guide.stopRule}`;
   }
 
   private updateTabCounts(): void {
@@ -644,6 +656,24 @@ export class MapScreen {
         });
       }
     }
+    if (this.view !== 'world' && this.layers.destination) {
+      const realm = this.view;
+      for (const node of nodesById.values()) {
+        if (node.realm !== realm || node.kind !== 'portal') continue;
+        specs.push({
+          id: `exit:${node.id}`,
+          nodeId: node.id,
+          icon: '🚪',
+          text: '出口',
+          count: null,
+          tone: 'exit',
+          color: '#ffd23f',
+          offsetX: 0,
+          offsetY: -30,
+          label: `${realmLabel(realm)}の出口。${squareInfoOf('portal').summary}`,
+        });
+      }
+    }
     if (this.searchFocusId) {
       const node = nodesById.get(cityNodeId(this.searchFocusId));
       if (node) {
@@ -668,6 +698,7 @@ export class MapScreen {
           'span',
           { class: 'map-screen-marker-pill', attrs: { style: `--marker-color:${spec.color}` } },
           h('span', { class: 'map-screen-marker-icon', text: spec.icon }),
+          spec.text ? h('span', { class: 'map-screen-marker-text', text: spec.text }) : null,
           spec.count !== null ? h('span', { class: 'map-screen-marker-count', text: String(spec.count) }) : null,
         ),
       );

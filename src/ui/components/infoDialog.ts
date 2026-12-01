@@ -5,6 +5,7 @@ import { h, type ModalHost } from '../dom';
 import {
   citiesById,
   cityNodeId,
+  displayPlayerName,
   eventsById,
   formatOku,
   INDUSTRY_ICON,
@@ -108,7 +109,7 @@ export function openInfoDialog(options: InfoDialogOptions): void {
         'div',
         { class: 'info-destination-row' },
         h('span', { class: 'info-dest-dot', attrs: { style: `background:${playerColor(player)}` } }),
-        h('span', { text: player.name }),
+        h('span', { text: displayPlayerName(player) }),
         h('span', { class: 'muted', text: `${player.isCpu ? 'CPU' : '人間'}` }),
         h('span', { class: 'info-dest-steps', text: `あと ${steps} マス` }),
       ),

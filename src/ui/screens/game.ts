@@ -43,6 +43,7 @@ import {
   speakerSprite,
 } from '../format';
 import { avatar, h, iconButton, uiIcon, type ModalHandle } from '../dom';
+import { hudDestinations, realmChipModel, type DestTarget, type HudDestinations, type RealmView } from '../realmHud';
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from '../fullscreen';
 import { rubyName } from '../ruby';
 import { tapWord } from '../pointer';
@@ -101,7 +102,7 @@ import { openPlayerMenu, openPlayerRoster, type PlayerView } from '../components
 import { playEmoteVoice, resolveEmoteLines } from '../components/emotePlayback';
 import { ResultScreen } from './result';
 import { FxPlayer, type PlaybackControl } from '../fxPlayer';
-import { decideEventChoicePress } from '../eventChoiceFlow';
+import { decideEventChoicePress, decidePendingChoiceFlush } from '../eventChoiceFlow';
 import { FxDirector } from '../fx/fxDirector';
 import { createFxAnchors } from '../fx/fxAnchor';
 import { cashCue } from '../fx/fxMoney';
@@ -133,7 +134,7 @@ import {
   SAY_VOICE_TAIL_MS,
   sayHoldMs,
 } from '../cpuPacing';
-import { biasedMoveRecommendation, cityMoveInfo, moveChipPriceLabel, shopCardPriceLabel, shopCardPriceInfo, type CityMoveInfo } from '../moveChipInfo';
+import { cityMoveInfo, moveChipPriceLabel, safeMoveRecommendation, shopCardPriceLabel, shopCardPriceInfo, type CityMoveInfo } from '../moveChipInfo';
 import {
   countMoveFilters,
   matchesMoveFilter,
@@ -254,6 +255,8 @@ export class GameScreen implements ScreenHandle {
   /** Last destination rendered into the HUD chips, so the ruby nodes are not rebuilt. */
   private hudDestKey = '';
   private hudPlateDestKey = '';
+  /** Realm the always-on realm chip is describing (also the world-map tab it opens). */
+  private realmChipRealm: RealmId | 'world' = 'world';
   /** Last ranking roster/order rendered, so an unchanged list is not rebuilt. */
   private rankingSignature = '';
   private readonly lastValues = new Map<string, number>();
@@ -318,6 +321,8 @@ export class GameScreen implements ScreenHandle {
   private emptyBuyNudge: { cityId: string; timer: number } | null = null;
   /** Local/solo: a choice clicked while the intro lines played, sent once the fx queue drains. */
   private pendingEventChoice: number | null = null;
+  /** The event id the pending press belongs to (null when nothing is pending). */
+  private pendingEventChoiceEventId: string | null = null;
   /**
    * The update's own state while its event stage is open (the state the stage was opened with).
    * The adopted `state` still belongs to the previous update during the intro narration, so the
@@ -419,6 +424,7 @@ export class GameScreen implements ScreenHandle {
   private readonly playerPlateSub: HTMLElement;
   private readonly playerPlateCash: HTMLElement;
   private readonly playerPlateDest: HTMLElement;
+  private readonly playerPlateDestIcon: HTMLElement;
   private readonly playerPlateDestName: HTMLElement;
   private readonly playerPlateDestSteps: HTMLElement;
   private readonly realmChip: HTMLButtonElement;
@@ -502,10 +508,15 @@ export class GameScreen implements ScreenHandle {
     this.playerPlateCash = h('strong', { class: 'player-plate-cash', text: '—' });
     this.playerPlateDestName = h('span', { class: 'player-plate-dest-name', text: '目的地' });
     this.playerPlateDestSteps = h('span', { class: 'player-plate-dest-steps', text: 'あと—マス' });
+    this.playerPlateDestIcon = h('span', {
+      class: 'player-plate-dest-icon',
+      text: '🎯',
+      attrs: { 'aria-hidden': 'true' },
+    });
     this.playerPlateDest = h(
       'span',
       { class: 'player-plate-dest' },
-      h('span', { class: 'player-plate-dest-icon', text: '🎯', attrs: { 'aria-hidden': 'true' } }),
+      this.playerPlateDestIcon,
       this.playerPlateDestName,
       this.playerPlateDestSteps,
     );
@@ -523,7 +534,11 @@ export class GameScreen implements ScreenHandle {
     );
     this.realmChip = h(
       'button',
-      { class: 'chip realm-chip', attrs: { type: 'button', hidden: 'hidden' }, on: { click: () => this.openMapScreen(this.viewRealm) } },
+      {
+        class: 'chip realm-chip',
+        attrs: { type: 'button', hidden: 'hidden' },
+        on: { click: () => this.openMapScreen(this.realmChipRealm) },
+      },
     );
     this.finalYearChip = h(
       'span',
@@ -908,6 +923,7 @@ export class GameScreen implements ScreenHandle {
         // フェーズ（choose_dest / turn_start など）のままで、state で弾くと押下が
         // どこにも送られないまま「選択を送信しました…」で固まる（報告 172）。
         this.pendingEventChoice = index;
+        this.pendingEventChoiceEventId = this.eventPanel.eventId;
         this.eventPanel.markChosen();
         this.skipEventIntro();
         return true;
@@ -1080,9 +1096,9 @@ export class GameScreen implements ScreenHandle {
         this.cancelRoulette();
         this.resolveHandoff();
         this.pendingPhaseEnd = null;
-        this.pendingEventChoice = null;
-        // The forced adoption never sent the pressed choice: the stage must stay pressable.
-        this.eventPanel.resetChosen();
+        // Keep a queued choice: the forced adoption below applies the newest state, and
+        // `flushPendingEventChoice()` sends it once the board is ready (報告 173b).
+        if (this.pendingEventChoice === null) this.eventPanel.resetChosen();
         this.map?.cancelAnimations(false);
         this.stopStepsCounter();
         this.transientMsgPending = false;
@@ -1253,11 +1269,45 @@ export class GameScreen implements ScreenHandle {
 
   async init(): Promise<void> {
     this.bindSession();
+    // ブラウザの戻るでサイトの外へ出ないよう、対局中は履歴にガードを 1 枚積む（報告 173g）。
+    // スマホの戻るジェスチャ／Android の戻るボタンは popstate として届く。
+    try {
+      if (!(history.state as { fableGameGuard?: boolean } | null)?.fableGameGuard) {
+        const previous = typeof history.state === 'object' && history.state !== null ? history.state : {};
+        history.pushState({ ...previous, fableGameGuard: true }, '');
+      }
+    } catch {
+      /* sandboxed documents cannot push state */
+    }
+    window.addEventListener('popstate', this.onBrowserBack);
     await this.initMap();
   }
 
+  /**
+   * The browser back was pressed during the match. The map screen has its own popstate handler
+   * (registered later, so this runs first) which closes the map; otherwise the guard is put back
+   * and the player is asked before leaving (報告 173g).
+   */
+  private readonly onBrowserBack = (): void => {
+    if (this.destroyed || this.mapScreenOpen) return;
+    // Restore the guard entry first: a second back must not leave the site before the answer.
+    try {
+      const previous = typeof history.state === 'object' && history.state !== null ? history.state : {};
+      history.pushState({ ...previous, fableGameGuard: true }, '');
+    } catch {
+      /* sandboxed documents cannot push state */
+    }
+    // A sheet/dialog on top closes first (the natural meaning of back inside a dialog).
+    if (this.app.modal.isOpen()) {
+      this.app.modal.closeAll();
+      return;
+    }
+    this.confirmLeave(true);
+  };
+
   destroy(): void {
     this.destroyed = true;
+    window.removeEventListener('popstate', this.onBrowserBack);
     this.resolveHandoff();
     this.pendingPhaseEnd = null;
     this.pendingEventChoice = null;
@@ -1406,6 +1456,7 @@ export class GameScreen implements ScreenHandle {
     this.actionPending = false;
     this.pendingPhaseEnd = null;
     this.pendingEventChoice = null;
+    this.pendingEventChoiceEventId = null;
     this.clearPendingTimer();
     this.eventPanel.resetChosen();
   }
@@ -1688,6 +1739,8 @@ export class GameScreen implements ScreenHandle {
     this.updateAutoDialogs();
     this.updateBgm();
     this.syncMapScreen(state);
+    // A press queued while the intro played is sent as soon as this state is usable (報告 173b).
+    if (this.pendingEventChoice !== null && !this.actionPending) this.flushPendingEventChoice();
     if (!this.initialFocused) {
       this.initialFocused = true;
       const actor = actorOf(state);
@@ -1804,10 +1857,58 @@ export class GameScreen implements ScreenHandle {
     this.app.toasts.el.replaceChildren();
     this.updateStatusChip(state, playerId);
     const displaySeat = this.session.mode === 'online' ? (this.myPlayerIds()[0] ?? playerId) : playerId;
+    this.playerRealm = realmOfNode(state.players[playerId]?.nodeId);
     this.renderPlayerPlate(state, displaySeat, playerId);
+    // The destination belongs to the player the plate shows. Updating only the name/cash here
+    // left the previous actor's 出口 label on the plate until the next full HUD pass (G6).
+    this.renderPlateDest(state, this.destinationTargets(state, playerId, displaySeat).plate);
+    this.updateRealmChip(this.myRealmOf(state));
     this.renderMoney(state, displaySeat, playerId);
     this.renderRanking(state, playerId);
     this.setPortraitFor(playerId, state);
+  }
+
+  private myRealmOf(state: PublicState): RealmView {
+    for (const id of this.myPlayerIds()) {
+      const realm = realmOfNode(state.players[id]?.nodeId);
+      if (realm !== 'world') return realm;
+    }
+    return 'world';
+  }
+
+  /**
+   * Destination of the acting player (top chip / board arrow) and of the plate's owner.
+   * `hudDestinations` keeps the two boards separate so a rival's realm cannot relabel my plate.
+   */
+  private destinationTargets(state: PublicState, turnId: number | null, plateId: number | null): HudDestinations {
+    return hudDestinations({
+      turnNodeId: turnId !== null ? state.players[turnId]?.nodeId : undefined,
+      plateNodeId: plateId !== null ? state.players[plateId]?.nodeId : undefined,
+      destinationCityId: state.destination,
+      realmOf: realmOfNode,
+      cityNodeOf: cityNodeId,
+      cityNameOf: (cityId) => citiesById.get(cityId)?.nameJa,
+      exitOf: (realm) => portalNodeFor(realm) ?? null,
+      distance: (from, to) => distance(GAME_DATA, from, to),
+    });
+  }
+
+  private renderPlateDest(state: PublicState, target: DestTarget | null): void {
+    const isRealm = target?.isRealm ?? false;
+    const label = target?.label ?? '目的地';
+    const key = `${isRealm ? 'realm' : 'world'}:${label}`;
+    if (this.hudPlateDestKey !== key) {
+      this.hudPlateDestKey = key;
+      const city = !isRealm ? citiesById.get(state.destination) : undefined;
+      this.playerPlateDestName.replaceChildren(city ? rubyName(city.nameJa, city.nameKana) : label);
+      fitTextCached(this.playerPlateDestName, label, 11);
+    }
+    this.playerPlateDestIcon.textContent = isRealm ? REALM_ICON[target?.realm ?? 'world'] : '🎯';
+    this.playerPlateDestSteps.textContent = target?.stepsLabel ?? '距離不明';
+    this.playerPlateDest.classList.toggle('is-realm', isRealm);
+    const where = isRealm ? `出口（${realmLabel(target?.realm ?? 'world')}）` : `目的地 ${label}`;
+    this.playerPlateDest.title = `${where}、${target?.stepsLabel ?? '距離不明'}`;
+    this.playerPlateDest.setAttribute('aria-label', `${where}、${target?.stepsLabel ?? '距離不明'}`);
   }
 
   private renderHud(): void {
@@ -1845,11 +1946,15 @@ export class GameScreen implements ScreenHandle {
       this.viewRealm = actorRealm;
       this.applyMapView();
     }
+    const myRealm = this.myRealmOf(state);
     this.renderPlayerPlate(state, displaySeat, actor);
-    this.updateRealmChip();
-    const inRealm = actorRealm !== 'world';
-    const portalId = inRealm ? portalNodeFor(actorRealm) : undefined;
-    const destNode = inRealm && portalId ? portalId : cityNodeId(state.destination);
+    this.updateRealmChip(myRealm);
+    // The top destination chip follows the ACTING player; the plate follows the player it
+    // shows (audit 173a G6). In online the plate is mine while a rival is in a realm.
+    const destinations = this.destinationTargets(state, actor, displaySeat);
+    const boardDest = destinations.board ?? destinations.plate;
+    const inRealm = boardDest?.isRealm ?? false;
+    const destNode = boardDest?.targetNodeId ?? null;
     const destination = citiesById.get(state.destination);
     // Ruby nodes are re-created only when the destination actually changed: replacing the
     // child forces a layout, and `fitTextOneLine` then reads it back in the same task.
@@ -1862,26 +1967,18 @@ export class GameScreen implements ScreenHandle {
       fitTextCached(this.destText, destLabel, 10);
     }
     this.destChip.classList.toggle('is-realm', inRealm);
-    const distanceSeat = actor ?? displaySeat ?? 0;
-    const destPlayer = state.players[distanceSeat];
-    const steps = destPlayer ? distance(GAME_DATA, destPlayer.nodeId, destNode) : 0;
+    const steps = boardDest?.steps ?? Infinity;
     const distanceValue = this.destDistance.querySelector('.dest-distance-value');
     if (distanceValue) setText(distanceValue, Number.isFinite(steps) ? String(steps) : '—');
     const destFullName = inRealm ? '出口' : destination ? destination.nameJa : state.destination;
-    const stepsLabel = Number.isFinite(steps) ? `あと${steps}マス` : '距離不明';
+    const stepsLabel = boardDest?.stepsLabel ?? '距離不明';
     this.destChip.title = `${destFullName}（${stepsLabel}）`;
     this.destChip.setAttribute('aria-label', `目的地 ${destFullName}、${stepsLabel}。${tapWord()}でマップ表示`);
-    if (this.hudPlateDestKey !== destLabel) {
-      this.hudPlateDestKey = destLabel;
-      this.playerPlateDestName.replaceChildren(
-        inRealm ? '出口' : destination ? rubyName(destination.nameJa, destination.nameKana) : state.destination,
-      );
-      fitTextCached(this.playerPlateDestName, destLabel, 11);
-    }
-    setText(this.playerPlateDestSteps, stepsLabel);
-    this.playerPlateDest.classList.toggle('is-realm', inRealm);
+    this.renderPlateDest(state, destinations.plate);
+    const distanceSeat = actor ?? displaySeat ?? 0;
     this.renderErrandChip(state, distanceSeat);
-    this.updateDestArrow(state, actor, destNode);
+    if (destNode) this.updateDestArrow(state, actor, destNode);
+    else this.destArrow.hidden = true;
     this.updateStatusChip(state, actor);
 
     const choosing = state.phase.t === 'choose_dest' && actor !== null && this.myPlayerIds().includes(actor);
@@ -2234,13 +2331,14 @@ export class GameScreen implements ScreenHandle {
       }
       // 目的地順の推奨を基本に、レースが遠いときだけ「買える駅」を最大2歩の寄り道で優先する。
       this.recommendedMoveNodeId =
-        biasedMoveRecommendation({
+        safeMoveRecommendation({
           options: this.moveOptionsCache,
           remainOf: (nodeId) => this.moveRemain.get(nodeId) ?? null,
           cityOf: (nodeId) => cityOfNode(nodeId) ?? null,
           infoFor: (city) => this.moveChipInfoCache.get(city.id) ?? cityMoveInfo(GAME_DATA, state, moverId, city),
           errandCityId: state.errand?.cityId ?? null,
           errandBonus: state.errand?.bonus ?? 0,
+          kindOf: (nodeId) => nodesById.get(nodeId)?.kind ?? 'blue',
         }) ??
         this.map?.getRecommendedMoveOption() ??
         // Distance data can be missing for a beat (map still resolving the destination, an
@@ -2328,6 +2426,7 @@ export class GameScreen implements ScreenHandle {
       const remainTarget = remain !== null ? this.moveRemainTarget : this.playerRealm === 'world' ? 'destination' : 'exit';
       const remainLabel = remainTarget === 'exit' ? '出口' : '目的地';
       const remainText = remain === null ? `${remainLabel}まで —` : `${remainLabel}まで あと${remain}マス`;
+      const isRealmExit = remainTarget === 'exit' && remain === 0;
       const recommended = option.nodeId === shownRecommendation;
       const nearRank = this.moveNearRank.get(option.nodeId) ?? index;
       const topNear = many && !recommended && nearRank < 3;
@@ -2358,7 +2457,7 @@ export class GameScreen implements ScreenHandle {
       const chip = h(
         'button',
         {
-          class: `move-chip ${selected ? 'is-selected' : ''} ${recommended ? 'is-recommended' : ''} ${topNear ? 'is-top-near' : ''}`.trim(),
+          class: `move-chip ${selected ? 'is-selected' : ''} ${recommended ? 'is-recommended' : ''} ${topNear ? 'is-top-near' : ''} ${remainTarget === 'exit' ? 'is-realm-dest' : ''} ${isRealmExit ? 'is-realm-exit' : ''}`.trim(),
           dataset: { nodeId: option.nodeId, kind: nodeKind },
           title: priceLabel ? `${fullAriaName}・${priceLabel}` : fullAriaName,
           attrs: {
@@ -2387,6 +2486,7 @@ export class GameScreen implements ScreenHandle {
             { class: 'move-chip-name-row' },
             h('span', { class: 'move-chip-name' }, nameContent),
             city ? h('span', { class: 'move-chip-type', text: '駅' }) : null,
+            isRealmExit ? h('span', { class: 'move-chip-type is-exit', text: '出口' }) : null,
             isErrandCity ? h('span', { class: 'move-chip-type is-errand', text: '依頼' }) : null,
           ),
           h(
@@ -3160,22 +3260,30 @@ export class GameScreen implements ScreenHandle {
     const pending = this.pendingEventChoice;
     if (pending === null) return false;
     const state = this.state;
-    // The stage must still be on the event the choice belongs to. Anything else (a resync, a
-    // watchdog adoption, a newer event) has invalidated it: drop it and unlock the stage so it
-    // is never left with 「選択を送信しました…」 and no way to press again.
-    if (!state || state.phase.t !== 'event' || this.eventPanel.eventId !== state.phase.eventId) {
+    const stageEventId = this.pendingEventChoiceEventId ?? this.eventPanel.eventId;
+    const decision = decidePendingChoiceFlush({
+      hasPending: true,
+      stageLive: this.eventPanel.isOpen && this.eventPanel.eventId !== null && this.eventPanel.eventId === stageEventId,
+      phaseIsEvent: state?.phase.t === 'event',
+      stateEventId: state?.phase.t === 'event' ? state.phase.eventId : null,
+      stageEventId,
+      interactive: this.interactiveNow(),
+    });
+    if (decision === 'drop') {
+      // The stage is gone or another event was adopted: the press can never be valid.
       this.pendingEventChoice = null;
+      this.pendingEventChoiceEventId = null;
       this.eventPanel.resetChosen();
       return false;
     }
-    if (!this.interactiveNow()) {
-      // The queue drained, so this is not "the intro is still playing": the seat moved on (turn
-      // timer / resync / another action). Drop it and unlock instead of holding the stage forever.
-      this.pendingEventChoice = null;
-      this.eventPanel.resetChosen();
-      return false;
+    if (decision === 'wait') {
+      // Keep the press (and the 「選択を送信しました…」 lock) until the board is ready. The
+      // watchdog / slow-update adoption calls setBusy(false) *before* applyState, so dropping
+      // here was exactly how a press during the intro got lost (報告 173b).
+      return true;
     }
     this.pendingEventChoice = null;
+    this.pendingEventChoiceEventId = null;
     this.eventPanel.markChosen();
     this.sendAction({ t: 'choose', index: pending });
     return true;
@@ -3440,17 +3548,43 @@ export class GameScreen implements ScreenHandle {
     this.setCounter(this.playerPlateCash, `plate:${player.id}:cash`, player.cash, formatOkuCompact);
   }
 
-  private updateRealmChip(): void {
-    const viewing = this.viewRealm;
-    this.realmChip.hidden = viewing === 'world';
-    if (viewing === 'world') return;
-    this.realmChip.className = `chip realm-chip realm-${viewing}`;
+  /**
+   * Always-on, compact realm guide while the acting player / my seat is in a realm (G3).
+   * The world name, square multipliers and exit rule are read from REALMS / the square
+   * legend so the HUD cannot drift from the rules.
+   */
+  private updateRealmChip(myRealm: RealmView): void {
+    const model = realmChipModel({ turnRealm: this.playerRealm, myRealm, viewRealm: this.viewRealm });
+    this.realmChipRealm = model?.realm ?? 'world';
+    this.realmChip.hidden = model === null;
+    if (!model) return;
+    const subject = model.subject === 'turn' ? '手番' : model.subject === 'mine' ? 'あなた' : '表示中';
+    this.realmChip.className = `chip realm-chip realm-${model.realm}`;
     this.realmChip.replaceChildren(
-      h('span', { text: REALM_ICON[viewing], attrs: { 'aria-hidden': 'true' } }),
-      h('span', { class: 'realm-chip-name', text: realmLabel(viewing) }),
-      h('span', { class: 'realm-chip-tag', text: '表示中' }),
+      h('span', { class: 'realm-chip-icon', text: REALM_ICON[model.realm], attrs: { 'aria-hidden': 'true' } }),
+      h(
+        'span',
+        { class: 'realm-chip-text' },
+        h(
+          'span',
+          { class: 'realm-chip-line' },
+          h('span', { class: 'realm-chip-name', text: model.nameJa }),
+          h('span', { class: 'realm-chip-feat', text: model.feature }),
+        ),
+        h(
+          'span',
+          { class: 'realm-chip-line realm-chip-exit' },
+          h('span', { class: 'realm-chip-stop', text: `出口: ${model.stopRuleShort}` }),
+        ),
+        model.alsoMine
+          ? h('span', { class: 'realm-chip-mine', text: `あなた: ${REALM_ICON[model.alsoMine]} ${realmLabel(model.alsoMine)}` })
+          : null,
+      ),
+      h('span', { class: 'realm-chip-tag', text: subject }),
     );
-    this.realmChip.setAttribute('aria-label', `${realmLabel(viewing)}を表示中。世界地図を開く`);
+    const label = `${model.nameJa}。${model.feature}。出口は${model.exitWhere}。${model.stopRule}。${subject}。${tapWord()}で世界地図を開く`;
+    this.realmChip.setAttribute('aria-label', label);
+    this.realmChip.title = label;
   }
 
   private applyMapView(): void {
@@ -3701,6 +3835,8 @@ export class GameScreen implements ScreenHandle {
    */
   private onEventStageClosed(): void {
     this.eventStageState = null;
+    this.pendingEventChoice = null;
+    this.pendingEventChoiceEventId = null;
     this.flushPendingErrandCutin();
     this.app.toasts.release();
     if (this.destroyed) return;
@@ -5228,23 +5364,26 @@ export class GameScreen implements ScreenHandle {
     this.session.send({ t: 'action', seq: this.seq, action: { t: 'end_game', mode } });
   }
 
-  private confirmLeave(): void {
+  private confirmLeave(fromBrowserBack = false): void {
     const isOnline = this.session.mode === 'online';
     let handle: ModalHandle | null = null;
+    const copy = fromBrowserBack
+      ? isOnline
+        ? 'ブラウザの戻るで対局を退出します。あなたの席は CPU が引き継ぎ、いまの部屋から抜けます。よろしいですか？'
+        : 'ブラウザの戻るでタイトルへ戻ります。対局は自動セーブ済みなので、「つづきから」で再開できます。'
+      : isOnline
+        ? '退出すると、あなたの席は CPU が引き継ぎます。よろしいですか？'
+        : 'タイトルへ戻ります。ローカル対戦はこの端末に保存され、「つづきから」で再開できます。';
     const body = h(
       'div',
       { class: 'modal-copy confirm-dialog' },
-      h('p', {
-        text: isOnline
-          ? '退出すると、あなたの席は CPU が引き継ぎます。よろしいですか？'
-          : 'タイトルへ戻ります。ローカル対戦はこの端末に保存され、「つづきから」で再開できます。',
-      }),
+      h('p', { text: copy }),
       h(
         'div',
         { class: 'confirm-actions' },
         h('button', {
           class: 'btn btn-ghost',
-          text: 'つづける',
+          text: fromBrowserBack ? '戻らない' : 'つづける',
           attrs: { type: 'button' },
           on: { click: () => handle?.close() },
         }),
@@ -5261,7 +5400,9 @@ export class GameScreen implements ScreenHandle {
         }),
       ),
     );
-    handle = this.app.modal.open(body, { title: isOnline ? '退出しますか？' : 'タイトルへ戻りますか？' });
+    handle = this.app.modal.open(body, {
+      title: fromBrowserBack ? '戻りますか？' : isOnline ? '退出しますか？' : 'タイトルへ戻りますか？',
+    });
   }
 
   private openEventPanel(eventId: string, state: PublicState): void {

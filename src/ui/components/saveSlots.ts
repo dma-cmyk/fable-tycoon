@@ -18,13 +18,14 @@ import {
   formatSavedAt,
   importSaves,
   listBrokenSaves,
+  previewImport,
   listSaves,
   renameSave,
   type SaveSummary,
 } from '../../net/saveStore';
 import type { Session } from '../../net/session-types';
 import { avatar, h, type ModalHandle, type ModalHost, type ToastHost } from '../dom';
-import { characterSprite, charsById, playerColor } from '../format';
+import { characterSprite, charsById, displayPlayerName, playerColor } from '../format';
 
 const MODE_LABEL: Record<SaveSummary['mode'], string> = {
   solo: 'ひとりで',
@@ -65,7 +66,7 @@ function playersRow(summary: SaveSummary): HTMLElement {
         h('span', { class: 'save-player-text' },
           h('span', { class: 'save-player-name' },
             isLeader ? h('span', { class: 'save-crown', text: '👑', attrs: { 'aria-hidden': 'true' } }) : null,
-            player.name,
+            displayPlayerName(player),
             player.isCpu ? h('span', { class: 'save-player-cpu', text: 'CPU' }) : null,
           ),
           h('span', { class: 'save-player-worth', text: formatOkuShort(player.worth) }),
@@ -523,6 +524,95 @@ export function openSaveManager(options: SaveManagerOptions): void {
     toasts.show(`${result.count} 件のセーブを書き出しました`, 'good', 3000);
   };
 
+  /** Applies an already-reviewed file and reports imported / skipped / duplicate counts. */
+  const applyImport = (text: string): void => {
+    const result = importSaves(text);
+    fileInput.value = '';
+    if (!result.ok) {
+      const why = result.error?.message ?? '読み込めませんでした。';
+      feedback.textContent = why;
+      toasts.show(why, 'bad', 6000);
+      return;
+    }
+    markChanged();
+    const skipped = result.skipped.length > 0 ? `（${result.skipped.length} 件は読み込めませんでした）` : '';
+    const duplicates = (result.duplicates ?? 0) > 0
+      ? `（${result.duplicates} 件は同じセーブがあるため飛ばしました）`
+      : '';
+    const migrated = result.migrated
+      ? `（${result.migrated} 件は旧カードルールから移行。以後は23枚の新ルールで進みます）`
+      : '';
+    feedback.textContent = `${result.imported.length} 件のセーブを読み込みました${migrated}${skipped}${duplicates}。`;
+    if (result.imported.length === 0) {
+      toasts.show(
+        `${result.duplicates ?? 0} 件は同じセーブが既にあるため、取り込みませんでした`,
+        'info',
+        4500,
+      );
+    } else {
+      toasts.show(
+        result.migrated
+          ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
+          : `${result.imported.length} 件のセーブを読み込みました`,
+        'good',
+        4000,
+      );
+    }
+    render();
+  };
+
+  /** Shows the counts (import / duplicate / invalid) before anything is written. */
+  const confirmImport = (text: string): void => {
+    const preview = previewImport(text);
+    fileInput.value = '';
+    if (!preview.ok) {
+      const why = preview.error?.message ?? '読み込めませんでした。';
+      feedback.textContent = why;
+      toasts.show(why, 'bad', 6000);
+      return;
+    }
+    if (preview.importable === 0) {
+      const why = preview.duplicates > 0
+        ? `同じセーブが既に ${preview.duplicates} 件あるため、取り込みませんでした。`
+        : '読み込めるセーブがありませんでした。';
+      feedback.textContent = why;
+      toasts.show(why, 'info', 5000);
+      return;
+    }
+    let dialog: ModalHandle | null = null;
+    dialog = modal.open(
+      h(
+        'div',
+        { class: 'modal-copy confirm-dialog save-import-confirm' },
+        h('p', { text: `ファイル内の ${preview.total} 件のセーブを確認しました。` }),
+        h('p', { text: `${preview.importable} 件を取り込みます。` }),
+        preview.duplicates > 0
+          ? h('p', { class: 'save-import-note', text: `${preview.duplicates} 件は同じゲームID・保存時刻のセーブが既にあるため飛ばします。` })
+          : null,
+        preview.invalid > 0
+          ? h('p', { class: 'save-import-note', text: `${preview.invalid} 件は読み込めないため飛ばします。` })
+          : null,
+        h(
+          'div',
+          { class: 'confirm-actions' },
+          h('button', { class: 'btn btn-ghost', text: 'やめる', attrs: { type: 'button' }, on: { click: () => dialog?.close() } }),
+          h('button', {
+            class: 'btn btn-gold',
+            text: '取り込む',
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                dialog?.close();
+                applyImport(text);
+              },
+            },
+          }),
+        ),
+      ),
+      { title: 'セーブを取り込む', subtitle: '内容を確認してから取り込みます' },
+    );
+  };
+
   const fileInput = h('input', {
     class: 'save-file-input',
     attrs: { type: 'file', accept: 'application/json,.json' },
@@ -538,28 +628,7 @@ export function openSaveManager(options: SaveManagerOptions): void {
           return;
         }
         void file.text().then((text) => {
-          const result = importSaves(text);
-          fileInput.value = '';
-          if (!result.ok) {
-            const why = result.error?.message ?? '読み込めませんでした。';
-            feedback.textContent = why;
-            toasts.show(why, 'bad', 6000);
-            return;
-          }
-          markChanged();
-          const skipped = result.skipped.length > 0 ? `（${result.skipped.length} 件は読み込めませんでした）` : '';
-          const migrated = result.migrated
-            ? `（${result.migrated} 件は旧カードルールから移行。以後は23枚の新ルールで進みます）`
-            : '';
-          feedback.textContent = `${result.imported.length} 件のセーブを読み込みました${migrated}${skipped}。`;
-          toasts.show(
-            result.migrated
-              ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
-              : `${result.imported.length} 件のセーブを読み込みました`,
-            'good',
-            4000,
-          );
-          render();
+          confirmImport(text);
         }).catch(() => {
           feedback.textContent = 'ファイルを読めませんでした。';
         });

@@ -3067,6 +3067,7 @@ export class MapView {
       this.drawMoveSpotlight(ctx);
       this.drawCities(ctx, now);
       this.drawSquareShortLabels(ctx);
+      if (this.view !== 'world' && !this.hiddenLayers.destination) this.drawRealmExitMarkers(ctx, now);
       this.drawMoveUi(ctx, now);
       if (!this.hiddenLayers.players) this.drawTokens(ctx, layouts, now);
       this.drawSelectedPathOverlay(ctx);
@@ -4681,7 +4682,7 @@ export class MapView {
 
   private drawDestinationPulse(
     ctx: CanvasRenderingContext2D,
-    dest: CityVis,
+    dest: { x: number; y: number },
     radius: number,
     now: number,
   ): void {
@@ -4699,7 +4700,7 @@ export class MapView {
     ctx.restore();
   }
 
-  private drawDestinationFlag(ctx: CanvasRenderingContext2D, dest: CityVis, radius: number, now: number): Rect {
+  private drawDestinationFlag(ctx: CanvasRenderingContext2D, dest: { x: number; y: number }, radius: number, now: number): Rect {
     const s = Math.min(24, Math.max(11, 9 + this.camera.zoom * 6));
     const poleX = dest.x + radius * 0.68;
     const baseY = dest.y - radius * 0.5;
@@ -4739,6 +4740,47 @@ export class MapView {
     ctx.restore();
     ctx.restore();
     return { x: poleX - 3, y: topY - 4, w: fw + 8, h: baseY - topY + 8 };
+  }
+
+  /**
+   * 異世界の出口を、地上の目的地と同じ金の脈と旗で示す（監査 173a G2）。
+   * 出口は盤面の端にあることが多く、カメラに映っていても目立たなかった。
+   */
+  private drawRealmExitMarkers(ctx: CanvasRenderingContext2D, now: number): void {
+    const cam = this.camera;
+    const radius = this.tileRadius();
+    for (const node of this.nodesForView()) {
+      if (node.kind !== 'portal') continue;
+      const x = cam.screenX(node.x);
+      const y = cam.screenY(node.y);
+      if (x < -60 || x > cam.vw + 60 || y < -60 || y > cam.vh + 60) continue;
+      this.drawDestinationPulse(ctx, { x, y }, radius, now);
+      this.drawDestinationFlag(ctx, { x, y }, radius, now);
+      this.drawRealmExitBadge(ctx, x, y, radius);
+    }
+  }
+
+  private drawRealmExitBadge(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+    const fs = Math.min(13, Math.max(10, 9 + this.camera.zoom * 1.5));
+    const text = '出口';
+    ctx.save();
+    ctx.font = `900 ${fs.toFixed(1)}px ${LABEL_FONT}`;
+    const w = ctx.measureText(text).width + 14;
+    const h = fs + 7;
+    const bx = x - w / 2;
+    const by = y + radius * 1.55;
+    ctx.fillStyle = 'rgba(255, 250, 225, 0.97)';
+    ctx.strokeStyle = '#a87500';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, w, h, h / 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#5f3e00';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, by + h / 2 + 0.4);
+    ctx.restore();
   }
 
   /** 寄り道依頼の脈打つリング。目的地の金と混ざらないよう青緑で描く。 */
