@@ -18,6 +18,7 @@ import { HEADLINE_UNKNOWN_WHO, allHeadlineSpeeches, headlineFor, headlineSpeechO
 import { piperNarrationTexts, piperVoiceLines } from '../core/piperLines';
 import type { Fx, GameState } from '../core/types';
 import { allNarrationTexts } from './narration';
+import { allYearEndInterviewLines } from '../core/yearEndInterview';
 import { voiceHash } from './voicekey';
 
 const MANIFEST: Record<string, string> = JSON.parse(
@@ -93,6 +94,8 @@ function collectDataTexts(): { voiceKey: string; text: string; from: string }[] 
 
   for (const text of allNarrationTexts(GAME_DATA.cities)) add('narrator', text, 'narration');
   for (const text of allHeadlineSpeeches()) add('narrator', text, 'headline');
+
+  for (const line of allYearEndInterviewLines()) add(line.voiceKey, line.text, line.from);
 
   for (const text of ENDING_TALK.narration.open) add('narrator', text, 'ending.open');
   add('narrator', ENDING_TALK.narration.awardIntro, 'ending.awardIntro');

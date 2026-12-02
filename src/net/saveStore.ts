@@ -508,10 +508,39 @@ function isPlayerSnapshot(value: unknown, index: number): boolean {
   return !('skillUsedYear' in value) || value.skillUsedYear === undefined || isIntegerIn(value.skillUsedYear, 1, 999);
 }
 
+function isYearFacts(value: unknown, playerCount: number): boolean {
+  if (!isJsonObject(value)) return false;
+  if (!isIntegerIn(value.year, 1, SAVE_YEAR_MAX)) return false;
+  if (!Array.isArray(value.seats) || value.seats.length !== playerCount) return false;
+  return isArrayOf(value.seats, MAX_SEATS, (seat) => {
+    if (!isJsonObject(seat)) return false;
+    return (
+      isIntegerIn(seat.playerId, 0, MAX_SEATS - 1) &&
+      (seat.baseline === null || isFiniteNumber(seat.baseline)) &&
+      typeof seat.monopoly === 'boolean' &&
+      typeof seat.returned === 'boolean'
+    );
+  });
+}
+
 function isYearReport(value: unknown, playerCount: number): boolean {
   if (!isJsonObject(value)) return false;
   if (!isIntegerIn(value.year, 1, SAVE_YEAR_MAX)) return false;
   if (!isBoundedString(value.headline, 500)) return false;
+  if ('facts' in value && value.facts !== undefined) {
+    if (!isArrayOf(value.facts, playerCount * 2, (fact) => {
+      if (!isJsonObject(fact)) return false;
+      return (
+        isIntegerIn(fact.playerId, 0, playerCount - 1) &&
+        isFiniteNumber(fact.cash) &&
+        (fact.baseline === null || isFiniteNumber(fact.baseline)) &&
+        typeof fact.monopoly === 'boolean' &&
+        typeof fact.returned === 'boolean'
+      );
+    })) {
+      return false;
+    }
+  }
   const entries = (list: unknown, amountKey: 'amount' | 'total'): boolean =>
     isArrayOf(list, playerCount * 2, (entry) => {
       if (!isJsonObject(entry)) return false;
@@ -647,6 +676,9 @@ function isStateSnapshot(value: unknown): boolean {
     for (const flag of Object.values(value.eventFlags)) {
       if (!(typeof flag === 'boolean' || isFiniteNumber(flag) || isBoundedString(flag, 100))) return false;
     }
+  }
+  if ('yearFacts' in value && value.yearFacts !== undefined && !isYearFacts(value.yearFacts, playerCount)) {
+    return false;
   }
   return !('pendingTurnStart' in value) || typeof value.pendingTurnStart === 'boolean';
 }

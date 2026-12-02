@@ -183,7 +183,7 @@ if (DESIGN_CARD_IDS.size !== 23) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS
 if (DESIGN_NPC_IDS.size !== 8) err('docs/DESIGN.md', `parsed ${DESIGN_NPC_IDS.size} NPC ids (expected 8)`);
 
 // ---------------------------------------------------------------- load JSON
-const KNOWN = ['cities.json', 'realms.json', 'warp.json', 'board.json', 'characters.json', 'events.json', 'cards.json', 'npcs.json', 'emotes.json', 'turnLines.json', 'endingTalk.json', 'sellAdvice.json'];
+const KNOWN = ['cities.json', 'realms.json', 'warp.json', 'board.json', 'characters.json', 'events.json', 'cards.json', 'npcs.json', 'emotes.json', 'turnLines.json', 'endingTalk.json', 'sellAdvice.json', 'yearEndInterview.json'];
 const data = {};
 let jsonFiles = [];
 try {
@@ -918,6 +918,85 @@ if (data['endingTalk.json'] !== undefined) {
         for (const key of ENDING_TALK_KEYS) {
           if (!(key in set)) err(`${p}.${key}`, 'missing');
           else validateEndingLine(set[key], `${p}.${key}`);
+        }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- yearEndInterview
+// 年末決算の取材（2026-12-02）: 全 60 キャラ × 10 状況の回答 + 記者の共通質問 10 本。
+// すべて固定文で音声化されるため、英数字禁止・42 文字以内・既存の声付き台詞との同文禁止。
+const INTERVIEW_KEYS = ['final', 'debt', 'piper', 'fall', 'rise', 'monopoly', 'returned', 'lead', 'last', 'steady'];
+const INTERVIEW_MAX_CHARS = 42;
+if (data['yearEndInterview.json'] !== undefined) {
+  const table = data['yearEndInterview.json'];
+  if (!isObj(table)) {
+    err('yearEndInterview.json', 'must be an object');
+  } else {
+    if (!isInt(table.version) || table.version < 1) err('yearEndInterview.version', 'must be a positive integer');
+    if (!isObj(table.questions)) {
+      err('yearEndInterview.questions', 'must be an object');
+    } else {
+      for (const key of INTERVIEW_KEYS) {
+        const text = table.questions[key];
+        if (!isStr(text)) err(`yearEndInterview.questions.${key}`, 'must be a non-empty string');
+        else validateEndingLine(text, `yearEndInterview.questions.${key}`);
+      }
+    }
+    if (!isObj(table.characters)) {
+      err('yearEndInterview.characters', 'must be an object of characterId → 10 answers');
+    } else {
+      // 既存の声付き台詞（キャラ固定台詞・手番・終幕）と同じ文は、書き分けの漏れとして扱う。
+      const existing = new Set();
+      for (const c of Array.isArray(data['characters.json']) ? data['characters.json'] : []) {
+        if (isObj(c.lines)) for (const text of Object.values(c.lines)) if (isStr(text)) existing.add(text);
+      }
+      for (const set of Object.values(isObj(data['turnLines.json']) ? data['turnLines.json'] : {})) {
+        if (!isObj(set)) continue;
+        for (const lines of Object.values(set)) {
+          if (Array.isArray(lines)) for (const text of lines) if (isStr(text)) existing.add(text);
+        }
+      }
+      const ending = data['endingTalk.json'];
+      if (isObj(ending)) {
+        for (const set of Object.values(isObj(ending.characters) ? ending.characters : {})) {
+          if (isObj(set)) for (const text of Object.values(set)) if (isStr(text)) existing.add(text);
+        }
+        for (const pair of Array.isArray(ending.pairs) ? ending.pairs : []) {
+          for (const line of Array.isArray(pair.lines) ? pair.lines : []) {
+            if (isObj(line) && isStr(line.text)) existing.add(line.text);
+          }
+        }
+      }
+      const seen = new Map();
+      for (const id of Object.keys(table.characters)) {
+        if (charIds.size > 0 && !charIds.has(id)) err(`yearEndInterview.characters.${id}`, `unknown character id "${id}"`);
+      }
+      for (const id of charIds) {
+        const p = `yearEndInterview.characters.${id}`;
+        const answers = table.characters[id];
+        if (!isObj(answers)) {
+          err(p, 'missing (every character needs all 10 interview answers)');
+          continue;
+        }
+        for (const key of Object.keys(answers)) {
+          if (!INTERVIEW_KEYS.includes(key)) err(`${p}.${key}`, 'unknown interview situation');
+        }
+        for (const key of INTERVIEW_KEYS) {
+          const text = answers[key];
+          const ip = `${p}.${key}`;
+          if (!isStr(text)) {
+            err(ip, 'missing');
+            continue;
+          }
+          validateEndingLine(text, ip);
+          const length = [...text].length;
+          if (length > INTERVIEW_MAX_CHARS) err(ip, `must be at most ${INTERVIEW_MAX_CHARS} characters, got ${length}`);
+          if (existing.has(text)) err(ip, `duplicates an existing voiced line: ${JSON.stringify(text)}`);
+          const previous = seen.get(text);
+          if (previous) err(ip, `duplicate line (also at ${previous})`);
+          else seen.set(text, ip);
         }
       }
     }

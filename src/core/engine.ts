@@ -109,6 +109,7 @@ import {
   worldCityNodeIds,
 } from './realm';
 import { sayCharacterLine, sayTurnLine } from './speech';
+import { captureYearFacts, ensureYearFacts, markMonopolyIfComplete, resetYearFacts, setPlayerNode } from './yearFacts';
 import { choiceMadeSpeech, eventResultSpeech } from './eventSpeech';
 import { cpuDecide as decideCpu } from './cpu';
 import { filterWarpTargets, stepsAfterWarp } from './warpRules';
@@ -248,6 +249,8 @@ function buildGame(data: GameData, config: GameConfig, setup: GameSetupOverrides
   const eventStarted = maybeStartMonthlyEvent(data, state, fx);
   drawErrand(data, state, fx);
   if (!eventStarted) beginTurn(data, state, fx);
+  // 全初期条件（開始イベントの効果を含む）が適用された後の総資産を年度の基準にする。
+  resetYearFacts(data, state);
   return { state, fx };
 }
 
@@ -395,6 +398,8 @@ export function step(
   }
   const next = structuredClone(state);
   const fx: Fx[] = [];
+  // 旧版のセーブを引き継いだ直後でも、この操作から年度の事実を記録できるようにする。
+  ensureYearFacts(next);
   switch (next.phase.t) {
     case 'turn_start':
       onTurnStart(data, next, fx, action);
@@ -738,7 +743,7 @@ function moveAlong(
   fx.push({ t: 'move', playerId: player.id, path: option.path, dice: diceCount });
 
   for (const nodeId of option.path) {
-    player.nodeId = nodeId;
+    setPlayerNode(data, state, player, nodeId);
     const others = state.players.filter((p) => p.id !== player.id && p.nodeId === nodeId);
     if (others.length === 0) continue;
 
@@ -944,7 +949,7 @@ function processLanding(data: GameData, state: GameState, fx: Fx[]): void {
       }
       const safe = candidates.filter((c) => c.dist > 15);
       const target = pickOne(state, safe.length > 0 ? safe : farthest(candidates));
-      player.nodeId = target.nodeId;
+      setPlayerNode(data, state, player, target.nodeId);
       player.prevNodeId = null;
       fx.push({ t: 'warp', playerId: player.id, nodeId: target.nodeId, via: 'tornado' });
       fx.push({ t: 'toast', text: `オズの竜巻に飛ばされ、${data.cities.find((c) => c.id === target.cityId)?.nameJa ?? target.cityId} へ。` });
@@ -991,7 +996,7 @@ function exitPortal(data: GameData, state: GameState, fx: Fx[], player: PlayerSt
           stepsAfterWarp(data, state, b) - stepsAfterWarp(data, state, a) || a.localeCompare(b),
       )[0];
     if (fallback) {
-      player.nodeId = fallback;
+      setPlayerNode(data, state, player, fallback);
       player.prevNodeId = null;
       fx.push({ t: 'warp', playerId: player.id, nodeId: fallback, via: 'realm' });
       fx.push({ t: 'toast', text: `${info.nameJa} から地上へ戻った。` });
@@ -1027,7 +1032,7 @@ function exitPortal(data: GameData, state: GameState, fx: Fx[], player: PlayerSt
     endTurn(data, state, fx);
     return;
   }
-  player.nodeId = target;
+  setPlayerNode(data, state, player, target);
   player.prevNodeId = null;
   fx.push({ t: 'warp', playerId: player.id, nodeId: target, via: 'realm' });
   fx.push({ t: 'toast', text: `${info.nameJa} から地上へ戻った。` });
@@ -1233,6 +1238,7 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
       fx.push({ t: 'cash', playerId: player.id, delta: -cost, reason: '敵対的買収' });
       fx.push({ t: 'cash', playerId: owner.id, delta: cost, reason: '敵対的買収' });
       const ref = findProperty(data, propertyId);
+      if (ref) markMonopolyIfComplete(data, state, player.id, ref.cityId);
       const mono = ref ? monopolises(data, state, player.id, ref.cityId) : false;
       fx.push({ t: 'buy', playerId: player.id, propertyId, monopoly: mono });
       fx.push({ t: 'toast', text: `${owner.name} から ${ref?.property.name ?? propertyId} を ${formatOku(cost)}で強制買収した。` });
@@ -1288,7 +1294,7 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
       const cityId = action.target.slice(2);
       const quote = dwarfTourQuote(data, state, player.id, cityId);
       if (!quote) illegal('city is not a valid branch tour target');
-      player.nodeId = quote.nodeId;
+      setPlayerNode(data, state, player, quote.nodeId);
       player.prevNodeId = null;
       fx.push({ t: 'warp', playerId: player.id, nodeId: quote.nodeId });
       const city = data.cities.find((c) => c.id === cityId);
@@ -1299,7 +1305,7 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
     case 'portal': {
       const node = getGraph(data).nodes.get(action.target);
       if (!node || node.kind !== 'city') illegal('invalid portal target');
-      player.nodeId = action.target;
+      setPlayerNode(data, state, player, action.target);
       player.prevNodeId = null;
       fx.push({ t: 'warp', playerId: player.id, nodeId: action.target, via: 'realm' });
       if (node.cityId === state.destination && claimDestination(data, state, fx, player)) return;
@@ -1312,7 +1318,7 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
       if (phase.cardId === 'rocket' && action.target === 'r:space') {
         const entry = realmEntryNodeId(data, 'space');
         if (!entry) illegal('space realm is not available');
-        player.nodeId = entry;
+        setPlayerNode(data, state, player, entry);
         player.prevNodeId = null;
         fx.push({ t: 'warp', playerId: player.id, nodeId: entry, via: 'rocket' });
         fx.push({ t: 'toast', text: 'ロケット便で宇宙ビジネス特区へ。' });
@@ -1322,7 +1328,7 @@ function onCardTarget(data: GameData, state: GameState, fx: Fx[], action: Action
       const node = getGraph(data).nodes.get(action.target);
       if (!node || node.kind !== 'city') illegal('invalid city target');
       const via = phase.cardId === 'pegasus' ? 'plane' : phase.cardId === 'carpet' ? 'carpet' : 'rocket';
-      player.nodeId = action.target;
+      setPlayerNode(data, state, player, action.target);
       player.prevNodeId = null;
       fx.push({ t: 'warp', playerId: player.id, nodeId: action.target, via });
       if (node.cityId === state.destination && claimDestination(data, state, fx, player)) return;
@@ -1405,6 +1411,7 @@ function onBuy(data: GameData, state: GameState, fx: Fx[], action: Action): void
 
   player.cash -= cost;
   state.owner[property.id] = player.id;
+  markMonopolyIfComplete(data, state, player.id, city.id);
   const mono = monopolises(data, state, player.id, city.id);
   fx.push({ t: 'cash', playerId: player.id, delta: -cost, reason: '物件購入' });
   fx.push({ t: 'buy', playerId: player.id, propertyId: property.id, monopoly: mono });
@@ -1598,7 +1605,7 @@ function settleYear(data: GameData, state: GameState, fx: Fx[]): void {
     .map((p) => p.id);
   const headline = satiricalHeadline(data, state, ranking[0]);
   grantUnderdogCard(state, fx, ranking);
-  const report: YearReport = { year, income, assets, headline };
+  const report: YearReport = { year, income, assets, headline, facts: captureYearFacts(state) };
   pushAssetHistory(state, assets.map((a) => a.total));
   state.round += 1;
   // Let a human player confirm the year-end settlement when any human is in the match.
@@ -1617,6 +1624,8 @@ function onAck(data: GameData, state: GameState, fx: Fx[], action: Action): void
   state.year += 1;
   state.month = 4;
   state.current = 0;
+  // 4 月へ進む境界で、新しい年度の基準総資産と年度内の印を作り直す。
+  resetYearFacts(data, state);
   fx.push({ t: 'month', year: state.year, month: 4 });
   fx.push(...finalYearFx(state));
   if (!maybeStartMonthlyEvent(data, state, fx)) beginTurn(data, state, fx);

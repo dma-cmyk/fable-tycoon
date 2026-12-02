@@ -49,14 +49,25 @@ const BOARD_HASH = `b${fnv1a(JSON.stringify(payload))}`;
  */
 export const CARD_RULES_REVISION = 1;
 
-export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}`;
+/**
+ * Year-fact revision: 1 = the year-end interview tracks the year's baseline total, newly
+ * established monopolies and realm returns inside the authoritative state. A build without these
+ * facts cannot produce the same interview script, so it must not share a room or a save key.
+ */
+export const YEAR_FACTS_REVISION = 1;
+
+export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}`;
 
 /**
- * Same-board keys whose card rules we can explicitly upgrade on load. Only the immediately
- * previous revision of THIS board: the bare hash is the 15-card build.
+ * Same-board keys whose rules we can explicitly upgrade on load, newest last. Only the revisions
+ * of THIS board that were actually published: the bare hash is the 15-card build, `-c1` is the
+ * 23-card build without year facts (2026-11/12).
  */
-const MIGRATABLE_CARD_VERSIONS: readonly string[] = [BOARD_HASH];
+const MIGRATABLE_BOARD_VERSIONS: readonly string[] = [
+  BOARD_HASH,
+  `${BOARD_HASH}-c${CARD_RULES_REVISION}`,
+];
 
 export function isMigratableBoardVersion(version: string): boolean {
-  return MIGRATABLE_CARD_VERSIONS.includes(version);
+  return MIGRATABLE_BOARD_VERSIONS.includes(version);
 }

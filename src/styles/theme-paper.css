@@ -460,6 +460,12 @@
   box-shadow: 0 2px 0 var(--rule-soft);
 }
 
+/* 決算取材の「再生」は紙面内の小さなボタンでも 44px 以上を保つ（2026-12-02）。 */
+.paper .yearend-interview-play {
+  min-height: 48px;
+  padding: 6px 12px;
+}
+
 .paper .btn-small {
   min-height: 44px;
 }

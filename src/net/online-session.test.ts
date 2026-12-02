@@ -1309,10 +1309,13 @@ async function createSplitRoom(
         }),
       );
       expect(resumeOnline()).toBeNull();
-      expect(onlineSaveIssue()).toContain('盤面');
+      expect(onlineSaveIssue()).toContain('版が更新');
+      // The old room is kept for diagnosis under a quarantine key, not resumed or deleted.
       expect(data.has('fable.online.host')).toBe(false);
+      expect(data.get('fable.online.host.legacy')).toContain('obsolete-board-version');
 
       // A save with no version field at all is also rejected (it predates the board check).
+      data.delete('fable.online.host.legacy');
       data.set(
         'fable.online.host',
         JSON.stringify({ roomId: 'ABC123-XYZ9', name: 'host', snapshot: '{"v":1}', generation: 1 }),
@@ -1690,6 +1693,23 @@ async function createSplitRoom(
         'v1 hello rejection',
       );
 
+      // Same protocol, previous compatibility key (`-c1` without the year facts) must also be
+      // refused: both builds would otherwise compute different interview scripts.
+      await oldTab.send('test-host', {
+        t: 'hello',
+        v: PROTOCOL_VERSION,
+        roomId: hostSession.roomId,
+        name: 'old-key',
+        token: oldIdentity.fingerprint,
+        boardVersion: BOARD_VERSION.replace(/-y\d+$/, ''),
+      });
+      await waitForPeerMessage(
+        seen,
+        (message) => 't' in message && message.t === 'error' && message.code === 'bad_version',
+        10_000,
+        'previous-key hello rejection',
+      );
+
       // Retained room broadcasts (the start snapshot) replay on subscribe; only messages produced
       // after this point can be a response to this peer.
       seen.length = 0;
@@ -1751,6 +1771,52 @@ async function createSplitRoom(
       await oldTab.close();
     }
   }, 90_000);
+
+  it('a new guest rejects an old-key welcome from the host with bad_version', async () => {
+    const hostSession = await createOnlineRoom('host');
+    const host = new Peer(hostSession, 'host', false);
+    active.push(host);
+    const hostWelcome = host.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 0,
+      20_000,
+      'host welcome',
+    );
+    hostSession.send({ t: 'take_seat', index: 0 });
+    await hostWelcome;
+    hostSession.send({ t: 'pick_character', characterId: PROFILE[0] });
+
+    const guestSession = joinOnlineRoom(hostSession.roomId, 'old-welcome-guest');
+    const guest = new Peer(guestSession, 'old-welcome-guest', false);
+    active.push(guest);
+    await guest.waitForNew((msg) => msg.t === 'welcome', 20_000, 'guest welcome');
+
+    const rejected = guest.waitForNew(
+      (msg) => msg.t === 'error' && msg.code === 'bad_version',
+      10_000,
+      'old-key welcome rejection',
+    );
+    const lobby = hostSession.lobby();
+    if (!lobby) throw new Error('host lobby missing');
+    const transport = (
+      hostSession as unknown as {
+        transport: { broadcast: (message: unknown) => Promise<void> } | null;
+      }
+    ).transport;
+    if (!transport) throw new Error('host transport missing');
+    // The previous compatibility key (without the year facts) must be refused even when the
+    // message arrives as a welcome, not only as a guest hello.
+    await transport.broadcast({
+      t: 'welcome',
+      roomId: hostSession.roomId,
+      token: '',
+      seat: 1,
+      lobby,
+      chat: [],
+      boardVersion: BOARD_VERSION.replace(/-y\d+$/, ''),
+      gen: 1,
+    });
+    await rejected;
+  }, 60_000);
 
   it('does not strand a live v2 guest when the host tab restores', async () => {
     const hostSession = await createOnlineRoom('host');

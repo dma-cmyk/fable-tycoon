@@ -514,6 +514,65 @@ describe('quota fallback', () => {
 
 // ---------------------------------------------------------------- import validation
 
+describe('year-end interview facts', () => {
+  it('round-trips a report with facts and still accepts an older report without them', () => {
+    installStorage();
+    const income = [
+      { playerId: 0, amount: 10 },
+      { playerId: 1, amount: 20 },
+    ];
+    const assets = [
+      { playerId: 0, total: 500 },
+      { playerId: 1, total: 320 },
+    ];
+    const facts = [
+      { playerId: 0, cash: -50, baseline: 400, monopoly: true, returned: false },
+      { playerId: 1, cash: 80, baseline: null, monopoly: false, returned: true },
+    ];
+    const state = fakeState({
+      phase: { t: 'year_end', report: { year: 3, income, assets, headline: '世界は今日も格差した。', facts } },
+      yearFacts: {
+        year: 3,
+        seats: [
+          { playerId: 0, baseline: 400, monopoly: true, returned: false },
+          { playerId: 1, baseline: null, monopoly: false, returned: true },
+        ],
+      },
+    });
+    writeManualSave({
+      slot: 1,
+      gameId: 'year-end-facts',
+      room: fakeRoom(state),
+      state,
+      context: { mode: 'solo', years: 20, label: '取材' },
+    });
+    const read = readSave(manualSaveId(1));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const stored = JSON.parse(read.payload.room) as {
+      state: { phase: { t: string; report?: { facts?: unknown[] } }; yearFacts?: { seats: unknown[] } };
+    };
+    expect(stored.state.phase.t).toBe('year_end');
+    expect(stored.state.phase.report?.facts).toHaveLength(2);
+    expect(stored.state.yearFacts?.seats).toHaveLength(2);
+
+    // A save written by the previous build has a year_end report without facts: still valid.
+    const oldState = fakeState({
+      phase: { t: 'year_end', report: { year: 3, income, assets, headline: '世界は今日も格差した。' } },
+    });
+    writeManualSave({
+      slot: 2,
+      gameId: 'year-end-old',
+      room: fakeRoom(oldState),
+      state: oldState,
+      context: { mode: 'solo', years: 20, label: '旧' },
+    });
+    expect(readSave(manualSaveId(2)).ok).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------- import validation
+
 describe('import validation', () => {
   it('rejects a summary whose player entry is not an object', () => {
     installStorage();
@@ -1015,7 +1074,7 @@ describe('card-rule revision saves', () => {
       context: { mode: 'solo', years: 20, label: '' },
     });
     expect(written.ok).toBe(true);
-    const previousKey = BOARD_VERSION.replace(/-c\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-y\d+$/, '');
     const id = manualSaveId(1);
     const key = `${SAVE_KEY_PREFIX}${id}`;
     const payload = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
@@ -1059,7 +1118,7 @@ describe('card-rule revision saves', () => {
       summary: { boardVersion: string };
       room: string;
     };
-    const previousKey = BOARD_VERSION.replace(/-c\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-y\d+$/, '');
 
     const other = structuredClone(payload);
     other.summary.boardVersion = 'b-deadbeef';

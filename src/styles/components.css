@@ -4501,6 +4501,176 @@
   font-size: 10px;
 }
 
+/* 寓話経済新聞・決算取材（2026-12-02） */
+.yearend-interview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--rule);
+  background: var(--paper-0);
+  box-shadow: var(--press);
+}
+
+.yearend-interview-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 3px double var(--rule-soft);
+}
+
+.yearend-interview-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.yearend-interview-title h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  letter-spacing: 0.12em;
+}
+
+.yearend-interview-masthead {
+  font-family: var(--font-heading);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+}
+
+.yearend-interview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--rule-faint);
+}
+
+.yearend-interview-item:last-child {
+  border-bottom: 0;
+}
+
+.yearend-interview-item.is-second {
+  border-top: 1px solid var(--rule-soft);
+}
+
+.yearend-interview-question {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.yearend-interview-press {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--rule-soft);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+}
+
+.yearend-interview-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.yearend-interview-answer .avatar {
+  flex: 0 0 auto;
+  --avatar-size: 34px !important;
+  border: 1.5px solid var(--rule);
+}
+
+.yearend-interview-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.yearend-interview-who {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+
+.yearend-interview-who strong {
+  font-size: 12px;
+}
+
+.yearend-interview-char {
+  font-size: 9.5px;
+  color: var(--ink-4);
+}
+
+.yearend-interview-text {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.yearend-interview-play {
+  flex: 0 0 auto;
+  min-width: 58px;
+  min-height: 46px;
+  align-self: center;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.yearend-interview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yearend-interview-all {
+  min-height: 44px;
+  padding: 5px 14px;
+  font-size: 12px;
+}
+
+.yearend-interview-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.yearend-interview-list[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .yearend-interview-card {
+    padding: 8px;
+  }
+
+  .yearend-interview-title h3 {
+    font-size: 17px;
+  }
+
+  .yearend-interview-masthead {
+    font-size: 9.5px;
+  }
+
+  .yearend-interview-text {
+    font-size: 12px;
+  }
+}
+
 .yearend-footer {
   display: flex;
   align-items: center;

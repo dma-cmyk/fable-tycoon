@@ -14,6 +14,7 @@ import {
   sellPrice,
 } from './economy';
 import { sayCharacterLine } from './speech';
+import { markMonopolyAtProperty } from './yearFacts';
 import { formatOku } from './formatMoney';
 import { NARRATION } from '../audio/narration';
 import {
@@ -282,6 +283,7 @@ export function applyBuyout(
   player.cash -= quote.price;
   owner.cash += quote.price;
   state.owner[quote.propertyId] = playerId;
+  markMonopolyAtProperty(data, state, playerId, quote.propertyId);
 
   fx.push({
     t: 'buyout',

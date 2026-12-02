@@ -11,6 +11,13 @@ import { resolvePlayerChartColors } from '../playerChartColors';
 import { plannedFinalYear, yearsLabel } from '../../core/years';
 import { headlineSpeechOf } from '../../core/headlineSpeech';
 import { createAssetHistoryPanel, type AssetHistoryLog, type AssetHistoryPanelHandle } from './assetHistory';
+import {
+  buildYearEndInterviews,
+  featuredInterviewCount,
+  InterviewVoiceRun,
+  type InterviewEntry,
+} from '../../core/yearEndInterview';
+import { effectiveFxSpeed, effectiveTempoLevel } from '../settings';
 
 export interface YearEndOptions {
   modal: ModalHost;
@@ -21,6 +28,13 @@ export interface YearEndOptions {
   /** この端末の記録（年表つきの全画面を開くため）。 */
   log?: AssetHistoryLog | null;
   localSeats?: readonly number[];
+  /**
+   * 年末取材を自動で朗読するか。復元・再接続の決算では false（字幕のみ）。
+   * 省略時は true。
+   */
+  interviewVoice?: boolean;
+  /** 端末のテンポ。じっくりは強い候補が別席にいるときだけ2人まで朗読する。 */
+  interviewTempo?: 'calm' | 'standard' | 'brisk' | 'room';
 }
 
 export interface YearEndHandle {
@@ -38,8 +52,56 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
   const body = h('div', { class: 'yearend' });
   let modalHandle: ModalHandle | null = null;
   let chartPanel: AssetHistoryPanelHandle | null = null;
+  let showAllInterviews = false;
+  let interviewVoice: InterviewVoiceRun | null = null;
 
   const reportOf = (): YearReport | null => (state.phase.t === 'year_end' ? state.phase.report : null);
+
+  const playInterview = (entry: InterviewEntry, withQuestion: boolean): void => {
+    if (withQuestion) void Audio.playVoice('narrator', entry.question);
+    void Audio.playVoice(entry.answerVoiceKey, entry.answer);
+  };
+
+  const interviewBlock = (entry: InterviewEntry, second: boolean): HTMLElement => {
+    const player = state.players[entry.playerId];
+    const character = charsById.get(entry.characterId);
+    const color = player ? playerColor(player) : '#8a7b5e';
+    return h(
+      'article',
+      { class: `yearend-interview-item${second ? ' is-second' : ''}` },
+      h(
+        'p',
+        { class: 'yearend-interview-question' },
+        h('span', { class: 'yearend-interview-press', text: '記者' }),
+        h('span', { text: entry.question }),
+      ),
+      h(
+        'div',
+        { class: 'yearend-interview-answer' },
+        avatar(characterSprite(character), color, 34),
+        h(
+          'div',
+          { class: 'yearend-interview-copy' },
+          h(
+            'div',
+            { class: 'yearend-interview-who' },
+            h('strong', { text: player ? displayPlayerName(player) : 'プレイヤー' }),
+            character ? h('span', { class: 'yearend-interview-char', text: character.nameJa }) : null,
+          ),
+          h('p', { class: 'yearend-interview-text', text: entry.answer }),
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn-ghost yearend-interview-play',
+            attrs: { type: 'button', 'aria-label': `${character?.nameJa ?? 'この席'}の取材を聞く` },
+            on: { click: () => playInterview(entry, true) },
+          },
+          '再生',
+        ),
+      ),
+    );
+  };
 
   const render = (): void => {
     const report = reportOf();
@@ -48,6 +110,12 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
     const incomeById = new Map(report.income.map((entry) => [entry.playerId, entry.amount]));
     const finalYearValue = plannedFinalYear(state);
     const finalYear = finalYearValue !== null && report.year >= finalYearValue;
+    const interviewEntries = buildYearEndInterviews(state, report);
+    const interviewTempo = options.interviewTempo ?? effectiveTempoLevel();
+    const autoVoiceCount =
+      options.interviewVoice === false || effectiveFxSpeed() >= 4
+        ? 0
+        : featuredInterviewCount(interviewEntries, interviewTempo);
 
     const maxAssets = Math.max(1, ...report.assets.map((asset) => asset.total));
     const chartColors = resolvePlayerChartColors(state.players);
@@ -137,6 +205,53 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
         raceHost,
         confettiHost,
       ),
+      h(
+        'section',
+        { class: 'yearend-interview-card', attrs: { 'data-interview-year': String(report.year) } },
+        h(
+          'header',
+          { class: 'yearend-interview-head' },
+          h(
+            'div',
+            { class: 'yearend-interview-title' },
+            h('span', { class: 'yearend-interview-masthead', text: '寓話経済新聞' }),
+            h('h3', { text: '決算取材' }),
+          ),
+          h('span', { class: 'badge badge-gold', text: `第 ${report.year} 年` }),
+        ),
+        ...interviewEntries
+          .slice(0, Math.max(1, autoVoiceCount))
+          .map((entry, index) => interviewBlock(entry, index > 0)),
+        (() => {
+          const rest = interviewEntries.slice(Math.max(1, autoVoiceCount));
+          if (rest.length === 0) return null;
+          const list = h(
+            'div',
+            { class: 'yearend-interview-list', attrs: { hidden: !showAllInterviews } },
+            ...rest.map((entry) => interviewBlock(entry, false)),
+          );
+          const allButton = h(
+            'button',
+            {
+              class: 'btn btn-ghost yearend-interview-all',
+              attrs: { type: 'button', 'aria-expanded': String(showAllInterviews) },
+              on: {
+                click: () => {
+                  showAllInterviews = !showAllInterviews;
+                  list.hidden = !showAllInterviews;
+                  allButton.setAttribute('aria-expanded', String(showAllInterviews));
+                  allButton.textContent = showAllInterviews ? '取材一覧を閉じる' : 'ほかの取材を見る';
+                },
+              },
+            },
+            showAllInterviews ? '取材一覧を閉じる' : 'ほかの取材を見る',
+          );
+          return h('div', { class: 'yearend-interview-actions' }, allButton, list);
+        })(),
+        interviewEntries.length === 0
+          ? h('p', { class: 'yearend-note muted', text: '今年の取材はありません。' })
+          : null,
+      ),
       chartPanel.el,
       h('p', {
         class: 'yearend-note muted',
@@ -195,6 +310,25 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
   const headlineSpeech = headline ? headlineSpeechOf(headline) : null;
   if (headlineSpeech) void Audio.playVoice('narrator', headlineSpeech);
 
+  // 年末取材の朗読（企画 §6）。見出しの声の後ろに並ぶだけで、「次の年へ」は待たない。
+  // 標準は先頭1人、じっくりは強い候補が別席にいる年だけ2人目。2人目の質問は紙面のみ。
+  const report = reportOf();
+  if (report) {
+    const entries = buildYearEndInterviews(state, report);
+    const tempo = options.interviewTempo ?? effectiveTempoLevel();
+    const count =
+      options.interviewVoice === false || effectiveFxSpeed() >= 4
+        ? 0
+        : featuredInterviewCount(entries, tempo);
+    interviewVoice = new InterviewVoiceRun(
+      (cue) => {
+        void Audio.playVoice(cue.voiceKey, cue.text);
+      },
+      () => Audio.stopVoice('skip'),
+    );
+    interviewVoice.start(entries, count);
+  }
+
   return {
     get root() {
       return modalHandle?.root ?? document.createElement('div');
@@ -211,8 +345,11 @@ export function openYearEndDialog(options: YearEndOptions): YearEndHandle {
       chartPanel?.destroy();
       chartPanel = null;
       modalHandle?.close();
-      // 決算の声はこの画面のもの。確認して閉じたら次の月へ持ち越さない。
-      Audio.stopVoice('skip');
+      // 決算の声はこの画面のもの。閉じたら未再生分も破棄し、次の年の取材へ持ち越さない。
+      const voice = interviewVoice;
+      interviewVoice = null;
+      if (voice) voice.dispose();
+      else Audio.stopVoice('skip');
     },
   };
 }

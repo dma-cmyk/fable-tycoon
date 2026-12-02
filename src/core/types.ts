@@ -419,11 +419,46 @@ export interface MoveOption {
   path: string[]; // node ids, excluding start, ending at nodeId
 }
 
+export interface YearFactsSeat {
+  playerId: number;
+  /**
+   * 年度開始時の総資産（全初期条件適用後、または前回決算直後）。fall/rise の基準。
+   * 旧版セーブを年の途中で再開した年度は null（前半が欠けた基準額を作らない）。
+   */
+  baseline: number | null;
+  /** この年度に新しい独占を成立させた（取った後に手放しても消さない）。 */
+  monopoly: boolean;
+  /** この年度に異世界から地上へ戻った。 */
+  returned: boolean;
+}
+
+/**
+ * 年度ごとに正本が持つ判定用の事実（2026-12-02 年末取材）。
+ * `year` が現在の state.year と一致しない場合、その年度の記録は不完全として扱う。
+ */
+export interface YearFacts {
+  year: number;
+  seats: YearFactsSeat[];
+}
+
+/** `YearReport` に固定する、その年の取材判定用の事実。 */
+export interface YearReportFact {
+  playerId: number;
+  /** 配当後の現金（借金判定）。 */
+  cash: number;
+  /** 前回決算（1年目は開始時）の総資産。記録がなければ null。 */
+  baseline: number | null;
+  monopoly: boolean;
+  returned: boolean;
+}
+
 export interface YearReport {
   year: number;
   income: { playerId: number; amount: number }[];
   assets: { playerId: number; total: number }[];
   headline: string;
+  /** 年末取材の判定に使う事実。旧版のセーブでは無い場合がある。 */
+  facts?: YearReportFact[];
 }
 
 export interface GameState {
@@ -465,6 +500,11 @@ export interface GameState {
   errand?: ErrandState | null;
   /** イベントの選択などで立てる状態フラグ（2段構えイベントの条件判定に使う） */
   eventFlags?: Record<string, boolean | number | string>;
+  /**
+   * 年末取材のための年度内の事実（独占の成立・異世界からの帰還・年初の総資産）。
+   * 旧版のセーブには無い。無い年度は強い状況を推定せず、分かる事実だけで取材する。
+   */
+  yearFacts?: YearFacts;
 }
 
 export interface ErrandState {

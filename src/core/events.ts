@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { nextRandom, pickOne, shuffled, weightedPick } from './rng';
 import { getGraph, nodeForCity, shortestDistance } from './graph';
+import { setPlayerNode } from './yearFacts';
 import {
   characterPerk,
   currentPrice,
@@ -317,7 +318,7 @@ function applyEffect(
       for (const id of resolveTargets(data, state, effect.who, actor, targetId)) {
         const nodeId = resolveMoveNode(data, state, id, effect.to);
         if (!nodeId) continue;
-        state.players[id].nodeId = nodeId;
+        setPlayerNode(data, state, state.players[id], nodeId);
         state.players[id].prevNodeId = null;
         fx.push({ t: 'warp', playerId: id, nodeId, via: 'event' });
       }
@@ -345,7 +346,7 @@ function applyEffect(
             ? randomWorldCityNodeId(data, state)
             : realmEntryNodeId(data, effect.realm);
         if (!node) continue;
-        state.players[id].nodeId = node;
+        setPlayerNode(data, state, state.players[id], node);
         state.players[id].prevNodeId = null;
         fx.push({ t: 'warp', playerId: id, nodeId: node, via: 'realm' });
         fx.push({

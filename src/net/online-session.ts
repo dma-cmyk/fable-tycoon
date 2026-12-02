@@ -47,6 +47,8 @@ const REPORTS_KEY = 'fable.reports';
 const CLIENT_KEY = 'fable.client';
 const GUEST_SAVE_KEY = 'fable.online.guest';
 const HOST_SAVE_KEY = 'fable.online.host';
+/** An old-build host room is quarantined here instead of being deleted (2026-12-02). */
+const HOST_SAVE_LEGACY_KEY = 'fable.online.host.legacy';
 const DEFAULT_HEARTBEAT_MS = 3_000;
 const DEFAULT_HOST_SILENCE_MS = 10_000;
 const DEFAULT_PEER_SILENCE_MS = 15_000;
@@ -568,6 +570,16 @@ function parseHostSave(raw: string | null): HostSave | null {
 function rejectHostSave(reason: string): null {
   onlineSaveIssueText = reason;
   return null;
+}
+
+/**
+ * Keep an old-build room for diagnosis instead of deleting it. It is never resumed by this build;
+ * moving it off the live key lets a new room be saved without silently destroying the old record.
+ */
+function quarantineHostSave(): void {
+  const raw = storageGet('session', HOST_SAVE_KEY);
+  if (raw) storageSet('session', HOST_SAVE_LEGACY_KEY, raw);
+  storageRemove('session', HOST_SAVE_KEY);
 }
 
 function parseGuestSave(raw: string | null): GuestSave | null {
@@ -3758,12 +3770,12 @@ export function resumeOnline(): Session | null {
     const hostSave = parseHostSave(storageGet('session', HOST_SAVE_KEY));
     if (hostSave) {
       if (!hostSave.boardVersion) {
-        storageRemove('session', HOST_SAVE_KEY);
-        return rejectHostSave('古い形式のオンラインセーブは復元できません。新しいゲームを始めてください。');
+        quarantineHostSave();
+        return rejectHostSave('古い形式のオンラインセーブは、この版では再開できません。新しい対局を始めてください。');
       }
       if (hostSave.boardVersion !== BOARD_VERSION) {
-        storageRemove('session', HOST_SAVE_KEY);
-        return rejectHostSave('ゲームの盤面が更新されました。古いオンラインセーブは復元できません。新しいゲームを始めてください。');
+        quarantineHostSave();
+        return rejectHostSave('ゲームの版が更新されたため、以前のオンライン対局は、この版では再開できません。新しい対局を始めてください。');
       }
       if (isValidRoomId(normalizeRoomId(hostSave.roomId))) {
         return OnlineSession.resumeHost(hostSave);

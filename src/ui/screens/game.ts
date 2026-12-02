@@ -270,6 +270,8 @@ export class GameScreen implements ScreenHandle {
   private transient: TransientModal | null = null;
   private sellQueue: SellQueue | null = null;
   private yearEnd: YearEndHandle | null = null;
+  /** 復元・再接続のスナップショットで開いた決算は取材を朗読しない（企画 §6）。 */
+  private yearEndTextOnly = false;
   private shop: ShopHandle | null = null;
   private bulkBuyCityId: string | null = null;
   private bulkBuyQueue: string[] = [];
@@ -1243,6 +1245,7 @@ export class GameScreen implements ScreenHandle {
             state: { ...base, phase: { t: 'year_end', report } },
             canAct: true,
             actorName: 'あなた',
+            interviewVoice: false,
             onAck: () => undefined,
           });
           return true;
@@ -1628,6 +1631,7 @@ export class GameScreen implements ScreenHandle {
         this.lastPresentedTurn = null;
         this.digestCursorId = 0;
         this.chronicle.observe(this.gameLog.entries);
+        if (msg.state.phase.t === 'year_end') this.yearEndTextOnly = true;
         this.applyState(msg.state, msg.deadline, msg.seq, true, gen);
         // A late subscriber's snapshot carries the newest update's fx. Present them exactly like a
         // live update (record, log, voice, playback) so the start-of-game event is not skipped.
@@ -3191,6 +3195,8 @@ export class GameScreen implements ScreenHandle {
           actorName: this.actorLabel(state.current),
           log: this.chronicle.snapshot(),
           localSeats: this.myPlayerIds(),
+          interviewTempo: effectiveTempoLevel(),
+          interviewVoice: !this.yearEndTextOnly,
           onAck: () => {
             this.yearEnd?.close();
             this.yearEnd = null;
@@ -3205,6 +3211,7 @@ export class GameScreen implements ScreenHandle {
     } else if (this.yearEnd) {
       this.yearEnd.close();
       this.yearEnd = null;
+      this.yearEndTextOnly = false;
     }
 
     if (state.activeEventId) {
@@ -3643,7 +3650,9 @@ export class GameScreen implements ScreenHandle {
   // ---------------------------------------------------------------- turn / actions
 
   private sendAction(action: Action): boolean {
-    if (!this.state || this.actionPending || this.fxBusy) return false;
+    // 決算の「次の年へ／最終結果を見る」は演出や朗読を待たない（企画 §6）。他の操作は従来どおり
+    // 演出が終わるまで送らない。
+    if (!this.state || this.actionPending || (this.fxBusy && action.t !== 'ack')) return false;
     if (this.appliedGen !== this.latestGen) {
       this.session.requestResync?.();
       this.app.toasts.show('最新の盤面を同期しています…', 'info', 2500);

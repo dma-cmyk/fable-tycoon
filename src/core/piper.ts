@@ -27,6 +27,7 @@ import { formatOku } from './formatMoney';
 import { EVENT_RESULT_LINES } from './eventSpeech';
 import { sayCharacterLine } from './speech';
 import { effectiveDistance, realmEntryNodeId } from './realm';
+import { markMonopolyAtProperty, setPlayerNode } from './yearFacts';
 import {
   PIPER_CONFISCATE_EVENT_ID,
   PIPER_CONFISCATE_NARRATION,
@@ -678,7 +679,7 @@ function applyDisaster(
       const cityId = farthestCityId(data, player.nodeId);
       const node = cityId ? nodeForCity(data, cityId) : null;
       if (node) {
-        player.nodeId = node;
+        setPlayerNode(data, state, player, node);
         player.prevNodeId = null;
         fx.push({ t: 'warp', playerId, nodeId: node, via: 'event' });
       }
@@ -707,7 +708,7 @@ function applyDisaster(
     case 'hell_ride': {
       const hell = realmEntryNodeId(data, 'hell');
       if (hell) {
-        player.nodeId = hell;
+        setPlayerNode(data, state, player, hell);
         player.prevNodeId = null;
         fx.push({ t: 'warp', playerId, nodeId: hell, via: 'realm' });
       }
@@ -790,6 +791,7 @@ function runGift(data: GameData, state: GameState, fx: Fx[], player: PlayerState
     const property = free[0];
     amount = Math.max(0, currentPrice(data, state, property.id));
     state.owner[property.id] = player.id;
+    markMonopolyAtProperty(data, state, player.id, property.id);
   } else {
     amount = Math.min(cap, 10 + Math.max(0, netWorth(data, state, player.id)) * 0.02);
     player.cash += amount;
