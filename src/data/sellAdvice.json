@@ -1,0 +1,209 @@
+{
+  "pairs": {
+    "momotaro": "momo_pheasant",
+    "momo_dog": "momo_monkey",
+    "momo_monkey": "aka_oni",
+    "momo_pheasant": "momo_dog",
+    "aka_oni": "momotaro",
+    "sinbad": "scheherazade",
+    "aladdin": "lamp_genie",
+    "lamp_genie": "aladdin",
+    "alice": "mad_hatter",
+    "white_rabbit": "heart_queen",
+    "cheshire": "alice",
+    "heart_queen": "cheshire",
+    "mad_hatter": "white_rabbit",
+    "red_hood": "granny",
+    "wolf": "red_hood",
+    "granny": "wolf",
+    "gretel": "candy_witch",
+    "candy_witch": "gretel",
+    "jack": "giant",
+    "giant": "jack",
+    "cinderella": "stepsister",
+    "stepmother": "cinderella",
+    "stepsister": "stepmother",
+    "snow_white": "dwarf",
+    "evil_queen": "snow_white",
+    "dwarf": "evil_queen",
+    "ant": "grasshopper",
+    "grasshopper": "ant",
+    "scheherazade": "sinbad"
+  },
+  "lines": {
+    "momo_pheasant": {
+      "protect_monopoly": "上から見たぞ。あの街は丸ごと残せる！",
+      "break_monopoly": "空からなら、手放す街の順番も見える。",
+      "normal": "高く飛ぶ前に、要らない荷を下ろそう。",
+      "short": "全部手放しても届かない。残りの借金も見てくれ。"
+    },
+    "momo_monkey": {
+      "protect_monopoly": "あの街はまるごと残そう。木の上から見ても同じだよ。",
+      "break_monopoly": "手放す枝は、実の少ないところから選ぼう。",
+      "normal": "売るなら、実のなる木を残すのがコツだよ。",
+      "short": "みんな売っても足りないって。木の実も底をついたね。"
+    },
+    "aka_oni": {
+      "protect_monopoly": "あの街は丸ごと取っておけ。鬼の目にも宝だ。",
+      "break_monopoly": "捨てる街は、しっぽの先みたいなところからだ。",
+      "normal": "いらぬ物から売れ。鬼の金棒は置いていく。",
+      "short": "全部売っても届かん。残りは借金として背負え。"
+    },
+    "momo_dog": {
+      "protect_monopoly": "あの街は守るぞ。番犬の鼻は利く。",
+      "break_monopoly": "どうしてもなら、諦める街は被害の小さい方からだ。",
+      "normal": "売るなら、まだ役に立つ物を残そう。",
+      "short": "全部売っても足りない。残りの借金は一緒に背負う。"
+    },
+    "momotaro": {
+      "protect_monopoly": "その街は丸ごと守ろう。仲間の家でもある。",
+      "break_monopoly": "手放す街は、被害の小さい方から選ぼう。",
+      "normal": "売る物は選ぼう。きびだんごは最後まで取っておく。",
+      "short": "全部売っても届かない。借金は僕も一緒に背負う。"
+    },
+    "scheherazade": {
+      "protect_monopoly": "その街の物語は、まだ終わらせなくていい。",
+      "break_monopoly": "閉じる街は、次の夜のために静かに選びましょう。",
+      "normal": "要らない頁から売って、物語の続きを残しましょう。",
+      "short": "全部綴じても足りないの。残りの頁は借金に。"
+    },
+    "lamp_genie": {
+      "protect_monopoly": "その街は願いどおり丸ごと残す。ランプの光に誓おう。",
+      "break_monopoly": "手放す街は、痛みの少ない方を選ぶがいい。",
+      "normal": "売る物を選べ。願いには代償がつきものだ。",
+      "short": "すべて捧げても届かぬとは。残りは借金として記す。"
+    },
+    "aladdin": {
+      "protect_monopoly": "あの街は丸ごと残そう。屋根裏の宝もそのままだ。",
+      "break_monopoly": "手放す街は、取り返しのつく方からだ。",
+      "normal": "売るなら、まだ光る物を残しておこう。",
+      "short": "全部売っても足りない。残りは借金で返すしかない。"
+    },
+    "mad_hatter": {
+      "protect_monopoly": "その街は丸ごとお茶に取っておこう。砂糖は別だ。",
+      "break_monopoly": "減らす街は、カップの縁からこぼすように。",
+      "normal": "売る物は、紅茶のあとで決めても遅くない。",
+      "short": "全部売っても足りない。お茶請けは借金だ。"
+    },
+    "heart_queen": {
+      "protect_monopoly": "その街は丸ごと残しなさい。首を刎ねる必要はない。",
+      "break_monopoly": "捨てる街は、私が許す方に選びなさい。",
+      "normal": "売る物を選びなさい。私の前で品定めを。",
+      "short": "全部売っても足りないの？ 残りは借金として並べなさい。"
+    },
+    "alice": {
+      "protect_monopoly": "その街は丸ごと残せるわ。答えはもう出ているの。",
+      "break_monopoly": "手放す街は、損の小さい方から選ぶべきね。",
+      "normal": "売る物と残す物。順番を決めれば迷わないわ。",
+      "short": "全部売っても足りないの。残りは借金の頁ね。"
+    },
+    "cheshire": {
+      "protect_monopoly": "その街は丸ごと残る。消えるのは売る物だけさ。",
+      "break_monopoly": "消す街は、笑い声の小さい方から選ぼう。",
+      "normal": "売るか残すか。どちらでも道は残るよ。",
+      "short": "全部消しても足りない。残りは借金という笑い話さ。"
+    },
+    "white_rabbit": {
+      "protect_monopoly": "あの街は丸ごと残す！ 時間がないんだ、急ごう。",
+      "break_monopoly": "手放す街は、遅刻しない方で決めて！",
+      "normal": "売る物を早く決めて。まだ予定が詰まってる。",
+      "short": "全部売っても足りない！ 残りは借金、間に合わない！"
+    },
+    "granny": {
+      "protect_monopoly": "その街はそのままにしておくれ。家は大事だよ。",
+      "break_monopoly": "手放す街は、痛くないところから選びなさい。",
+      "normal": "要らない物を売って、暖かい家を残しなさい。",
+      "short": "全部売っても足りないねえ。残りは借金として抱えよう。"
+    },
+    "red_hood": {
+      "protect_monopoly": "あの街は丸ごと残そう。森の家も守らなくちゃ。",
+      "break_monopoly": "諦める街は、道に迷わない方から選ぼう。",
+      "normal": "売る物を選んで。籠にはまだ必要な物があるわ。",
+      "short": "全部売っても足りないの。残りは借金として持っていく。"
+    },
+    "wolf": {
+      "protect_monopoly": "あの街は丸ごと残せ。狩り場は減らすな。",
+      "break_monopoly": "捨てる街は、獲物の少ない方からだ。",
+      "normal": "売るなら、まだ肉のつく骨を残せ。",
+      "short": "全部売っても足りん。残りは借金として喰らうがいい。"
+    },
+    "candy_witch": {
+      "protect_monopoly": "あの街は丸ごと残しておあげ。甘い実は取っておくの。",
+      "break_monopoly": "手放す街は、苦くない方から選ぶのよ。",
+      "normal": "売る物は、まだ甘いところを残して選ぶの。",
+      "short": "全部売っても足りないの。残りは借金という苦味ね。"
+    },
+    "gretel": {
+      "protect_monopoly": "その街は丸ごと残そう。帰る場所は要るもの。",
+      "break_monopoly": "手放す街は、小さい方からでいい。",
+      "normal": "売る物を選んで。パン種は残しておくわ。",
+      "short": "全部売っても足りない。残りは借金として数えるわ。"
+    },
+    "giant": {
+      "protect_monopoly": "その街は丸ごと置いていけ。踏み潰さずに済むぞ。",
+      "break_monopoly": "捨てる街は、俺の足元の小さい方だ。",
+      "normal": "売る物を選べ。金の卵は残しておけ。",
+      "short": "全部売っても足りん。残りは借金、骨までしゃぶれ。"
+    },
+    "jack": {
+      "protect_monopoly": "あの街は丸ごと残そう。豆の木はまだ伸びる。",
+      "break_monopoly": "手放す街は、実の小さい方からだ。",
+      "normal": "売る物を選んで。登る前の荷は軽くしよう。",
+      "short": "全部売っても足りない。残りは借金で下りるしかない。"
+    },
+    "stepsister": {
+      "protect_monopoly": "その街は丸ごと残しなさい。私の社交場よ。",
+      "break_monopoly": "手放す街は、私が恥をかかない方で。",
+      "normal": "売る物を選びなさい。ドレスは残すのよ。",
+      "short": "全部売っても足りないの？ 残りは借金、見苦しいわ。"
+    },
+    "cinderella": {
+      "protect_monopoly": "その街は丸ごと残せるわ。舞踏会のあとも住むもの。",
+      "break_monopoly": "手放す街は、痛みの少ない方を。",
+      "normal": "売る物を選んで。ガラスの靴だけは残して。",
+      "short": "全部売っても足りないのね。残りは借金として片づけるわ。"
+    },
+    "stepmother": {
+      "protect_monopoly": "その街は丸ごと残しなさい。手放すのは後回しよ。",
+      "break_monopoly": "捨てる街は、価値の低い方から。",
+      "normal": "売る物を選びなさい。無駄を残す気はないわ。",
+      "short": "全部売っても足りないの。残りは借金として帳面へ。"
+    },
+    "dwarf": {
+      "protect_monopoly": "その街は丸ごと守ろう。仕事場は減らせない。",
+      "break_monopoly": "手放す街は、掘りの浅い方からだ。",
+      "normal": "売る物を選んで。道具は残しておこう。",
+      "short": "全部売っても足りない。残りは借金、皆で掘り返そう。"
+    },
+    "snow_white": {
+      "protect_monopoly": "その街は丸ごと残そう。森の家もそのひとつよ。",
+      "break_monopoly": "手放す街は、悲しくない方から。",
+      "normal": "売る物を選んで。りんごはまだ残しておくわ。",
+      "short": "全部売っても足りないの。残りは借金として抱えるわ。"
+    },
+    "evil_queen": {
+      "protect_monopoly": "その街は丸ごと残しなさい。鏡もまだ使えるわ。",
+      "break_monopoly": "手放す街は、私の美を損なわない方で。",
+      "normal": "売る物を選びなさい。価値の見極めは私がするわ。",
+      "short": "全部売っても足りないの？ 残りは借金、醜い数字ね。"
+    },
+    "grasshopper": {
+      "protect_monopoly": "その街は丸ごと残そう。冬まで歌える場所だ。",
+      "break_monopoly": "手放す街は、演奏の小さい方から。",
+      "normal": "売る物を選んで。バイオリンは残すよ。",
+      "short": "全部売っても足りない。残りは借金、冬の歌だ。"
+    },
+    "ant": {
+      "protect_monopoly": "その街は丸ごと残します。貯蔵庫は減らせません。",
+      "break_monopoly": "手放す街は、種の少ない方から。",
+      "normal": "売る物を選びます。来年の種は残します。",
+      "short": "全部売っても足りない。残りは借金、来年返します。"
+    },
+    "sinbad": {
+      "protect_monopoly": "その街は丸ごと残そう。帰る港は要るものだ。",
+      "break_monopoly": "手放す街は、潮の浅い方からだ。",
+      "normal": "売る物を選べ。船に残す荷を間違えるな。",
+      "short": "全部売っても足りない。残りは借金、次の航海で返そう。"
+    }
+  }
+}

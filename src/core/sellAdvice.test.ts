@@ -1,0 +1,409 @@
+import { describe, expect, it } from 'vitest';
+import type { GameState } from './types';
+import { fixtureData } from './test-fixture';
+import { createGame, step } from './engine';
+import { monopolises, ownedProperties, sellPrice } from './economy';
+import { GAME_DATA } from '../data/index';
+import sellAdviceData from '../data/sellAdvice.json';
+import {
+  buildSellPlan,
+  implementedSellAdvisorCount,
+  saleUpdateDiverged,
+  SELL_REASON_LABEL,
+  sellAdviceLine,
+  sellAdvisorCharacter,
+  sellAdvisorIdFor,
+} from './sellAdvice';
+
+const data = fixtureData;
+
+function fresh(): GameState {
+  return createGame(data, {
+    years: 3,
+    seed: 1,
+    players: ['momotaro', 'sinbad', 'alice'].map((characterId, index) => ({
+      name: `P${index}`,
+      characterId,
+      isCpu: index !== 0,
+      cpuLevel: 1 as const,
+    })),
+  }).state;
+}
+
+function sellState(cash: number, owner: Record<string, number>): GameState {
+  const state = fresh();
+  state.players[0].cash = cash;
+  state.owner = { ...owner };
+  state.phase = { t: 'sell' };
+  return state;
+}
+
+describe('buildSellPlan: 独占を守る', () => {
+  it('独占外の売却だけで足りるなら独占都市に触れない', () => {
+    const state = sellState(-10, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('protect_monopoly');
+    expect(plan.items.map((item) => item.propertyId)).toEqual(['osaka-dotonbori']);
+    expect(plan.totalAmount).toBeCloseTo(17.5);
+    expect(plan.cashAfter).toBeCloseTo(7.5);
+    expect(plan.shortfallAfter).toBe(0);
+    expect(plan.lostMonopolies).toEqual([]);
+  });
+
+  it('独占が一つもなければ通常の売却案', () => {
+    const state = sellState(-10, { 'osaka-dotonbori': 0, 'sydney-opera': 0 });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('normal');
+    expect(plan.items.map((item) => item.propertyId)).toEqual(['sydney-opera']);
+  });
+});
+
+describe('buildSellPlan: 件数最小', () => {
+  it('足りる1件があれば1件だけ売る', () => {
+    const state = sellState(-20, {
+      'sydney-opera': 0,
+      'mumbai-studio': 0,
+      'mumbai-food': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.items).toHaveLength(1);
+    expect(plan.items[0].propertyId).toBe('sydney-opera'); // 21 億円（手取り）
+    expect(plan.cashAfter).toBeCloseTo(1);
+  });
+
+  it('1件で足りなければ2件の最小件数を選ぶ', () => {
+    const state = sellState(-30, {
+      'sydney-opera': 0,
+      'mumbai-studio': 0,
+      'mumbai-food': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.items).toHaveLength(2);
+    expect(plan.totalAmount).toBeGreaterThanOrEqual(30);
+    expect(plan.cashAfter).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('buildSellPlan: 独占を手放す', () => {
+  it('崩す都市数が同じなら、売る件数が少ない都市を選ぶ', () => {
+    const state = sellState(-30, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+      'osaka-factory': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('break_monopoly');
+    // 東京は銀行 1 件（42）で足りる。大阪は 2 件（21 + 17.5）必要。
+    // 上乗せ収益は大阪の方が小さいが、件数最小を優先する。
+    expect(plan.items).toHaveLength(1);
+    expect(plan.items[0].propertyId).toBe('tokyo-bank');
+    expect(plan.lostMonopolies.map((entry) => entry.cityId)).toEqual(['tokyo']);
+    // 売った銀行 4.8 + 残るタワーの上乗せ 4/2 = 2
+    expect(plan.annualIncomeLost).toBeCloseTo(6.8);
+    expect(plan.lostMonopolies[0].bonusLost).toBeCloseTo(2);
+  });
+
+  it('件数も同じなら上乗せ収益の小さい都市を選ぶ', () => {
+    const state = sellState(-12, {
+      'mumbai-studio': 0,
+      'mumbai-food': 0,
+      'cairo-pyramid': 0,
+      'cairo-agri': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('break_monopoly');
+    expect(plan.items).toHaveLength(1);
+    expect(plan.items[0].cityId).toBe('cairo'); // カイロの方が上乗せが小さい
+    expect(plan.lostMonopolies.map((entry) => entry.cityId)).toEqual(['cairo']);
+  });
+
+  it('高額な独占 1 件で済むなら、安い独占＋独占外の複数件より件数を優先する', () => {
+    const state = sellState(-30, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+      'osaka-factory': 0,
+      'mumbai-food': 0, // 独占外の安い 1 件（10.5）
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('break_monopoly');
+    // 旧実装は上乗せの小さい大阪を選び、独占外＋大阪の 2 件で 31.5 にしていた。
+    // 正しくは東京の銀行 1 件（42）で足りる。
+    expect(plan.items).toHaveLength(1);
+    expect(plan.items[0].propertyId).toBe('tokyo-bank');
+    expect(plan.lostMonopolies.map((entry) => entry.cityId)).toEqual(['tokyo']);
+  });
+
+  it('崩す都市数が最小になる（2都市で足りるなら3都市にしない）', () => {
+    const state = sellState(-100, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+      'osaka-factory': 0,
+      'shanghai-port': 0,
+      'shanghai-tech': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('break_monopoly');
+    const cities = new Set(plan.items.map((item) => item.cityId));
+    expect(cities.size).toBe(2);
+    // 東京＋上海は 3 件（42 + 31.5 + 28）で足りる。
+    // 東京＋大阪は 4 件必要なので、上乗せが小さくても件数最小を優先する。
+    expect(cities).toEqual(new Set(['tokyo', 'shanghai']));
+    expect(plan.items).toHaveLength(3);
+    expect(plan.cashAfter).toBeGreaterThanOrEqual(0);
+  });
+
+  it('独占の一部だけを売る場合は残る物件の上乗せ分も数える', () => {
+    const state = sellState(-30, { 'tokyo-tower': 0, 'tokyo-bank': 0 });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.items.map((item) => item.propertyId)).toEqual(['tokyo-bank']);
+    // 売った銀行 4.8 + 残るタワーの上乗せ 4/2 = 2
+    expect(plan.annualIncomeLost).toBeCloseTo(6.8);
+    expect(plan.lostMonopolies[0].bonusLost).toBeCloseTo(2);
+  });
+});
+
+describe('buildSellPlan: 足りない・境界', () => {
+  it('全件でも足りないときは全件を売る案と残債を返す', () => {
+    const state = sellState(-1000, { 'tokyo-tower': 0, 'tokyo-bank': 0, 'osaka-dotonbori': 0 });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.reason).toBe('short');
+    expect(plan.items).toHaveLength(3);
+    expect(plan.shortfallAfter).toBeCloseTo(1000 - 70 - 17.5);
+    expect(plan.cashAfter).toBeLessThan(0);
+  });
+
+  it('ちょうど払える案を完済として返す（丸めない）', () => {
+    // tokyo-bank の手取りは 42。現金 -42 ちょうど。
+    const state = sellState(-42, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.items).toHaveLength(1);
+    expect(plan.cashAfter).toBeCloseTo(0);
+    expect(plan.shortfallAfter).toBe(0);
+  });
+
+  it('売る必要がなければ空の案を返す', () => {
+    const state = sellState(5, { 'tokyo-tower': 0 });
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.items).toEqual([]);
+    expect(plan.reason).toBe('normal');
+    expect(plan.shortfallAfter).toBe(0);
+  });
+
+  it('借金はあるが物件がなければ空の案を返す', () => {
+    const state = sellState(-5, {});
+    const plan = buildSellPlan(data, state, 0);
+    expect(plan.items).toEqual([]);
+    expect(plan.shortfallAfter).toBe(5);
+  });
+
+  it('同じ状態からは常に同じ案（決定的）', () => {
+    const state = sellState(-30, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+      'osaka-factory': 0,
+      'shanghai-port': 0,
+    });
+    expect(buildSellPlan(data, state, 0)).toEqual(buildSellPlan(data, structuredClone(state), 0));
+  });
+});
+
+describe('小さな局面の総当たりとの一致', () => {
+  /** 決定的な PRNG（テスト用）。 */
+  function rng(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it('崩す都市数 → 件数の最小を、所有物件の全部分集合の総当たりと比べる', () => {
+    const cities = ['tokyo', 'osaka', 'shanghai', 'singapore'];
+    let checked = 0;
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const random = rng(seed * 7919);
+      const state = fresh();
+      state.owner = {};
+      for (const cityId of cities) {
+        const city = data.cities.find((entry) => entry.id === cityId);
+        if (!city) continue;
+        for (const property of city.properties) {
+          const roll = random();
+          if (roll < 0.58) state.owner[property.id] = 0;
+          else if (roll < 0.68) state.owner[property.id] = 1;
+        }
+      }
+      const owned = ownedProperties(data, state, 0);
+      if (owned.length < 2 || owned.length > 8) continue;
+      const monoCities = new Set(
+        data.cities
+          .filter((city) => city.properties.length > 0 && monopolises(data, state, 0, city.id))
+          .map((city) => city.id),
+      );
+      const amounts = owned.map((ref) => sellPrice(data, state, ref.property.id));
+      const total = amounts.reduce((sum, amount) => sum + amount, 0);
+      // 全件で足りない局面は「全件売る」が正解なので別のテストに任せる。
+      state.players[0].cash = -Math.min(total - 0.1, 1 + random() * total * 0.9);
+      state.phase = { t: 'sell' };
+
+      let best: { cityCount: number; count: number } | null = null;
+      for (let mask = 1; mask < 1 << owned.length; mask += 1) {
+        let sum = 0;
+        let count = 0;
+        const touched = new Set<string>();
+        for (let index = 0; index < owned.length; index += 1) {
+          if ((mask & (1 << index)) === 0) continue;
+          sum += amounts[index];
+          count += 1;
+          touched.add(owned[index].cityId);
+        }
+        if (state.players[0].cash + sum < 0) continue;
+        const cityCount = [...touched].filter((cityId) => monoCities.has(cityId)).length;
+        if (!best || cityCount < best.cityCount || (cityCount === best.cityCount && count < best.count)) {
+          best = { cityCount, count };
+        }
+      }
+
+      const plan = buildSellPlan(data, state, 0);
+      if (plan.reason === 'short' || !best) continue;
+      checked += 1;
+      expect(
+        { cityCount: plan.lostMonopolies.length, count: plan.items.length },
+        `seed ${seed} (owned ${owned.length}, cash ${state.players[0].cash})`,
+      ).toEqual(best);
+    }
+    // 総当たりが成立する局面を十分に含む（空回りしていないこと）。
+    expect(checked).toBeGreaterThan(200);
+  });
+});
+
+describe('おまかせで確定した売却は既存の sell と同じ状態になる', () => {
+  it('計画の順に 1 件ずつ step すると、同じアクション列と同一の状態になる', () => {
+    const source = sellState(-100, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+      'osaka-factory': 0,
+    });
+    const plan = buildSellPlan(data, source, 0);
+    expect(plan.items.length).toBeGreaterThan(1);
+
+    let planned = structuredClone(source);
+    for (const item of plan.items) {
+      planned = step(data, planned, 0, { t: 'sell', propertyId: item.propertyId }).state;
+    }
+    let direct = structuredClone(source);
+    for (const item of plan.items) {
+      direct = step(data, direct, 0, { t: 'sell', propertyId: item.propertyId }).state;
+    }
+
+    expect(planned).toEqual(direct);
+    expect(planned.players[0].cash).toBeCloseTo(source.players[0].cash + plan.totalAmount);
+    for (const item of plan.items) expect(planned.owner[item.propertyId]).toBeUndefined();
+    expect(planned.phase.t).not.toBe('sell');
+  });
+
+  it('計画の各手取りは sellPrice() と一致する', () => {
+    const state = sellState(-50, {
+      'tokyo-tower': 0,
+      'tokyo-bank': 0,
+      'osaka-dotonbori': 0,
+      'osaka-factory': 0,
+    });
+    const plan = buildSellPlan(data, state, 0);
+    for (const item of plan.items) {
+      expect(item.amount).toBe(sellPrice(data, state, item.propertyId));
+    }
+    expect(plan.totalAmount).toBeCloseTo(plan.items.reduce((sum, item) => sum + item.amount, 0));
+  });
+});
+
+describe('自分の送信によらない更新の検知', () => {
+  it('直前に送った売却が反映されていれば列を続ける', () => {
+    const state = fresh();
+    delete state.owner['tokyo-tower'];
+    state.players[0].cash = 23;
+    expect(
+      saleUpdateDiverged(
+        { playerId: 0, propertyId: 'tokyo-tower', expectedCashAfter: 23 },
+        state,
+        [{ t: 'sell', playerId: 0, propertyId: 'tokyo-tower', amount: 28 }],
+      ),
+    ).toBe(false);
+  });
+
+  it('まだ所有している・現金が違う・別の sell が混ざる、のどれでも列を捨てる', () => {
+    const owned = fresh();
+    owned.owner['tokyo-tower'] = 0;
+    expect(
+      saleUpdateDiverged(
+        { playerId: 0, propertyId: 'tokyo-tower', expectedCashAfter: 23 },
+        owned,
+        [],
+      ),
+    ).toBe(true);
+
+    const cashMismatch = fresh();
+    delete cashMismatch.owner['tokyo-tower'];
+    cashMismatch.players[0].cash = 24;
+    expect(
+      saleUpdateDiverged(
+        { playerId: 0, propertyId: 'tokyo-tower', expectedCashAfter: 23 },
+        cashMismatch,
+        [],
+      ),
+    ).toBe(true);
+
+    const otherSell = fresh();
+    delete otherSell.owner['tokyo-tower'];
+    otherSell.players[0].cash = 23;
+    expect(
+      saleUpdateDiverged(
+        { playerId: 0, propertyId: 'tokyo-tower', expectedCashAfter: 23 },
+        otherSell,
+        [{ t: 'sell', playerId: 0, propertyId: 'osaka-dotonbori', amount: 17.5 }],
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('相談役データ', () => {
+  it('既存29人分の配役があり、相談役と4つの台詞がそろっている', () => {
+    expect(implementedSellAdvisorCount()).toBe(29);
+    const advisorIds = new Set<string>();
+    for (const [characterId, advisorId] of Object.entries(sellAdviceData.pairs)) {
+      expect(GAME_DATA.characters.some((character) => character.id === characterId)).toBe(true);
+      expect(GAME_DATA.characters.some((character) => character.id === advisorId)).toBe(true);
+      expect(advisorIds.has(advisorId)).toBe(false); // 相手の ID は重複しない
+      advisorIds.add(advisorId);
+      for (const reason of Object.keys(SELL_REASON_LABEL) as Array<keyof typeof SELL_REASON_LABEL>) {
+        const line = sellAdviceLine(advisorId, reason);
+        expect(line, `${advisorId}/${reason}`).toBeTruthy();
+        expect(line).not.toMatch(/[0-9０-９]/);
+      }
+    }
+    expect(advisorIds.size).toBe(29);
+  });
+
+  it('未配役のキャラクターには相談役を返さない', () => {
+    expect(sellAdvisorIdFor('kintaro')).toBeNull();
+    expect(sellAdvisorCharacter(GAME_DATA, 'kintaro')).toBeNull();
+    expect(sellAdvisorIdFor('momotaro')).toBe('momo_pheasant');
+    expect(sellAdvisorCharacter(GAME_DATA, 'momotaro')?.nameJa).toBe('キジ');
+  });
+});

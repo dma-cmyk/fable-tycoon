@@ -183,7 +183,7 @@ if (DESIGN_CARD_IDS.size !== 23) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS
 if (DESIGN_NPC_IDS.size !== 8) err('docs/DESIGN.md', `parsed ${DESIGN_NPC_IDS.size} NPC ids (expected 8)`);
 
 // ---------------------------------------------------------------- load JSON
-const KNOWN = ['cities.json', 'realms.json', 'warp.json', 'board.json', 'characters.json', 'events.json', 'cards.json', 'npcs.json', 'emotes.json', 'turnLines.json', 'endingTalk.json'];
+const KNOWN = ['cities.json', 'realms.json', 'warp.json', 'board.json', 'characters.json', 'events.json', 'cards.json', 'npcs.json', 'emotes.json', 'turnLines.json', 'endingTalk.json', 'sellAdvice.json'];
 const data = {};
 let jsonFiles = [];
 try {
@@ -682,6 +682,57 @@ if (data['characters.json'] !== undefined) {
     for (const id of DESIGN_CHAR_IDS) if (!ids.has(id)) err('characters.json', `missing character id "${id}" from DESIGN.md §7`);
     for (const id of ids) if (!DESIGN_CHAR_IDS.has(id)) err('characters.json', `unknown character id "${id}" (not in DESIGN.md §7)`);
     charIds = ids;
+  }
+}
+
+// ---------------------------------------------------------------- sellAdvice
+// おまかせ売却の相談役と 4 分類の固定台詞。声は相談役の char:<id> で生成する。
+const SELL_REASONS = ['protect_monopoly', 'break_monopoly', 'normal', 'short'];
+if (data['sellAdvice.json'] !== undefined) {
+  const advice = data['sellAdvice.json'];
+  if (!isObj(advice)) {
+    err('sellAdvice.json', 'must be an object');
+  } else {
+    const pairs = isObj(advice.pairs) ? advice.pairs : null;
+    const lines = isObj(advice.lines) ? advice.lines : null;
+    if (!pairs) err('sellAdvice.pairs', 'must be an object of characterId → advisorId');
+    if (!lines) err('sellAdvice.lines', 'must be an object of advisorId → 4 lines');
+    const advisors = new Set();
+    if (pairs) {
+      for (const [characterId, advisorId] of Object.entries(pairs)) {
+        if (!charIds.has(characterId)) err(`sellAdvice.pairs.${characterId}`, `unknown character id "${characterId}"`);
+        if (!isStr(advisorId) || !charIds.has(advisorId)) {
+          err(`sellAdvice.pairs.${characterId}`, `unknown advisor id "${advisorId}"`);
+        } else if (advisors.has(advisorId)) {
+          err(`sellAdvice.pairs.${characterId}`, `advisor "${advisorId}" is assigned twice`);
+        } else {
+          advisors.add(advisorId);
+        }
+      }
+    }
+    if (lines) {
+      for (const [advisorId, set] of Object.entries(lines)) {
+        if (!charIds.has(advisorId)) err(`sellAdvice.lines.${advisorId}`, `unknown advisor id "${advisorId}"`);
+        if (!isObj(set)) {
+          err(`sellAdvice.lines.${advisorId}`, 'must be an object of 4 lines');
+          continue;
+        }
+        for (const reason of SELL_REASONS) {
+          const p = `sellAdvice.lines.${advisorId}.${reason}`;
+          if (!isStr(set[reason])) err(p, 'must be a non-empty string');
+          else {
+            if (/[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/.test(set[reason])) err(p, 'must not contain latin letters or digits (voiced)');
+            if ([...set[reason]].length > 48) err(p, 'must be at most 48 characters (voiced)');
+          }
+        }
+        for (const key of Object.keys(set)) {
+          if (!SELL_REASONS.includes(key)) err(`sellAdvice.lines.${advisorId}.${key}`, 'unknown reason');
+        }
+      }
+    }
+    for (const advisorId of advisors) {
+      if (!lines || !isObj(lines[advisorId])) err(`sellAdvice.lines.${advisorId}`, 'missing lines for a paired advisor');
+    }
   }
 }
 

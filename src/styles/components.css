@@ -2904,6 +2904,307 @@
 
 .sell-button {
   min-width: 62px;
+  min-height: 44px;
+}
+
+/* ---------------------------------------------------------------- omakase sell */
+
+.sell-omakase-bar,
+.sell-omakase-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sell-omakase-start {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+  font-weight: 800;
+}
+
+.sell-omakase {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--rule-soft, #c9b892);
+  border-radius: 12px;
+  background: var(--paper-0, #fffdf5);
+  box-shadow: inset 0 0 0 3px var(--paper-1, #f7efdd);
+}
+
+.sell-omakase.is-running {
+  border-color: var(--mustard-2, #b07f17);
+  background: var(--mustard-pale, #f2dc9e);
+}
+
+.sell-omakase-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sell-advisor-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--rule, #3a2a1c);
+  background: var(--paper-2, #efe2c4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sell-advisor-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  display: block;
+}
+
+.sell-omakase-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sell-omakase-name {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.sell-omakase-from {
+  font-size: 11px;
+  color: var(--ink-4, #75624a);
+  margin-left: 4px;
+}
+
+.sell-omakase-reason {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--rule-soft, #c9b892);
+  background: var(--paper-2, #efe2c4);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-2, #3a2a1c);
+}
+
+.sell-omakase-reason.is-break_monopoly {
+  background: var(--verm-pale, #f0c3b6);
+  border-color: var(--verm-2, #9c2a1d);
+  color: var(--verm-2, #9c2a1d);
+}
+
+.sell-omakase-reason.is-short {
+  background: #f6d7d0;
+  border-color: var(--verm, #d2412f);
+  color: var(--verm-2, #9c2a1d);
+}
+
+.sell-omakase-line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2, #3a2a1c);
+}
+
+.sell-omakase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sell-omakase-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-bottom: 1px dashed var(--rule-faint, #d8c7a8);
+}
+
+.sell-omakase-row:last-child {
+  border-bottom: 0;
+}
+
+.sell-omakase-item-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.sell-omakase-item-name {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sell-omakase-item-meta {
+  font-size: 9.5px;
+  line-height: 1.35;
+}
+
+.sell-omakase-item-value {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--green-2, #5c7a3a);
+  white-space: nowrap;
+}
+
+.sell-omakase-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--rule-soft, #c9b892);
+  font-size: 12px;
+}
+
+.sell-omakase-total strong {
+  font-size: 16px;
+  color: var(--ink-0, #241a12);
+}
+
+.sell-omakase-warn {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f6d7d0;
+  border: 1px solid var(--verm, #d2412f);
+  color: var(--verm-2, #9c2a1d);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.sell-omakase-clear {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--green-2, #5c7a3a);
+}
+
+.sell-omakase-monopoly {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--verm-2, #9c2a1d);
+}
+
+.sell-omakase-monopoly.is-kept {
+  color: var(--green-2, #5c7a3a);
+}
+
+.sell-omakase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sell-omakase-actions .btn {
+  flex: 1 1 140px;
+  min-height: 44px;
+}
+
+.sell-omakase-note {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px dashed var(--rule-soft, #c9b892);
+  border-radius: 8px;
+  background: var(--paper-0, #fffdf5);
+  color: var(--ink-2, #3a2a1c);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.sell-omakase-progress {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.sell-omakase-stop {
+  min-height: 44px;
+  width: 100%;
+}
+
+/* 横 844×390 など高さの低い画面: 顔・台詞と確認ボタンを同時に見せる。
+   物件一覧だけを内部スクロールにし、説明文を畳む。 */
+@media (max-height: 500px) {
+  .sell-dialog > .target-copy {
+    display: none;
+  }
+
+  .sell-dialog .sell-head {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+
+  .sell-dialog .sell-head .sell-amount {
+    font-size: 15px;
+  }
+
+  .sell-omakase {
+    gap: 4px;
+    padding: 7px 8px;
+  }
+
+  .sell-omakase-head {
+    gap: 7px;
+  }
+
+  .sell-advisor-avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .sell-omakase-head-text {
+    gap: 2px;
+  }
+
+  .sell-omakase-name {
+    font-size: 12px;
+  }
+
+  .sell-omakase-line {
+    font-size: 10.5px;
+    line-height: 1.4;
+  }
+
+  .sell-omakase-list {
+    max-height: 44px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .sell-omakase-total {
+    padding-top: 3px;
+    font-size: 11px;
+  }
+
+  .sell-omakase-total strong {
+    font-size: 14px;
+  }
+
+  .sell-omakase-warn,
+  .sell-omakase-clear,
+  .sell-omakase-monopoly {
+    font-size: 10px;
+    line-height: 1.4;
+  }
 }
 
 /* ---------------------------------------------------------------- settings / help / credits */

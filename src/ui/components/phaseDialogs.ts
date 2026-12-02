@@ -1,4 +1,14 @@
 import {  currentPrice, distance as boardDistance, type PublicState } from '../../core/engine';
+import { sellPrice } from '../../core/economy';
+import { Audio } from '../../audio/audio';
+import {
+  buildSellPlan,
+  implementedSellAdvisorCount,
+  SELL_REASON_LABEL,
+  sellAdviceLine,
+  sellAdvisorCharacter,
+  type SellReason,
+} from '../../core/sellAdvice';
 import { WARP_MIN_DEST_STEPS } from '../../core/warpRules';
 import type {CardDef, City} from '../../core/types';
 import { GAME_DATA } from '../../data/index';
@@ -696,6 +706,20 @@ function discardRow(def: CardDef, count: number, onDiscard: () => void): HTMLEle
 
 // ---------------------------------------------------------------- sell
 
+export interface SellOmakaseConfirm {
+  advisorId: string;
+  reason: SellReason;
+  advice: string;
+  items: { propertyId: string; amount: number }[];
+}
+
+export interface SellOmakaseRun {
+  advisorId: string;
+  reason: SellReason;
+  advice: string;
+  remaining: { propertyId: string; amount: number }[];
+}
+
 export interface SellOptions {
   modal: ModalHost;
   state: PublicState;
@@ -703,6 +727,76 @@ export interface SellOptions {
   /** この画面の持ち主（自分）の支払いか。タイトルに主語を出すため（報告158 U-06）。 */
   isSelf?: boolean;
   onSell: (propertyId: string) => void;
+  /** おまかせの確認。売る順のまま渡す（送信は GameScreen が 1 件ずつ行う）。 */
+  onOmakaseConfirm?: (plan: SellOmakaseConfirm) => void;
+  /** 進行中の残りを止める。受理済みの売却は戻らない。 */
+  onOmakaseStop?: () => void;
+  /** いま実行中の計画（状態更新のたびにダイアログが作り直されるため親が持つ）。 */
+  omakaseRun?: SellOmakaseRun | null;
+}
+
+/** 丸めで「払えた／払えない」が逆に見えないよう、端数は小数第2位まで出す。 */
+function formatSellAmount(value: number): string {
+  if (Number.isInteger(value)) return formatOku(value);
+  const sign = value < 0 ? '▲' : '';
+  const abs = Math.abs(value);
+  if (abs >= 10000) {
+    const cho = (abs / 10000).toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+    return `${sign}${cho}兆円`;
+  }
+  const oku = abs.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+  if (abs > 0 && Number(oku.replace(/,/g, '')) === 0) return `${sign}0.01億円未満`;
+  return `${sign}${oku}億円`;
+}
+
+function sellAdvisorAvatar(advisor: Parameters<typeof characterSprite>[0]): HTMLElement {
+  return h(
+    'span',
+    { class: 'sell-advisor-avatar', attrs: { 'aria-hidden': 'true' } },
+    advisor
+      ? h('img', { attrs: { src: characterSprite(advisor), alt: '', draggable: 'false', loading: 'lazy' } })
+      : h('span', { text: '？' }),
+  );
+}
+
+function sellOmakaseHeader(advisorName: string, reason: SellReason, advice: string, advisor: Parameters<typeof characterSprite>[0]): HTMLElement {
+  return h(
+    'div',
+    { class: 'sell-omakase-head' },
+    sellAdvisorAvatar(advisor),
+    h(
+      'div',
+      { class: 'sell-omakase-head-text' },
+      h(
+        'p',
+        { class: 'sell-omakase-name' },
+        h('strong', { text: advisorName }),
+        h('span', { class: 'sell-omakase-from', text: 'に相談した' }),
+      ),
+      h('span', { class: `sell-omakase-reason is-${reason}`, text: SELL_REASON_LABEL[reason] }),
+      h('p', { class: 'sell-omakase-line', text: `「${advice}」` }),
+    ),
+  );
+}
+
+function sellOmakaseItemRow(propertyId: string, amount: number): HTMLElement {
+  const ref = propertiesById.get(propertyId);
+  return h(
+    'div',
+    { class: 'sell-omakase-row' },
+    h('span', {
+      class: 'sell-icon',
+      text: ref ? INDUSTRY_ICON[ref.property.industry] : '・',
+      attrs: { 'aria-hidden': 'true' },
+    }),
+    h(
+      'span',
+      { class: 'sell-omakase-item-main' },
+      h('span', { class: 'sell-omakase-item-name', text: ref?.property.name ?? propertyId }),
+      h('span', { class: 'sell-omakase-item-meta muted', text: ref?.city.nameJa ?? '' }),
+    ),
+    h('span', { class: 'sell-omakase-item-value', text: `+${formatSellAmount(amount)}` }),
+  );
 }
 
 export function openSellDialog(options: SellOptions): ModalHandle | null {
@@ -727,43 +821,216 @@ export function openSellDialog(options: SellOptions): ModalHandle | null {
       text: '物件を売却すると、現在価格の 7 割が手元に入ります。売れる物件がなくなると、借金として繰り越します。',
     }),
   );
-  if (owned.length === 0) {
+
+  const advisor = options.canAct ? sellAdvisorCharacter(GAME_DATA, player.characterId) : null;
+  const running = options.omakaseRun ?? null;
+  // 「この内容で売る」を押したあとの更新で閉じるときは、相談役の声を途中で切らない。
+  let confirmed = false;
+
+  if (owned.length === 0 && !running) {
     body.append(h('p', { class: 'empty-state', text: '売却できる物件がありません。借金として次の手番へ繰り越します。' }));
   } else if (options.canAct) {
-    const list = h('div', { class: 'sell-list' });
-    for (const propertyId of owned) {
-      const ref = propertiesById.get(propertyId);
-      if (!ref) continue;
-      const value = Math.round(currentPrice(GAME_DATA, options.state, propertyId) * 0.7);
-      const button = h('button', {
-        class: 'btn btn-gold btn-small sell-button',
-        text: '売る',
+    if (running) {
+      // 自動売却の進行中。受理済み分は戻せないので、残りを止める操作だけを出す。
+      const runItems = running.remaining.filter((item) => propertiesById.has(item.propertyId));
+      const runTotal = running.remaining.reduce((sum, item) => sum + item.amount, 0);
+      const stop = h('button', {
+        class: 'btn btn-ghost sell-omakase-stop',
+        text: '残りの自動売却を止める',
         attrs: { type: 'button' },
         on: {
           click: () => {
-            button.disabled = true;
-            button.textContent = '売却中…';
-            options.onSell(propertyId);
+            stop.disabled = true;
+            stop.textContent = '止めています…';
+            options.onOmakaseStop?.();
           },
         },
       });
-      list.append(
+      body.append(
         h(
-          'div',
-          { class: 'sell-row' },
-          h('span', { class: 'sell-icon', text: INDUSTRY_ICON[ref.property.industry], attrs: { 'aria-hidden': 'true' } }),
-          h(
-            'span',
-            { class: 'sell-main' },
-            h('span', { class: 'sell-name', text: ref.property.name }),
-            h('span', { class: 'sell-meta muted', text: `${ref.city.nameJa} ・ 現在価格 ${formatOku(Math.round(currentPrice(GAME_DATA, options.state, propertyId)))}` }),
+          'section',
+          { class: 'sell-omakase is-running', attrs: { 'aria-live': 'polite' } },
+          sellOmakaseHeader(
+            charsById.get(running.advisorId)?.nameJa ?? '相談役',
+            running.reason,
+            running.advice,
+            charsById.get(running.advisorId),
           ),
-          h('span', { class: 'sell-value', text: `+${formatOkuShort(value)}` }),
-          button,
+          h('p', {
+            class: 'sell-omakase-progress',
+            text: runItems.length > 0 ? `残り ${runItems.length} 件を売却しています…` : '売却を進めています…',
+          }),
+          h('div', { class: 'sell-omakase-list' }, ...runItems.map((item) => sellOmakaseItemRow(item.propertyId, item.amount))),
+          runItems.length > 0
+            ? h(
+                'p',
+                { class: 'sell-omakase-total' },
+                h('span', { text: '残りの手取り' }),
+                h('strong', { text: formatSellAmount(runTotal) }),
+              )
+            : null,
+          h(
+            'div',
+            { class: 'sell-omakase-actions' },
+            stop,
+          ),
         ),
       );
+    } else if (owned.length > 0) {
+      const list = h('div', { class: 'sell-list' });
+      for (const propertyId of owned) {
+        const ref = propertiesById.get(propertyId);
+        if (!ref) continue;
+        const value = sellPrice(GAME_DATA, options.state, propertyId);
+        const button = h('button', {
+          class: 'btn btn-gold btn-small sell-button',
+          text: '売る',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              button.disabled = true;
+              button.textContent = '売却中…';
+              options.onSell(propertyId);
+            },
+          },
+        });
+        list.append(
+          h(
+            'div',
+            { class: 'sell-row' },
+            h('span', { class: 'sell-icon', text: INDUSTRY_ICON[ref.property.industry], attrs: { 'aria-hidden': 'true' } }),
+            h(
+              'span',
+              { class: 'sell-main' },
+              h('span', { class: 'sell-name', text: ref.property.name }),
+              h('span', { class: 'sell-meta muted', text: `${ref.city.nameJa} ・ 現在価格 ${formatOku(Math.round(currentPrice(GAME_DATA, options.state, propertyId)))}` }),
+            ),
+            h('span', { class: 'sell-value', text: `+${formatOkuShort(value)}` }),
+            button,
+          ),
+        );
+      }
+
+      if (advisor && options.onOmakaseConfirm) {
+        const slot = h('div', { class: 'sell-omakase-slot' });
+        const start = h('button', {
+          class: 'btn btn-ghost sell-omakase-start',
+          text: `${advisor.nameJa}に相談`,
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              const plan = buildSellPlan(GAME_DATA, options.state, player.id);
+              const advice = sellAdviceLine(advisor.id, plan.reason);
+              if (plan.items.length === 0 || !advice) return;
+              const confirmItems = plan.items.map((item) => ({ propertyId: item.propertyId, amount: item.amount }));
+              void Audio.playVoice(`char:${advisor.id}`, advice);
+              renderPreview(plan, advice, confirmItems);
+            },
+          },
+        });
+
+        const renderPreview = (
+          plan: ReturnType<typeof buildSellPlan>,
+          advice: string,
+          confirmItems: { propertyId: string; amount: number }[],
+        ): void => {
+          const confirm = h('button', {
+            class: 'btn btn-gold sell-omakase-confirm',
+            text: 'この内容で売る',
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                confirmed = true;
+                confirm.disabled = true;
+                back.disabled = true;
+                confirm.textContent = '売却しています…';
+                options.onOmakaseConfirm?.({
+                  advisorId: advisor.id,
+                  reason: plan.reason,
+                  advice,
+                  items: confirmItems,
+                });
+              },
+            },
+          });
+          const back = h('button', {
+            class: 'btn btn-ghost sell-omakase-back',
+            text: '手で選ぶ',
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                Audio.stopVoice('skip');
+                slot.replaceChildren(start);
+                start.focus();
+              },
+            },
+          });
+          const rows = plan.items.map((item) => sellOmakaseItemRow(item.propertyId, item.amount));
+          const total = plan.items.reduce((sum, item) => sum + item.amount, 0);
+          const lost = plan.lostMonopolies
+            .map((entry) => entry.cityName)
+            .filter((name, index, all) => all.indexOf(name) === index);
+          const panel = h(
+            'section',
+            { class: 'sell-omakase', attrs: { 'aria-live': 'polite' } },
+            sellOmakaseHeader(advisor.nameJa, plan.reason, advice, advisor),
+            h('div', { class: 'sell-omakase-list' }, ...rows),
+            h(
+              'p',
+              { class: 'sell-omakase-total' },
+              h('span', { text: '手取り合計' }),
+              h('strong', { text: formatSellAmount(total) }),
+            ),
+            plan.shortfallAfter > 0
+              ? h('p', {
+                  class: 'sell-omakase-warn',
+                  text: `全件売ってもあと ${formatSellAmount(plan.shortfallAfter)} の借金が残ります`,
+                })
+              : h('p', {
+                  class: 'sell-omakase-clear',
+                  text: `支払い後の現金 ${formatSellAmount(plan.cashAfter)}`,
+                }),
+            lost.length > 0
+              ? h('p', {
+                  class: 'sell-omakase-monopoly',
+                  text: `独占を手放す: ${lost.join('・')}（年間収益の目安 −${formatSellAmount(plan.annualIncomeLost)}）`,
+                })
+              : h('p', {
+                  class: 'sell-omakase-monopoly is-kept',
+                  text:
+                    plan.reason === 'protect_monopoly'
+                      ? `独占は残せます（年間収益の目安 −${formatSellAmount(plan.annualIncomeLost)}）`
+                      : `失う年間収益の目安 −${formatSellAmount(plan.annualIncomeLost)}`,
+                }),
+            h('div', { class: 'sell-omakase-actions' }, confirm, back),
+          );
+          slot.replaceChildren(panel);
+          const scroller = panel.closest('.modal-body');
+          if (scroller instanceof HTMLElement) scroller.scrollTop = 0;
+          confirm.focus({ preventScroll: true });
+        };
+
+        slot.append(start);
+        body.append(
+          h(
+            'div',
+            { class: 'sell-omakase-bar' },
+            slot,
+          ),
+          list,
+        );
+      } else {
+        if (!advisor) {
+          body.append(
+            h('p', {
+              class: 'sell-omakase-note',
+              text: `このキャラクターには、まだ相談相手がいません。いま相談できるのは${GAME_DATA.characters.length}人中${implementedSellAdvisorCount()}人です。下の一覧から売る物件を選んでください。`,
+            }),
+          );
+        }
+        body.append(list);
+      }
     }
-    body.append(list);
   } else {
     body.append(h('p', { class: 'muted center', text: `${displayPlayerName(player)} が支払いのため物件を売却しています…` }));
   }
@@ -776,5 +1043,8 @@ export function openSellDialog(options: SellOptions): ModalHandle | null {
       : `${displayPlayerName(player)} の支払いを物件の売却でまかないます`,
     className: 'sell-modal',
     dismissible: !options.canAct,
+    onClose: () => {
+      if (!confirmed) Audio.stopVoice('skip');
+    },
   });
 }

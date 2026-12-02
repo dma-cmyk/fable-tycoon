@@ -303,6 +303,22 @@ if (!isObjLike(endingTalk)) {
   }
 }
 
+// おまかせ売却の相談役（sellAdvice.json）。台詞は 4 分類 × 相談役で固定文。
+// 話者は相談役自身の char:<id>。表示する台詞と同じ出典を読むので字幕と声がずれない。
+const sellAdvice = await readJson('sellAdvice.json', null);
+if (isObjLike(sellAdvice) && isObjLike(sellAdvice.lines)) {
+  for (const [advisorId, reasons] of Object.entries(sellAdvice.lines)) {
+    const character = characterById.get(advisorId);
+    if (!character) {
+      collectionErrors.push({ voiceKey: `char:${advisorId}`, text: '', error: `unknown sell advisor "${advisorId}"` });
+      continue;
+    }
+    for (const text of Object.values(isObjLike(reasons) ? reasons : {})) {
+      addItem(['char'], `char:${advisorId}`, text, character.voice);
+    }
+  }
+}
+
 function inGroup(item, group) {
   return group === null || item.groups.has(group);
 }

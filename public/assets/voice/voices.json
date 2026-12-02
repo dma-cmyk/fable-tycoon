@@ -713,6 +713,13 @@
     "intonation": 1,
     "rev": 2
   },
+  "65229485": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
   "65256470": {
     "speaker": 9,
     "speed": 1,
@@ -918,6 +925,13 @@
     "intonation": 1,
     "rev": 2
   },
+  "84376689": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
   "84739693": {
     "speaker": 67,
     "speed": 1,
@@ -940,6 +954,13 @@
     "rev": 2
   },
   "86795788": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "87149477": {
     "speaker": 46,
     "speed": 1,
     "pitch": 0,
@@ -53903,6 +53924,798 @@
     "rev": 2
   },
   "de7a50e1": {
+    "speaker": 51,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "6b5798e5": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "80d8e8f0": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4c483253": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "ba9f5054": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "61031a05": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "357beea9": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "5f8fe4e4": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9c7dd937": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2,
+    "dict": "木の実=キノミ/1"
+  },
+  "c54259db": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "f32ed1b3": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "f3fb55d9": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "977c8ba6": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "2767643a": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "2be2a232": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "be7a8e92": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9e9de3f6": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "e44eaf7a": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "f0bb32e2": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "a267d62a": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "707818be": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d3157565": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d08c2af1": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "fb083cfe": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "584452bb": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "f4e91f6f": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "36d2c123": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "0de7da1b": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "3e8900f1": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "7dcc96b1": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d5d3c44b": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "99ac1c19": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "7c504341": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "ef7373c6": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9671f226": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "2d4f6008": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "352869b0": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "45cf6382": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9f065e03": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "98dc8181": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "cc36547f": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "0da6a004": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "b2c09f41": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "b2dba180": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "04d316ae": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "21a11597": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "0a16e2ab": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "212c17a4": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "eafbf826": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9d4c0a55": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "348f8173": {
+    "speaker": 25,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9742c33d": {
+    "speaker": 25,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d0611c2f": {
+    "speaker": 25,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "ddc017f8": {
+    "speaker": 25,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "8ef7c496": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "e35c766c": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "33f5c10d": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4e753821": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "8aa65ca0": {
+    "speaker": 87,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "907c537b": {
+    "speaker": 87,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "fe880298": {
+    "speaker": 87,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "fb45f5bf": {
+    "speaker": 87,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "b39beabf": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "32bb821a": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "949edc30": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "11e2b1c3": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "681a0460": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "50eb485d": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "6f5176c4": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "40bf9032": {
+    "speaker": 9,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d009426b": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "fdc3d536": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "6651d321": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d36fb0ea": {
+    "speaker": 88,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4d102094": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "2207399a": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "3ee9f265": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "a4696987": {
+    "speaker": 67,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "ccb7c6c6": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "bb650f6a": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4fe50b06": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "70656a09": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "26c71b18": {
+    "speaker": 23,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "48fc829d": {
+    "speaker": 23,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "2c7b93b7": {
+    "speaker": 23,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "5d5a7b7d": {
+    "speaker": 23,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "485ad8fe": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "895bd226": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "71892dfd": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "1a293565": {
+    "speaker": 65,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "5d2e7da1": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "f8027311": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "a706a24c": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "5cefba4a": {
+    "speaker": 27,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "074c876f": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "fa335a95": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "6e7890b6": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4e2f0a74": {
+    "speaker": 103,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "c447def3": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "d4fc1507": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "3e8211c8": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "f37b59d5": {
+    "speaker": 46,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "2c8b7334": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "b8cddb5e": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "88ebeef7": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4cd63b45": {
+    "speaker": 24,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "4e8baf51": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "1f3168f6": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "9a215c63": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "5f809f1f": {
+    "speaker": 106,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "50fe5839": {
+    "speaker": 51,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "74e6e930": {
+    "speaker": 51,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "148ade21": {
+    "speaker": 51,
+    "speed": 1,
+    "pitch": 0,
+    "intonation": 1,
+    "rev": 2
+  },
+  "73ec2a76": {
     "speaker": 51,
     "speed": 1,
     "pitch": 0,

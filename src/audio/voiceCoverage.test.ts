@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GAME_DATA } from '../data/index';
+import sellAdviceData from '../data/sellAdvice.json';
 import { actorOf, createGame, cpuDecide, step } from '../core/engine';
 import { buildEndingTalk, ENDING_TALK } from '../core/endingTalk';
 import { allEventSpeechTexts, EVENT_SPEECH_TABLES } from '../core/eventSpeech';
@@ -78,6 +79,12 @@ function collectDataTexts(): { voiceKey: string; text: string; from: string }[] 
       for (const character of GAME_DATA.characters) {
         add(`char:${character.id}`, emote.hitLines[character.id] ?? emote.hitLines.default, `emoteHit:${emote.id}`);
       }
+    }
+  }
+
+  for (const [advisorId, lines] of Object.entries(sellAdviceData.lines)) {
+    for (const [reason, text] of Object.entries(lines)) {
+      add(`char:${advisorId}`, text, `sellAdvice.${advisorId}.${reason}`);
     }
   }
 

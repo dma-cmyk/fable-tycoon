@@ -3,6 +3,8 @@ import { cardNarrationFor, destination as destinationNarration, errandNarration,
 import { cardHandNote, cardUseBlockReason, isAutoCard } from '../../core/cardRules';
 import { piperMessageNarration } from '../../core/eventSpeech';
 import {  actorOf, annualIncome, distance, netWorth, type PublicState } from '../../core/engine';
+import { sellPrice } from '../../core/economy';
+import { saleUpdateDiverged, type SellReason } from '../../core/sellAdvice';
 import { REALMS } from '../../core/realm';
 import { wrapDx } from '../../core/geo';
 import type {Action, Fx, GameEventDef, MoveOption, RealmId, SpeakerRef} from '../../core/types';
@@ -100,6 +102,8 @@ import {
   openCardTargetDialog,
   openDiscardDialog,
   openSellDialog,
+  type SellOmakaseConfirm,
+  type SellOmakaseRun,
 } from '../components/phaseDialogs';
 import { openPlayerMenu, openPlayerRoster, type PlayerView } from '../components/playerMenu';
 import { playEmoteVoice, resolveEmoteLines } from '../components/emotePlayback';
@@ -165,6 +169,22 @@ interface TransientModal {
   kind: TransientKind;
   cardId: string | null;
   handle: ModalHandle;
+}
+
+/** 確認済みのおまかせ売却。1 件ずつ送り、次の状態更新を待ってから次を送る。 */
+interface SellQueue {
+  playerId: number;
+  advisorId: string;
+  reason: SellReason;
+  advice: string;
+  items: { propertyId: string; amount: number }[];
+  index: number;
+  /** 直前に送った物件。状態更新で所有が外れるまで次を送らない。 */
+  lastSentPropertyId: string | null;
+  /** 直前に送ったときの seq。受理済みの状態更新より前には進めない。 */
+  lastSentSeq: number;
+  /** 直前の売却で予想される現金。代行などでずれたら列を捨てる。 */
+  expectedCashAfter: number | null;
 }
 
 const ERROR_JA: Record<string, string> = {
@@ -248,6 +268,7 @@ export class GameScreen implements ScreenHandle {
   private citySheetCityId: string | null = null;
   private citySheetBuyMode = false;
   private transient: TransientModal | null = null;
+  private sellQueue: SellQueue | null = null;
   private yearEnd: YearEndHandle | null = null;
   private shop: ShopHandle | null = null;
   private bulkBuyCityId: string | null = null;
@@ -1093,6 +1114,7 @@ export class GameScreen implements ScreenHandle {
           if (!this.flushPendingEventChoice() && !this.flushPendingPhaseEnd()) {
             this.updateAutoDialogs();
             this.advanceBulkBuy();
+            this.advanceSellQueue();
             // A single buy is finished once its whole fx batch (dice-of-cash, buy, speech,
             // voice) has played; a bulk keeps the lock until its queue drains.
             if (this.purchase?.kind === 'single') this.finishPurchase();
@@ -1331,6 +1353,7 @@ export class GameScreen implements ScreenHandle {
     this.destroyed = true;
     window.removeEventListener('popstate', this.onBrowserBack);
     this.resolveHandoff();
+    this.sellQueue = null;
     this.pendingPhaseEnd = null;
     this.pendingEventChoice = null;
     this.fxPlayer.destroy();
@@ -1476,6 +1499,7 @@ export class GameScreen implements ScreenHandle {
     this.seq = 0;
     this.latestDeadline = null;
     this.actionPending = false;
+    this.sellQueue = null;
     this.pendingPhaseEnd = null;
     this.pendingEventChoice = null;
     this.pendingEventChoiceEventId = null;
@@ -1513,6 +1537,7 @@ export class GameScreen implements ScreenHandle {
     this.finalYearBanner = null;
     this.cancelRoulette();
     this.resolveHandoff();
+    this.sellQueue = null;
     this.pendingPhaseEnd = null;
     // Cancel in-flight move/warp animations BEFORE fxPlayer.reset() so snapshot adoption
     // never leaves an old animation running (even when its endpoint matches the snapshot).
@@ -1615,6 +1640,7 @@ export class GameScreen implements ScreenHandle {
         if (gen < this.latestGen) break;
         if (gen > this.latestGen) this.beginGeneration(gen);
         if (gen === this.latestGen && msg.seq <= this.latestSeq) break;
+        this.noteAuthoritativeUpdate(msg);
         this.latestGen = gen;
         this.latestSeq = msg.seq;
         if (this.session.mode === 'online') {
@@ -1707,6 +1733,7 @@ export class GameScreen implements ScreenHandle {
 
   private onServerError(code: string, message: string): void {
     this.actionPending = false;
+    this.sellQueue = null;
     this.pendingPhaseEnd = null;
     // A rejected purchase (insufficient cash, stale, illegal) must release the sheet lock and
     // stop a bulk sequence instead of leaving the controls dead.
@@ -3299,8 +3326,146 @@ export class GameScreen implements ScreenHandle {
         canAct,
         isSelf: this.myPlayerIds().includes(state.current),
         onSell: (propertyId) => this.sendAction({ t: 'sell', propertyId }),
+        onOmakaseConfirm: (plan) => this.startSellQueue(plan),
+        onOmakaseStop: () => this.stopSellQueue(),
+        omakaseRun: this.omakaseRunForDialog(),
       });
       if (handle) this.transient = { kind: 'sell', cardId: null, handle };
+    }
+  }
+
+  // ---------------------------------------------------------------- omakase sell
+
+  private startSellQueue(plan: SellOmakaseConfirm): void {
+    const state = this.state;
+    if (!state || state.phase.t !== 'sell' || plan.items.length === 0) return;
+    if (!this.myPlayerIds().includes(state.current)) return;
+    this.sellQueue = {
+      playerId: state.current,
+      advisorId: plan.advisorId,
+      reason: plan.reason,
+      advice: plan.advice,
+      items: [...plan.items],
+      index: 0,
+      lastSentPropertyId: null,
+      lastSentSeq: -1,
+      expectedCashAfter: null,
+    };
+    this.advanceSellQueue();
+  }
+
+  private omakaseRunForDialog(): SellOmakaseRun | null {
+    const queue = this.sellQueue;
+    if (!queue) return null;
+    return {
+      advisorId: queue.advisorId,
+      reason: queue.reason,
+      advice: queue.advice,
+      remaining: queue.items.slice(queue.index),
+    };
+  }
+
+  private stopSellQueue(): void {
+    if (!this.sellQueue) return;
+    this.sellQueue = null;
+    this.app.toasts.show('おまかせ売却を止めました。残りは手で選べます。', 'info', 2800);
+    this.closeTransientDialog();
+    this.updateAutoDialogs();
+  }
+
+  /**
+   * 確認した計画を 1 件ずつ送る。毎回、権限・局面・所有者・見積額を検査し、
+   * 前の送信が状態に反映され、演出が終わるまで次を送らない。
+   */
+  private advanceSellQueue(): void {
+    const queue = this.sellQueue;
+    if (!queue) return;
+    const state = this.state;
+    if (!state || state.phase.t !== 'sell' || state.current !== queue.playerId) {
+      this.sellQueue = null;
+      return;
+    }
+    const player = state.players[queue.playerId];
+    if (!player || player.cash >= 0) {
+      this.sellQueue = null;
+      return;
+    }
+    if (this.appliedGen !== this.latestGen) {
+      this.sellQueue = null;
+      return;
+    }
+    // 直前の売却がまだ状態に反映されていない（または受理されていない）なら待つ。
+    if (queue.lastSentPropertyId !== null) {
+      if (state.owner[queue.lastSentPropertyId] === queue.playerId) return;
+      if (this.appliedSeq <= queue.lastSentSeq) return;
+    }
+    if (!this.interactiveNow()) return;
+    const item = queue.items[queue.index];
+    if (!item) {
+      this.sellQueue = null;
+      return;
+    }
+    if (state.owner[item.propertyId] !== queue.playerId) {
+      this.sellQueue = null;
+      return;
+    }
+    const current = sellPrice(GAME_DATA, state, item.propertyId);
+    if (Math.abs(current - item.amount) > 1e-9 * Math.max(1, Math.abs(item.amount))) {
+      this.sellQueue = null;
+      this.app.toasts.show('価格が変わったため、おまかせ売却を止めました。もう一度確認してください。', 'warn', 3600);
+      return;
+    }
+    const previous = {
+      propertyId: queue.lastSentPropertyId,
+      seq: queue.lastSentSeq,
+      cash: queue.expectedCashAfter,
+    };
+    const baseSeq = this.seq;
+    // ローカル対戦では send が同期的に状態更新を返すことがある。送信前に期待値を
+    // 置いてから送り、自分の売却の更新を「代行」と誤認しないようにする。
+    queue.index += 1;
+    queue.lastSentPropertyId = item.propertyId;
+    queue.lastSentSeq = baseSeq;
+    queue.expectedCashAfter = player.cash + item.amount;
+    if (!this.sendAction({ t: 'sell', propertyId: item.propertyId })) {
+      if (this.sellQueue === queue) {
+        queue.index -= 1;
+        queue.lastSentPropertyId = previous.propertyId;
+        queue.lastSentSeq = previous.seq;
+        queue.expectedCashAfter = previous.cash;
+      }
+      if (this.appliedGen !== this.latestGen) this.sellQueue = null;
+      return;
+    }
+  }
+
+  /**
+   * 自分の送信によらない更新（ホストの時間切れ代行・別の売却など）を検知したら列を捨てる。
+   * 送った売却が状態に反映されていない、現金が予想と違う、別の sell が混ざっている、
+   * のいずれでも、確認なしに次の 1 件を送らない。
+   */
+  private noteAuthoritativeUpdate(msg: Extract<ServerMsg, { t: 'update' }>): void {
+    const queue = this.sellQueue;
+    if (!queue || queue.lastSentPropertyId === null) return;
+    if (msg.seq <= queue.lastSentSeq) return;
+    const diverged =
+      queue.expectedCashAfter === null ||
+      saleUpdateDiverged(
+        {
+          playerId: queue.playerId,
+          propertyId: queue.lastSentPropertyId,
+          expectedCashAfter: queue.expectedCashAfter,
+        },
+        msg.state,
+        msg.fx,
+      );
+    if (diverged) {
+      this.sellQueue = null;
+      this.app.toasts.show(
+        '状況が変わったため、おまかせ売却を止めました。残りは手で選べます。',
+        'warn',
+        3800,
+      );
     }
   }
 
@@ -3477,17 +3642,18 @@ export class GameScreen implements ScreenHandle {
 
   // ---------------------------------------------------------------- turn / actions
 
-  private sendAction(action: Action): void {
-    if (!this.state || this.actionPending || this.fxBusy) return;
+  private sendAction(action: Action): boolean {
+    if (!this.state || this.actionPending || this.fxBusy) return false;
     if (this.appliedGen !== this.latestGen) {
       this.session.requestResync?.();
       this.app.toasts.show('最新の盤面を同期しています…', 'info', 2500);
-      return;
+      return false;
     }
     this.actionPending = true;
     this.armPendingTimer();
     this.updateHud();
     this.session.send({ t: 'action', seq: this.seq, action });
+    return true;
   }
 
   private advanceBulkBuy(): void {
