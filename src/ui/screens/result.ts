@@ -29,6 +29,8 @@ export interface ResultScreenOptions {
   onEditorial?: () => void;
   onTitle: () => void;
   onRematch: () => void;
+  /** 特別号の再挑戦など、結果画面の再戦ボタンの文言。 */
+  rematchLabel?: string;
   /** この端末の記録（資産推移の年表）。 */
   log?: AssetHistoryLog | null;
   localSeats?: readonly number[];
@@ -146,7 +148,7 @@ export class ResultScreen {
         on: { click: () => options.onRematch() },
       },
       options.mode === 'online' ? uiIcon('globe', '🌐', 'btn-icon') : null,
-      options.mode === 'online' ? '別のルームへ' : 'もう一度',
+      options.rematchLabel ?? (options.mode === 'online' ? '別のルームへ' : 'もう一度'),
     );
 
     const addendumBody = h('div', {
@@ -279,6 +281,86 @@ function renderResultAddendum(
     return;
   }
   if (data.note) host.append(h('p', { class: 'muted', text: data.note }));
+
+  if (data.scenario) {
+    const scenario = data.scenario;
+    const medalText =
+      scenario.medal === 'none'
+        ? '未達'
+        : scenario.medal === 'bronze'
+          ? '銅メダル'
+          : scenario.medal === 'silver'
+            ? '銀メダル'
+            : scenario.medal === 'gold'
+              ? '金メダル'
+              : 'プラチナメダル';
+    const bestText =
+      scenario.best === null
+        ? '初挑戦'
+        : scenario.updated
+          ? '自己最高を更新！'
+          : scenario.best === scenario.medal
+            ? '自己最高と同値'
+            : `自己最高は${scenario.best === 'bronze' ? '銅' : scenario.best === 'silver' ? '銀' : scenario.best === 'gold' ? '金' : 'プラチナ'}`;
+    host.append(
+      h(
+        'div',
+        { class: `result-addendum-row result-addendum-scenario is-${scenario.medal}` },
+        h('span', { class: 'result-addendum-label', text: `特別号「${scenario.name}」` }),
+        h('strong', { class: 'result-addendum-medal', text: medalText }),
+        h('span', { class: scenario.updated ? 'result-addendum-badge' : 'muted', text: bestText }),
+        h(
+          'span',
+          { class: 'result-addendum-evidence' },
+          ...scenario.evidence.map((entry) => h('span', { text: `${entry.label} ${entry.value}` })),
+        ),
+        h('span', {
+          class: 'muted result-addendum-scenario-note',
+          text: '通常の順位と特別号の等級は別ものです。',
+        }),
+        scenario.next ? h('span', { class: 'muted', text: `次は ${scenario.next}` }) : null,
+      ),
+    );
+  }
+
+  if (data.mastery) {
+    const mastery = data.mastery;
+    const levelUp =
+      mastery.level > mastery.previousLevel ? `（Lv.${mastery.previousLevel} から昇格）` : '';
+    host.append(
+      h(
+        'div',
+        { class: 'result-addendum-row result-addendum-mastery' },
+        h('span', { class: 'result-addendum-label', text: `名鑑 ${mastery.name}` }),
+        h('strong', { text: `Lv.${mastery.level}${levelUp}` }),
+        h('span', { class: mastery.gained > 0 ? 'result-addendum-badge' : 'muted', text: `+${mastery.gained}点（累計${mastery.points}点）` }),
+        mastery.newMarks.length > 0
+          ? h('span', { class: 'result-addendum-marks', text: `新しい印：${mastery.newMarks.join('・')}` })
+          : null,
+        h('span', {
+          class: 'muted',
+          text: mastery.voiceUnlocked ? '名鑑で勝利ボイスを聴けます。' : 'Lv.3 で勝利ボイスが開きます。',
+        }),
+      ),
+    );
+  }
+
+  if (data.passport) {
+    const passport = data.passport;
+    const gained = [...passport.newStamps];
+    if (passport.journeyNew) gained.push('一局三地域');
+    host.append(
+      h(
+        'div',
+        { class: 'result-addendum-row result-addendum-passport' },
+        h('span', { class: 'result-addendum-label', text: '旅券' }),
+        h('strong', { text: `${passport.stamps} / ${passport.total} 印` }),
+        gained.length > 0
+          ? h('span', { class: 'result-addendum-badge', text: `新しい印：${gained.join('・')}` })
+          : h('span', { class: 'muted', text: '新しい印はありません。' }),
+      ),
+    );
+  }
 
   if (data.theme) {
     host.append(

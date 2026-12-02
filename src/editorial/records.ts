@@ -435,6 +435,9 @@ export interface AddendumInput {
   newCities: { cityId: string; visit: boolean; monopoly: boolean }[];
   unavailable: boolean;
   note?: string;
+  mastery?: ResultAddendum['mastery'];
+  passport?: ResultAddendum['passport'];
+  scenario?: ResultAddendum['scenario'];
 }
 
 /** 保存が確定した内容だけで結果の追記を組む。 */
@@ -486,6 +489,9 @@ export function buildResultAddendum(input: AddendumInput): ResultAddendum {
     newArticles: articles,
     newCities: cities,
     nextGoal: nextGoal(input.snapshot, edition),
+    mastery: input.mastery ?? null,
+    passport: input.passport ?? null,
+    scenario: input.scenario ?? null,
   };
 }
 

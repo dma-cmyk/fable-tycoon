@@ -4,6 +4,7 @@
 // PC は一覧と詳細の2列、スマホは1列。詳細から戻ると絞り込みとスクロール位置を復元する。
 // 一覧では画像URLを組み立てず、詳細を開いた時だけ loading="lazy" で取る。
 
+import { Audio } from '../../audio/audio';
 import type { City, GameEventDef } from '../../core/types';
 import type { ModalHost, ToastHost } from '../dom';
 import { h, uiIcon } from '../dom';
@@ -25,14 +26,18 @@ import {
   type CityRealmFilter,
 } from '../../editorial/catalog';
 import { bestsByCondition, characterWins, conditionLabel, finishedEditions, recentEditions, titleStates } from '../../editorial/records';
+import { masteryRoster, MASTERY_THRESHOLDS } from '../../editorial/mastery';
+import { passportState, type PassportStamp } from '../../editorial/passport';
 import { BACKUP_MAX_BYTES } from '../../editorial/backup';
 import { THEMES } from '../../editorial/themes';
 import type { EditorialSnapshot } from '../../editorial/types';
 import type { EditorialService } from '../../editorial/recorder';
 import type { ScreenHandle } from './types';
-import { assetUrl, charsById, formatOku } from '../format';
+import { assetUrl, characterSprite, charsById, formatOku } from '../format';
+import { buildScenarioPane } from './scenarios';
 
-type Tab = 'news' | 'cities' | 'finance';
+type Tab = 'news' | 'cities' | 'finance' | 'mastery' | 'passport' | 'scenario';
+const TABS: Tab[] = ['news', 'cities', 'finance', 'mastery', 'passport', 'scenario'];
 
 interface TabView {
   selectedId: string | null;
@@ -55,15 +60,35 @@ interface FinanceFilter {
   characterId: string;
 }
 
+interface MasteryFilter {
+  status: 'all' | 'trained';
+}
+
 export interface EditorialScreenOptions {
   modal: ModalHost;
   toasts: ToastHost;
   service: EditorialService;
   onBack: () => void;
+  /** 特別号を開始する（ローカルの別ファクトリだけが起動できる）。 */
+  onScenarioStart?: (id: string) => void;
 }
 
-const TAB_LABEL: Record<Tab, string> = { news: '新聞', cities: '都市', finance: '決算・称号' };
-const TAB_ICON: Record<Tab, string> = { news: 'newspaper', cities: 'city', finance: 'chart' };
+const TAB_LABEL: Record<Tab, string> = {
+  news: '新聞',
+  cities: '都市',
+  finance: '決算',
+  mastery: '名鑑',
+  passport: '旅券',
+  scenario: '特別号',
+};
+const TAB_ICON: Record<Tab, string> = {
+  news: 'newspaper',
+  cities: 'city',
+  finance: 'chart',
+  mastery: 'book',
+  passport: 'ticket',
+  scenario: 'star',
+};
 
 function formatDateTime(ms: number | null | undefined): string {
   if (!ms) return '—';
@@ -81,16 +106,21 @@ export class EditorialScreen implements ScreenHandle {
   private readonly toasts: ToastHost;
   private readonly service: EditorialService;
   private readonly onBack: () => void;
+  private readonly onScenarioStart?: (id: string) => void;
   private readonly body: HTMLElement;
   private readonly tabButtons = new Map<Tab, HTMLButtonElement>();
   private readonly views: Record<Tab, TabView> = {
     news: { selectedId: null, scrollTop: 0, detailOpen: false },
     cities: { selectedId: null, scrollTop: 0, detailOpen: false },
     finance: { selectedId: null, scrollTop: 0, detailOpen: false },
+    mastery: { selectedId: null, scrollTop: 0, detailOpen: false },
+    passport: { selectedId: null, scrollTop: 0, detailOpen: false },
+    scenario: { selectedId: null, scrollTop: 0, detailOpen: false },
   };
   private readonly newsFilter: NewsFilter = { kind: 'all', status: 'all' };
   private readonly cityFilter: CityFilter = { realm: 'all', region: 'all', status: 'all' };
   private readonly financeFilter: FinanceFilter = { characterId: 'all' };
+  private readonly masteryFilter: MasteryFilter = { status: 'all' };
   private tab: Tab = 'news';
   /** スマホで一覧の代わりに地域ミニ地図を出す（PCでも同じ切替）。 */
   private cityMapOpen = false;
@@ -105,9 +135,10 @@ export class EditorialScreen implements ScreenHandle {
     this.toasts = options.toasts;
     this.service = options.service;
     this.onBack = options.onBack;
+    this.onScenarioStart = options.onScenarioStart;
 
     const tabs = h('div', { class: 'editorial-tabs', attrs: { role: 'tablist', 'aria-label': '編集部の面' } });
-    for (const tab of ['news', 'cities', 'finance'] as Tab[]) {
+    for (const tab of TABS) {
       const button = h(
         'button',
         {
@@ -229,7 +260,10 @@ export class EditorialScreen implements ScreenHandle {
     }
     if (this.tab === 'news') this.renderNews(keepPosition);
     else if (this.tab === 'cities') this.renderCities(keepPosition);
-    else this.renderFinance();
+    else if (this.tab === 'finance') this.renderFinance();
+    else if (this.tab === 'mastery') this.renderMastery(keepPosition);
+    else if (this.tab === 'passport') this.renderPassport();
+    else this.renderScenario();
   }
 
   private layout(sideTitle: string): { root: HTMLElement; list: HTMLElement; detail: HTMLElement } {
@@ -724,6 +758,288 @@ export class EditorialScreen implements ScreenHandle {
     this.body.append(root);
   }
 
+  // ---------------------------------------------------------------- mastery
+
+  private renderMastery(keepPosition: boolean): void {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    const roster = masteryRoster(finishedEditions(snapshot));
+    const filtered = this.masteryFilter.status === 'trained' ? roster.filter((entry) => entry.points > 0) : roster;
+    const trained = roster.filter((entry) => entry.points > 0).length;
+    const level3 = roster.filter((entry) => entry.level >= 3).length;
+    const level5 = roster.filter((entry) => entry.level >= 5).length;
+    const { root, list, detail } = this.layout('名鑑の一覧');
+    list.append(
+      this.progressBlock(
+        '名鑑に載ったキャラクター',
+        trained,
+        roster.length,
+        `Lv3以上 ${level3}人 ・ Lv5 ${level5}人。通常CPU戦の完走だけで加点します。`,
+      ),
+      h(
+        'div',
+        { class: 'editorial-filters' },
+        this.select('状態', this.masteryFilter.status, [
+          ['all', '全60人'],
+          ['trained', '記録あり'],
+        ], (value) => {
+          this.masteryFilter.status = value as MasteryFilter['status'];
+          this.view().selectedId = null;
+          this.view().detailOpen = false;
+          this.render(true);
+        }),
+      ),
+    );
+    const listHost = h('div', { class: 'editorial-rows' });
+    for (const entry of filtered) {
+      const character = charsById.get(entry.characterId);
+      const button = h(
+        'button',
+        {
+          class: `editorial-row editorial-mastery-row ${entry.points > 0 ? 'is-trained' : 'is-untrained'}`,
+          attrs: { type: 'button', 'data-id': entry.characterId },
+          on: { click: () => this.openDetail(entry.characterId) },
+        },
+        h(
+          'span',
+          { class: 'editorial-row-main' },
+          h('span', { class: 'editorial-row-title', text: entry.name }),
+          h('span', {
+            class: 'editorial-row-sub',
+            text: `${character?.originRegion ?? ''} ・ ${entry.completions}完走 ・ ${entry.skillRuns}回 技成功 ・ ${entry.strongWins}勝（全員Lv2以上）`,
+          }),
+        ),
+        h(
+          'span',
+          { class: 'editorial-mastery-marks' },
+          h('strong', { class: `mastery-level lv-${entry.level}`, text: `Lv${entry.level}` }),
+          entry.marks.length > 0 ? h('span', { class: 'muted', text: entry.marks.join('・') }) : h('span', { class: 'muted', text: '未挑戦' }),
+        ),
+      );
+      if (this.view().selectedId === entry.characterId) button.classList.add('is-selected');
+      listHost.append(button);
+    }
+    if (listHost.childElementCount === 0) {
+      listHost.append(h('p', { class: 'editorial-empty muted', text: '記録のあるキャラクターがまだいません。' }));
+    }
+    list.append(listHost);
+    detail.append(this.buildDetail());
+    this.body.append(root);
+    this.afterRender(keepPosition);
+  }
+
+  private masteryDetail(characterId: string): HTMLElement {
+    const snapshot = this.snapshot;
+    if (!snapshot) return h('p', { class: 'muted', text: '記録を読み込んでいません。' });
+    const entry = masteryRoster(finishedEditions(snapshot)).find((row) => row.characterId === characterId);
+    const character = charsById.get(characterId);
+    const wrap = h('article', { class: 'editorial-mastery-detail' });
+    if (!entry) return h('p', { class: 'muted', text: 'キャラクターの記録がありません。' });
+    wrap.append(
+      h(
+        'div',
+        { class: 'editorial-mastery-head' },
+        character
+          ? h('img', {
+              class: 'editorial-mastery-portrait',
+              attrs: { src: characterSprite(character), alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' },
+            })
+          : null,
+        h(
+          'div',
+          {},
+          h('p', { class: 'editorial-kicker', text: `${character?.originRegion ?? ''} ・ ${character?.origin ?? ''}` }),
+          h('h2', { class: 'editorial-detail-title', text: entry.name }),
+          h('p', { class: `mastery-level lv-${entry.level}`, text: `Lv.${entry.level} ・ 累計${entry.points}点` }),
+          entry.title ? h('p', { class: 'editorial-mastery-title', text: entry.title }) : null,
+        ),
+      ),
+    );
+
+    const nextAt = entry.nextAt;
+    const threshold = MASTERY_THRESHOLDS[Math.max(0, entry.level - 1)] ?? 0;
+    const ratio = nextAt === null ? 1 : Math.max(0, Math.min(1, (entry.points - threshold) / (nextAt - threshold)));
+    wrap.append(
+      h(
+        'div',
+        { class: 'editorial-progress editorial-mastery-progress' },
+        h(
+          'div',
+          { class: 'editorial-progress-head' },
+          h('strong', { text: nextAt === null ? '最高位' : '次のLvまで' }),
+          h('span', { text: nextAt === null ? `${entry.points}点` : `${entry.points} / ${nextAt}点` }),
+        ),
+        h(
+          'div',
+          { class: 'editorial-progress-bar', attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(nextAt ?? entry.points), 'aria-valuenow': String(entry.points) } },
+          h('span', { attrs: { style: `width:${(ratio * 100).toFixed(1)}%` } }),
+        ),
+      ),
+    );
+
+    const marks = h('div', { class: 'editorial-mastery-badges' });
+    for (const mark of ['初主演', '得意演目', '看板役'] as const) {
+      const has = entry.marks.includes(mark);
+      marks.append(
+        h('span', {
+          class: has ? 'editorial-mastery-badge is-earned' : 'editorial-mastery-badge is-locked',
+          text: `${has ? '✓' : '−'} ${mark}`,
+        }),
+      );
+    }
+    wrap.append(marks);
+
+    wrap.append(
+      h(
+        'div',
+        { class: 'editorial-mastery-stats' },
+        h('p', {}, h('span', { class: 'muted', text: '完走 ' }), h('strong', { text: `${entry.completions}局` })),
+        h('p', {}, h('span', { class: 'muted', text: '固有技の成功 ' }), h('strong', { text: `${entry.skillRuns}回` })),
+        h('p', {}, h('span', { class: 'muted', text: '全員Lv2以上の優勝 ' }), h('strong', { text: `${entry.strongWins}回` })),
+      ),
+    );
+
+    const voiceButton = h(
+      'button',
+      {
+        class: 'btn btn-ghost editorial-mastery-voice',
+        attrs: { type: 'button', disabled: entry.voiceUnlocked ? undefined : 'disabled' },
+        on: {
+          click: () => {
+            if (character && entry.voiceUnlocked) void Audio.playVoice(`char:${character.id}`, character.lines.win);
+          },
+        },
+      },
+      uiIcon('speaker', '', 'btn-icon'),
+      entry.voiceUnlocked ? '勝利ボイスを聴く' : 'Lv.3 で勝利ボイスが開く',
+    );
+    wrap.append(voiceButton);
+    wrap.append(
+      h('p', {
+        class: 'muted editorial-mastery-note',
+        text: '名鑑印は飾りです。能力・資金・抽選・CPUの判断は一切変わりません。ボイスは既存の勝利ボイスを、この画面で押したときだけ再生します。',
+      }),
+    );
+    return wrap;
+  }
+
+  // ---------------------------------------------------------------- passport
+
+  private renderPassport(): void {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    const state = passportState(snapshot);
+    const root = h('div', { class: 'passport-pane' });
+    root.append(
+      h(
+        'div',
+        { class: 'passport-head panel' },
+        h('h2', { class: 'section-title' }, uiIcon('ticket', '', 'section-icon'), '世界支局の旅券'),
+        h('p', { class: 'passport-progress', text: `${state.achieved} / ${state.total} 印` }),
+        h('p', {
+          class: 'muted',
+          text: '地上11地域と異世界3世界は、それぞれ1駅に到着すると1印。同じ地域の別都市では増えません。到着の記録は第1段階の都市図鑑と同じです。',
+        }),
+      ),
+    );
+    const book = h('div', { class: 'passport-book' });
+    const worldPage = h('section', { class: 'passport-page panel' });
+    worldPage.append(
+      h('h3', { class: 'passport-page-title', text: `地上 11地域 ・ ${state.worldAchieved} / 11` }),
+      h(
+        'div',
+        { class: 'passport-stamps' },
+        ...state.stamps
+          .filter((stamp) => stamp.kind === 'region')
+          .map((stamp) => this.passportStamp(stamp, 'region')),
+      ),
+    );
+    const realmPage = h('section', { class: 'passport-page panel' });
+    realmPage.append(
+      h('h3', { class: 'passport-page-title', text: `異世界 3世界 ・ ${state.realmAchieved} / 3` }),
+      h(
+        'div',
+        { class: 'passport-stamps' },
+        ...state.stamps
+          .filter((stamp) => stamp.kind === 'realm')
+          .map((stamp) => this.passportStamp(stamp, 'realm')),
+      ),
+      h('h3', { class: 'passport-page-title', text: '一筆書き遠征' }),
+      h(
+        'div',
+        { class: `passport-stamp passport-journey ${state.journey ? 'is-earned' : 'is-locked'}` },
+        h('span', { class: 'passport-stamp-mark', text: state.journey ? '✓' : '−' }),
+        h('span', { class: 'passport-stamp-main' },
+          h('strong', { text: '一局三地域' }),
+          h('span', { class: 'passport-stamp-sub', text: '同じ通常CPU戦の連続プレイ区間で地上3地域に到着' }),
+        ),
+        h('span', { class: 'passport-stamp-state', text: state.journey ? '到達' : '未到達' }),
+      ),
+      h('p', {
+        class: 'muted passport-note',
+        text: '「一局三地域」は1局の連続プレイ区間だけを数えます。セーブ再開・巻戻し・別タブ・オンライン・特別号は合算しません。',
+      }),
+    );
+    book.append(worldPage, realmPage);
+    root.append(book);
+    this.body.append(root);
+  }
+
+  private passportStamp(stamp: PassportStamp, kind: 'region' | 'realm'): HTMLElement {
+    const button = h(
+      'button',
+      {
+        class: `passport-stamp ${stamp.achieved ? 'is-earned' : 'is-locked'}`,
+        attrs: {
+          type: 'button',
+          disabled: stamp.achieved ? undefined : 'disabled',
+          'aria-label': `${stamp.label} ${stamp.achieved ? '到達済み' : '未到達'}。都市の記録を見る`,
+        },
+        on: {
+          click: () => {
+            if (kind === 'region') {
+              this.cityFilter.realm = 'world';
+              this.cityFilter.region = stamp.id.slice('region:'.length);
+            } else {
+              this.cityFilter.realm = stamp.id.slice('realm:'.length) as CityRealmFilter;
+              this.cityFilter.region = 'all';
+            }
+            this.cityFilter.status = 'visited';
+            this.view().selectedId = null;
+            this.view().detailOpen = false;
+            this.switchTab('cities');
+          },
+        },
+      },
+      h('span', { class: 'passport-stamp-mark', text: stamp.achieved ? '✓' : '−' }),
+      h(
+        'span',
+        { class: 'passport-stamp-main' },
+        h('strong', { text: stamp.label }),
+        h('span', {
+          class: 'passport-stamp-sub',
+          text: stamp.achieved ? `${stamp.cities}都市 ・ ${formatYearMonth(stamp.firstAt ?? undefined)}` : '未踏',
+        }),
+      ),
+      h('span', { class: 'passport-stamp-state', text: stamp.achieved ? '到達' : '未踏' }),
+    );
+    return button;
+  }
+
+  // ---------------------------------------------------------------- scenario
+
+  private renderScenario(): void {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    this.body.append(
+      buildScenarioPane({
+        snapshot,
+        modal: this.modal,
+        onStart: (id) => this.onScenarioStart?.(id),
+      }),
+    );
+  }
+
   // ---------------------------------------------------------------- detail
 
   private openDetail(id: string): void {
@@ -771,7 +1087,13 @@ export class EditorialScreen implements ScreenHandle {
     );
     if (!id || !this.snapshot) {
       wrap.append(
-        h('p', { class: 'editorial-empty muted', text: '一覧から記事・都市を選ぶと、ここに詳細が出ます。' }),
+        h('p', {
+          class: 'editorial-empty muted',
+          text:
+            this.tab === 'mastery'
+              ? '一覧からキャラクターを選ぶと、名鑑の詳細が出ます。'
+              : '一覧から記事・都市を選ぶと、ここに詳細が出ます。',
+        }),
       );
       return wrap;
     }
@@ -781,6 +1103,8 @@ export class EditorialScreen implements ScreenHandle {
       wrap.append(this.articleDetail(entry.event));
     } else if (this.tab === 'cities') {
       wrap.append(this.cityDetail(id));
+    } else if (this.tab === 'mastery') {
+      wrap.append(this.masteryDetail(id));
     } else {
       wrap.append(h('p', { class: 'editorial-empty muted', text: '一覧から選べます。' }));
     }
@@ -978,8 +1302,14 @@ export class EditorialScreen implements ScreenHandle {
           anchor.click();
           anchor.remove();
           URL.revokeObjectURL(url);
-          const rows = JSON.parse(text) as { clippings?: unknown[]; cities?: unknown[]; editions?: unknown[] };
-          status.textContent = `書き出しました（記事 ${rows.clippings?.length ?? 0}・都市 ${rows.cities?.length ?? 0}・決算 ${rows.editions?.length ?? 0}）。`;
+          const rows = JSON.parse(text) as {
+            clippings?: unknown[];
+            cities?: unknown[];
+            editions?: unknown[];
+            journeyBadges?: unknown[];
+            scenarioResults?: unknown[];
+          };
+          status.textContent = `書き出しました（記事 ${rows.clippings?.length ?? 0}・都市 ${rows.cities?.length ?? 0}・決算 ${rows.editions?.length ?? 0}・旅券印 ${rows.journeyBadges?.length ?? 0}・特別号 ${rows.scenarioResults?.length ?? 0}）。`;
           exportButton.disabled = false;
         })
         .catch((error: unknown) => {
@@ -1049,8 +1379,8 @@ export class EditorialScreen implements ScreenHandle {
           const report = result.preview;
           pending = { text, size: file.size };
           status.textContent =
-            `追加：記事 ${report.addedArticles}件・都市 ${report.addedCities}件（訪問 ${report.addedVisits}・王冠 ${report.addedMonopolies}）・決算 ${report.addedEditions}局。` +
-            ` 重複：記事 ${report.sharedArticles}件・決算 ${report.keptEditions}局は既存を優先します。`;
+            `追加：記事 ${report.addedArticles}件・都市 ${report.addedCities}件（訪問 ${report.addedVisits}・王冠 ${report.addedMonopolies}）・決算 ${report.addedEditions}局・旅券印 ${report.addedJourneyBadges}件・特別号 ${report.addedScenarioResults}件。` +
+            ` 重複：記事 ${report.sharedArticles}件・決算 ${report.keptEditions}局・特別号 ${report.keptScenarioResults}件は既存を優先します。`;
           confirmButton.hidden = false;
           confirmButton.disabled = false;
         })
@@ -1064,11 +1394,11 @@ export class EditorialScreen implements ScreenHandle {
       'div',
       { class: 'editorial-backup modal-copy' },
       h('p', {
-        text: `今の記録：記事 ${snapshot?.clippings.length ?? 0}件・都市 ${snapshot?.cities.length ?? 0}件・完了した決算 ${completed}局。`,
+        text: `今の記録：記事 ${snapshot?.clippings.length ?? 0}件・都市 ${snapshot?.cities.length ?? 0}件・完了した決算 ${completed}局・旅券印 ${snapshot?.journeyBadges.length ?? 0}件・特別号 ${snapshot?.scenarioResults.length ?? 0}件。`,
       }),
       h('p', {
         class: 'muted',
-        text: 'このファイルは対局のセーブデータとは別です。完了した決算・収録した記事・都市の印だけを運びます。進行中の対局は入りません。',
+        text: 'このファイルは対局のセーブデータとは別です。完了した決算・収録した記事・都市の印・旅券の記念印・特別号の最高等級だけを運びます。進行中の対局は入りません。',
       }),
       h('div', { class: 'editorial-backup-actions' }, exportButton, importButton, fileInput),
       status,

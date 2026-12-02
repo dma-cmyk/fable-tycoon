@@ -10,6 +10,8 @@ import type { ChatLine, ClientMsg, LobbyView, ServerMsg } from './protocol';
 import { ALLOWED_YEARS, PROTOCOL_VERSION } from './protocol';
 import { BOARD_VERSION } from './board-version';
 import type { ConnectionState, Session } from './session-types';
+import { scenarioById, type ScenarioDefinition } from '../scenario/definitions';
+import { scenarioConfigOf } from '../scenario/engine';
 import type { FxTempoLevel } from '../core/fxPacing';
 import type { NetDebugSnapshot } from './debug';
 import { CPU_MOVE_DELAY_MS, RoomController } from './room';
@@ -54,6 +56,8 @@ export interface LocalEditorialSessionInfo {
   createdAt: number;
   years: number;
   themeId?: string;
+  /** 特別号ならIDと定義の版。通常戦績・熟練度には入れない。 */
+  scenario?: { id: string; revision: number };
   players: PlayerSetup[];
   humanSeats: number[];
   seatToPlayer: (seat: number) => number | null;
@@ -159,6 +163,8 @@ function parseSave(raw: string): ParsedSave | null {
 export class LocalSession implements Session {
   readonly mode = 'local' as const;
   readonly roomId: string;
+  /** 特別号の挑戦中だけ入る（定義IDと版）。通常の対局では undefined。 */
+  readonly scenario?: { id: string; revision: number };
 
   private readonly controller: RoomController;
   private readonly connBySeat = new Map<number, string>();
@@ -182,9 +188,15 @@ export class LocalSession implements Session {
   private readonly saveMode: SaveMode;
   private readonly saveYears: number;
 
-  private constructor(controller: RoomController, humanSeats: number[], identity: SaveIdentity) {
+  private constructor(
+    controller: RoomController,
+    humanSeats: number[],
+    identity: SaveIdentity,
+    scenario?: { id: string; revision: number },
+  ) {
     this.controller = controller;
     this.roomId = controller.roomId;
+    this.scenario = scenario;
     this.humanSeatList = [...humanSeats];
     this.gameId = identity.gameId;
     this.saveCreatedAt = identity.createdAt;
@@ -209,6 +221,26 @@ export class LocalSession implements Session {
   }
 
   static create(setup: LocalSetup): LocalSession {
+    return LocalSession.start(setup, null);
+  }
+
+  /** ローカル特別号だけの入口。プレイヤー・年数・開始条件は定義表から構築する。 */
+  static createScenario(
+    scenario: ScenarioDefinition,
+    options: Pick<LocalSetup, 'editorial' | 'speed' | 'getSpeed' | 'getTempoLevel'> = {},
+  ): LocalSession {
+    return LocalSession.start(
+      {
+        players: scenarioConfigOf(scenario, GAME_DATA).players,
+        years: scenario.years,
+        seed: scenario.seed,
+        ...options,
+      },
+      scenario,
+    );
+  }
+
+  private static start(setup: LocalSetup, scenario: ScenarioDefinition | null): LocalSession {
     if (!Array.isArray(setup.players) || setup.players.length < 2 || setup.players.length > 4) {
       throw new Error('ローカル対戦は 2〜4 人で開始してください');
     }
@@ -238,6 +270,18 @@ export class LocalSession implements Session {
       ...localTimers(),
       randomInt: setup.seed === undefined ? randomIntFromCrypto : seededRandom(setup.seed),
       data: GAME_DATA,
+      ...(scenario
+        ? {
+            scenario: {
+              seed: scenario.seed,
+              setup: {
+                startCityId: scenario.startCityId,
+                startingCash: scenario.startingCash,
+                startingCards: scenario.startingCards,
+              },
+            },
+          }
+        : {}),
       send: (connId, msg) => sessionSink?.(msg, connId),
       broadcast: (msg) => sessionSink?.(msg, null),
     };
@@ -247,12 +291,17 @@ export class LocalSession implements Session {
     setup.players.forEach((player, index) => {
       if (!player.isCpu) humanSeats.push(index);
     });
-    const session = new LocalSession(controller, humanSeats, {
-      gameId: makeGameId(),
-      createdAt: Date.now(),
-      mode: humanSeats.length > 1 ? 'hotseat' : 'solo',
-      years: setup.years,
-    });
+    const session = new LocalSession(
+      controller,
+      humanSeats,
+      {
+        gameId: makeGameId(),
+        createdAt: Date.now(),
+        mode: humanSeats.length > 1 ? 'hotseat' : 'solo',
+        years: setup.years,
+      },
+      scenario ? { id: scenario.id, revision: scenario.revision } : undefined,
+    );
     sessionSink = (msg, connId) => {
       if (msg.t === 'welcome' && connId !== session.connBySeat.get(humanSeats[0] ?? 0)) return;
       session.onMessage(msg);
@@ -310,6 +359,7 @@ export class LocalSession implements Session {
           createdAt: session.saveCreatedAt,
           years: started.state.config.years,
           themeId: setup.themeId,
+          ...(scenario ? { scenario: { id: scenario.id, revision: scenario.revision } } : {}),
           players: setup.players,
           humanSeats: [...humanSeats],
           seatToPlayer: (seat) => controller.seatToPlayer(seat),
@@ -614,6 +664,8 @@ export class LocalSession implements Session {
 
   private persist(): void {
     if (this.disposed) return;
+    // 特別号は途中保存なし。通常の「つづきから」・自動セーブ・手動枠に一切書かない。
+    if (this.scenario) return;
     const state = this.controller.publicState();
     // Before the host starts, a lobby has no state worth resuming.
     if (!state) return;
@@ -629,7 +681,7 @@ export class LocalSession implements Session {
 
   /** Current room snapshot for the in-game save-slot picker. */
   captureLocal(): LocalSnapshot | null {
-    if (this.disposed) return null;
+    if (this.disposed || this.scenario) return null;
     return {
       room: this.controller.serialize(),
       state: this.controller.publicState(),
@@ -643,6 +695,7 @@ export class LocalSession implements Session {
 
   /** Write the live game into manual slot 1..5. */
   saveToSlot(slot: number, label: string): { ok: boolean; error?: string } {
+    if (this.scenario) return { ok: false, error: '特別号は途中保存できません。' };
     if (this.disposed) return { ok: false, error: 'ゲームが終了しています。' };
     const result = writeManualSave({
       slot,
@@ -673,6 +726,22 @@ export class LocalSession implements Session {
 export function createLocal(setup: LocalSetup): LocalSession {
   saveIssue = null;
   return LocalSession.create(setup);
+}
+
+export type ScenarioSessionOptions = Pick<
+  LocalSetup,
+  'editorial' | 'speed' | 'getSpeed' | 'getTempoLevel'
+>;
+
+/**
+ * CPU専用「特別号」の唯一の起動口。定義表にあるIDだけを解決し、人間1席＋固定CPU2席で
+ * 新品の対局を作る。途中保存・自動セーブ・通常の戦績は一切作らない。
+ */
+export function createScenarioLocal(id: string, options: ScenarioSessionOptions = {}): LocalSession {
+  const scenario = scenarioById(id);
+  if (!scenario) throw new Error('その特別号はありません。');
+  saveIssue = null;
+  return LocalSession.createScenario(scenario, options);
 }
 
 /** True when any solo/local save can be resumed (a slot, or the pre-slot legacy key). */

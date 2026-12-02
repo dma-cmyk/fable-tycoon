@@ -1,6 +1,6 @@
 import { Audio } from '../audio/audio';
 import type { LocalSetup } from '../net/local-session';
-import { createLocal, hasLocalSave, localSaveIssue, localSaveNotice, resumeLocal } from '../net/local-session';
+import { createLocal, createScenarioLocal, hasLocalSave, localSaveIssue, localSaveNotice, resumeLocal } from '../net/local-session';
 import { listSaves, migrateLegacySave, onSaveIssue } from '../net/saveStore';
 import {
   createOnlineRoom,
@@ -25,6 +25,8 @@ import { openSettingsDialog } from './components/settingsDialog';
 import { openHelpDialog } from './components/helpDialog';
 import { openCreditsDialog } from './components/creditsDialog';
 import { EditorialService } from '../editorial/recorder';
+import { masteryRoster } from '../editorial/mastery';
+import { finishedEditions } from '../editorial/records';
 import { EditorialScreen } from './screens/editorial';
 import { setServiceWorkerNotice } from './serviceWorker';
 import { installFullscreen } from './fullscreen';
@@ -147,6 +149,7 @@ export class App {
       toasts: this.toasts,
       service: this.editorial,
       onBack: () => this.showTitle(),
+      onScenarioStart: (id) => this.startScenario(id),
     });
     this.showScreen(screen);
   }
@@ -160,6 +163,13 @@ export class App {
       modal: this.modal,
       onBack: () => this.showTitle(),
       onStart: (config) => this.startLocal(config),
+      mastery: () =>
+        this.editorial.loadSnapshot().then((snapshot) => {
+          const marks = masteryRoster(finishedEditions(snapshot)).map(
+            (entry) => [entry.characterId, { level: entry.level, marks: entry.marks }] as const,
+          );
+          return new Map(marks);
+        }),
     });
     this.showScreen(setup);
   }
@@ -231,6 +241,24 @@ export class App {
     }
   }
 
+  /** タイトル → 編集部 → 特別号だけが呼ぶ。通常設定・セーブ・オンラインからは起動しない。 */
+  startScenario(id: string): void {
+    try {
+      this.closeSession();
+      const session = createScenarioLocal(id, {
+        editorial: this.editorial.localHook(),
+        getSpeed: () => effectiveFxSpeed(),
+        getTempoLevel: () => effectiveTempoLevel(),
+      });
+      // 通常戦の再戦設定を上書きしない。特別号の再挑戦は session.scenario から解決する。
+      this.lastLocalSetup = null;
+      this.session = session;
+      this.showGame(session);
+    } catch (error) {
+      this.toasts.show(error instanceof Error ? error.message : '特別号を開始できませんでした', 'bad', 4000);
+    }
+  }
+
   resumeLocalGame(saveId?: string): boolean {
     try {
       const session = resumeLocal({
@@ -280,12 +308,17 @@ export class App {
 
   /** ゲーム中の「セーブ」: write the live game into a manual slot. */
   openSavePicker(session: Session): void {
-    if (session.mode !== 'local' || !session.saveToSlot) return;
+    if (session.mode !== 'local' || session.scenario || !session.saveToSlot) return;
     openSavePicker({ modal: this.modal, toasts: this.toasts, session });
   }
 
   rematch(): void {
     const wasLocal = this.session?.mode === 'local';
+    const scenario = this.session?.scenario;
+    if (wasLocal && scenario) {
+      this.startScenario(scenario.id);
+      return;
+    }
     if (wasLocal && this.lastLocalSetup) {
       this.startLocal(this.lastLocalSetup);
       return;

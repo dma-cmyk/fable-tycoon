@@ -46,7 +46,7 @@ function edition(overrides: Partial<EditionRecord> & { final?: EditionFinal } = 
 }
 
 function snapshot(editions: EditionRecord[], cities: EditorialSnapshot['cities'] = []): EditorialSnapshot {
-  return { editions, clippings: [], cities };
+  return { editions, clippings: [], cities, journeyBadges: [], scenarioResults: [] };
 }
 
 describe('condition identity', () => {
@@ -248,7 +248,7 @@ describe('result addendum', () => {
   it('passes an unavailable record layer through without inventing results', () => {
     const result = buildResultAddendum({
       mode: 'local',
-      snapshot: { editions: [], clippings: [], cities: [] },
+      snapshot: { editions: [], clippings: [], cities: [], journeyBadges: [], scenarioResults: [] },
       edition: null,
       gameId: 'g',
       newArticles: [],
@@ -282,6 +282,8 @@ describe('result addendum', () => {
         cityId: `city-${index}`,
         firstVisit: { year: 1, month: 4 },
       })),
+      journeyBadges: [],
+      scenarioResults: [],
     };
     const goal = nextGoal(full, null);
     expect(goal?.text).toContain('地獄（異世界）');

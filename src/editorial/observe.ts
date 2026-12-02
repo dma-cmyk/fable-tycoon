@@ -12,16 +12,19 @@ import type { Fx, PublicState } from '../core/types';
 import { GAME_DATA } from '../data/index';
 import { findProperty, monopolises, netWorth, ownedProperties } from '../core/economy';
 import { nodeForCity } from '../core/graph';
-import type { EditionFinal, ObservedArticle, ObservedBatch } from './types';
+import { CITIES_BY_ID } from './catalog';
+import type { EditionFinal, ObservedArticle, ObservedBatch, ObservedCityFact } from './types';
 
 export interface ObservationOptions {
-  /** 通常戦として登録された gameId。オンラインには無い。 */
+  /** 通常戦として登録された gameId。オンライン・特別号には無い。 */
   gameId: string | null;
   mode: 'local' | 'online';
   /** この端末の人間席の player id。観戦者は空。 */
   myPlayerIds: number[];
   /** 通常戦績の主体（通常CPU戦の人間1席）。 */
   subjectPlayerId: number | null;
+  /** 同じ連続プレイ区間の地上3地域を記念印にするか（登録済みの通常CPU戦だけ）。 */
+  trackJourney?: boolean;
 }
 
 export interface ObserveInput {
@@ -34,6 +37,9 @@ export class ObservationRun {
   private readonly articles = new Set<string>();
   private readonly visits = new Set<string>();
   private readonly monopolies = new Set<string>();
+  /** この連続プレイ区間だけの地上地域。再開・巻戻し・別タブを合算しない。 */
+  private readonly regions = new Set<string>();
+  private journeyEmitted = false;
   private finalSeen = false;
   private final: EditionFinal | null = null;
 
@@ -65,10 +71,22 @@ export class ObservationRun {
       batch.articles.push(observed);
     };
 
-    const addVisit = (cityId: string): void => {
-      if (this.visits.has(cityId)) return;
-      this.visits.add(cityId);
-      batch.cityFacts.push({ cityId, year, month, visit: true, monopoly: false });
+    const addVisit = (cityId: string, subject: boolean): void => {
+      if (!this.visits.has(cityId)) {
+        this.visits.add(cityId);
+        const observed: ObservedCityFact = { cityId, year, month, visit: true, monopoly: false };
+        batch.cityFacts.push(observed);
+      }
+      if (subject && this.options.trackJourney && !this.journeyEmitted) {
+        const city = CITIES_BY_ID.get(cityId);
+        if (city && !city.realm) {
+          this.regions.add(city.region);
+          if (this.regions.size >= 3) {
+            this.journeyEmitted = true;
+            batch.journeyBadge = 'three-regions-one-run';
+          }
+        }
+      }
     };
 
     const addMonopoly = (cityId: string): void => {
@@ -84,7 +102,7 @@ export class ObservationRun {
       }
       if (!('playerId' in effect) || typeof effect.playerId !== 'number' || !mine.has(effect.playerId)) continue;
       if (effect.t === 'goal') {
-        addVisit(effect.cityId);
+        addVisit(effect.cityId, effect.playerId === this.options.subjectPlayerId);
       } else if (effect.t === 'buy' || effect.t === 'buyout') {
         const ref = findProperty(GAME_DATA, effect.propertyId);
         if (ref && monopolises(GAME_DATA, state, effect.playerId, ref.cityId)) addMonopoly(ref.cityId);
@@ -99,7 +117,7 @@ export class ObservationRun {
     if (state.phase.t === 'buy' && mine.has(state.current)) {
       const cityId = state.phase.cityId;
       const nodeId = nodeForCity(GAME_DATA, cityId);
-      if (nodeId && state.players[state.current]?.nodeId === nodeId) addVisit(cityId);
+      if (nodeId && state.players[state.current]?.nodeId === nodeId) addVisit(cityId, state.current === this.options.subjectPlayerId);
     }
 
     if (source === 'snapshot' || state.phase.t === 'game_over') {

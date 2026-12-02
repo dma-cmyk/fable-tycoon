@@ -159,7 +159,26 @@ export function withSeed(state: GameState, seed: number): GameState {
 
 // ---------------------------------------------------------------- creation
 
+/**
+ * CPU専用「特別号」の初期条件。ローカルの特別号ファクトリだけが渡す。
+ * ここで差し替えるのは開始駅・初期現金・初期手札だけで、ルール・乱数消費・抽選順は通常と同じ。
+ */
+export interface GameSetupOverrides {
+  startCityId: string;
+  startingCash: number[];
+  startingCards: string[][];
+}
+
 export function createGame(data: GameData, config: GameConfig): StepResult {
+  return buildGame(data, config, null);
+}
+
+/** 特別号専用の入口。通常の createGame はこの関数を overrides = null で呼ぶだけ。 */
+export function createGameWithSetup(data: GameData, config: GameConfig, setup: GameSetupOverrides): StepResult {
+  return buildGame(data, config, setup);
+}
+
+function buildGame(data: GameData, config: GameConfig, setup: GameSetupOverrides | null): StepResult {
   validateConfig(data, config);
   const players = config.players;
   const rngSeed = (config.seed ?? 1) >>> 0;
@@ -177,20 +196,22 @@ export function createGame(data: GameData, config: GameConfig): StepResult {
     (c) => c.realm === undefined && nodeForCity(data, c.id) !== null,
   );
   if (worldCities.length === 0) throw new EngineError('illegal', 'no world cities');
-  const startCity = pickOne({ rng: rngSeed }, tier1.length > 0 ? tier1 : worldCities);
+  const startCity = setup
+    ? (data.cities.find((c) => c.id === setup.startCityId) ?? pickOne({ rng: rngSeed }, tier1.length > 0 ? tier1 : worldCities))
+    : pickOne({ rng: rngSeed }, tier1.length > 0 ? tier1 : worldCities);
   const startNode = nodeForCity(data, startCity.id) ?? '';
   if (!startNode) throw new EngineError('illegal', 'no usable start city');
 
-  const playerStates: PlayerState[] = players.map((setup, id) => ({
+  const playerStates: PlayerState[] = players.map((setupPlayer, id) => ({
     id,
-    name: setup.name,
-    characterId: setup.characterId,
-    isCpu: setup.isCpu,
-    cpuLevel: setup.cpuLevel ?? 1,
-    cash: STARTING_CASH,
+    name: setupPlayer.name,
+    characterId: setupPlayer.characterId,
+    isCpu: setupPlayer.isCpu,
+    cpuLevel: setupPlayer.cpuLevel ?? 1,
+    cash: setup?.startingCash[id] ?? STARTING_CASH,
     nodeId: startNode,
     prevNodeId: null,
-    cards: [],
+    cards: setup?.startingCards[id] ? [...setup.startingCards[id]] : [],
     skipTurns: 0,
     goals: 0,
   }));

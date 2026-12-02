@@ -13,6 +13,8 @@ import {
   STORE_CITIES,
   STORE_CLIPPINGS,
   STORE_EDITIONS,
+  STORE_JOURNEY_BADGES,
+  STORE_SCENARIO_RESULTS,
   type CityRecord,
   type ClippingRecord,
   type CommitOutcome,
@@ -20,11 +22,15 @@ import {
   type EditorialBackup,
   type EditorialSnapshot,
   type ImportReport,
+  type JourneyBadgeRecord,
   type ObservedBatch,
   type ObservedCityFact,
+  type ScenarioResultRecord,
 } from './types';
 import { planEditionFinal } from './records';
 import { mergeBackup, mergeCityRecord } from './backup';
+import { missingStores } from './schema';
+import { planScenarioResult } from '../scenario/result';
 
 export const UNAVAILABLE_MESSAGE = '記録が利用できません。他のタブを閉じるか、ページを更新してください。';
 export const QUOTA_MESSAGE = '保存領域がいっぱいです（端末の空き容量を空けてください）。';
@@ -112,11 +118,9 @@ export class EditorialStore {
       let settled = false;
       request.onupgradeneeded = () => {
         const db = request.result;
-        if (!db.objectStoreNames.contains(STORE_EDITIONS)) db.createObjectStore(STORE_EDITIONS, { keyPath: 'gameId' });
-        if (!db.objectStoreNames.contains(STORE_CLIPPINGS)) {
-          db.createObjectStore(STORE_CLIPPINGS, { keyPath: 'eventId' });
+        for (const spec of missingStores(db.objectStoreNames)) {
+          db.createObjectStore(spec.name, { keyPath: spec.keyPath });
         }
-        if (!db.objectStoreNames.contains(STORE_CITIES)) db.createObjectStore(STORE_CITIES, { keyPath: 'cityId' });
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -170,14 +174,31 @@ export class EditorialStore {
 
   loadAll(): Promise<EditorialSnapshot> {
     return this.enqueue(async (db) => {
-      const tx = db.transaction([STORE_EDITIONS, STORE_CLIPPINGS, STORE_CITIES], 'readonly');
+      const tx = db.transaction(
+        [STORE_EDITIONS, STORE_CLIPPINGS, STORE_CITIES, STORE_JOURNEY_BADGES, STORE_SCENARIO_RESULTS],
+        'readonly',
+      );
       const done = complete(tx);
       const editions = allFrom<EditionRecord>(tx.objectStore(STORE_EDITIONS));
       const clippings = allFrom<ClippingRecord>(tx.objectStore(STORE_CLIPPINGS));
       const cities = allFrom<CityRecord>(tx.objectStore(STORE_CITIES));
-      const [editionRows, clippingRows, cityRows] = await Promise.all([editions, clippings, cities]);
+      const journeyBadges = allFrom<JourneyBadgeRecord>(tx.objectStore(STORE_JOURNEY_BADGES));
+      const scenarioResults = allFrom<ScenarioResultRecord>(tx.objectStore(STORE_SCENARIO_RESULTS));
+      const [editionRows, clippingRows, cityRows, journeyRows, scenarioRows] = await Promise.all([
+        editions,
+        clippings,
+        cities,
+        journeyBadges,
+        scenarioResults,
+      ]);
       await done;
-      return { editions: editionRows, clippings: clippingRows, cities: cityRows };
+      return {
+        editions: editionRows,
+        clippings: clippingRows,
+        cities: cityRows,
+        journeyBadges: journeyRows,
+        scenarioResults: scenarioRows,
+      };
     });
   }
 
@@ -215,11 +236,21 @@ export class EditorialStore {
     return this.enqueue(
       (db) =>
         new Promise((resolve, reject) => {
-          const tx = db.transaction([STORE_EDITIONS, STORE_CLIPPINGS, STORE_CITIES], 'readwrite');
+          const tx = db.transaction(
+            [STORE_EDITIONS, STORE_CLIPPINGS, STORE_CITIES, STORE_JOURNEY_BADGES],
+            'readwrite',
+          );
           const editionsStore = tx.objectStore(STORE_EDITIONS);
           const clippingsStore = tx.objectStore(STORE_CLIPPINGS);
           const citiesStore = tx.objectStore(STORE_CITIES);
-          const outcome: CommitOutcome = { ok: true, newClippings: [], newCityFacts: [], final: null };
+          const journeyStore = tx.objectStore(STORE_JOURNEY_BADGES);
+          const outcome: CommitOutcome = {
+            ok: true,
+            newClippings: [],
+            newCityFacts: [],
+            final: null,
+            journeyBadgeNew: null,
+          };
           let failure: Error | null = null;
           const fail = (error: unknown): void => {
             failure = recordError(error);
@@ -294,6 +325,23 @@ export class EditorialStore {
                 }
               }
 
+              if (batch.journeyBadge) {
+                const badgeId = batch.journeyBadge;
+                const request = journeyStore.get(badgeId);
+                request.onerror = () => fail(request.error);
+                request.onsuccess = () => {
+                  try {
+                    if (request.result !== undefined) return;
+                    const badge: JourneyBadgeRecord = { badgeId, at: Date.now() };
+                    const put = journeyStore.put(badge);
+                    put.onerror = () => fail(put.error);
+                    outcome.journeyBadgeNew = badgeId;
+                  } catch (error) {
+                    fail(error);
+                  }
+                };
+              }
+
               for (const article of batch.articles) {
                 const request = clippingsStore.get(article.eventId);
                 request.onerror = () => fail(request.error);
@@ -344,15 +392,71 @@ export class EditorialStore {
     );
   }
 
+  /**
+   * 特別号の過去最高だけを書く。同じ改訂の既存記録が同値以上なら何も変えない。
+   * 保存の成否は tx の完了後にだけ返す。
+   */
+  commitScenario(record: ScenarioResultRecord): Promise<{ saved: boolean; best: ScenarioResultRecord | null }> {
+    return this.enqueue((db) => {
+      const { promise, resolve, reject } = Promise.withResolvers<{
+        saved: boolean;
+        best: ScenarioResultRecord | null;
+      }>();
+      const tx = db.transaction(STORE_SCENARIO_RESULTS, 'readwrite');
+      const store = tx.objectStore(STORE_SCENARIO_RESULTS);
+      let failure: Error | null = null;
+      let result: { saved: boolean; best: ScenarioResultRecord | null } | null = null;
+      const fail = (error: unknown): void => {
+        failure = recordError(error);
+        try {
+          tx.abort();
+        } catch {
+          /* already aborting */
+        }
+      };
+      tx.oncomplete = () => {
+        if (failure) reject(failure);
+        else resolve(result ?? { saved: false, best: null });
+      };
+      tx.onerror = () => {
+        failure ??= recordError(tx.error);
+      };
+      tx.onabort = () => reject(failure ?? recordError(tx.error));
+      const get = store.get([record.scenarioId, record.revision]);
+      get.onerror = () => fail(get.error);
+      get.onsuccess = () => {
+        try {
+          const current = get.result as ScenarioResultRecord | undefined;
+          const plan = planScenarioResult(current, record);
+          if (plan.action === 'keep') {
+            result = { saved: false, best: plan.record };
+            return;
+          }
+          const put = store.put(plan.record);
+          put.onerror = () => fail(put.error);
+          result = { saved: true, best: plan.record };
+        } catch (error) {
+          fail(error);
+        }
+      };
+      return promise;
+    });
+  }
+
   /** Validated import: one readwrite transaction, atomic, existing finals win. */
   importBackup(incoming: EditorialBackup): Promise<ImportReport> {
     return this.enqueue(
       (db) =>
         new Promise((resolve, reject) => {
-          const tx = db.transaction([STORE_EDITIONS, STORE_CLIPPINGS, STORE_CITIES], 'readwrite');
+          const tx = db.transaction(
+            [STORE_EDITIONS, STORE_CLIPPINGS, STORE_CITIES, STORE_JOURNEY_BADGES, STORE_SCENARIO_RESULTS],
+            'readwrite',
+          );
           const editionsStore = tx.objectStore(STORE_EDITIONS);
           const clippingsStore = tx.objectStore(STORE_CLIPPINGS);
           const citiesStore = tx.objectStore(STORE_CITIES);
+          const journeyStore = tx.objectStore(STORE_JOURNEY_BADGES);
+          const scenarioStore = tx.objectStore(STORE_SCENARIO_RESULTS);
           let failure: Error | null = null;
           let report: ImportReport | null = null;
           const fail = (error: unknown): void => {
@@ -376,11 +480,19 @@ export class EditorialStore {
           let editionRows: EditionRecord[] | null = null;
           let clippingRows: ClippingRecord[] | null = null;
           let cityRows: CityRecord[] | null = null;
+          let journeyRows: JourneyBadgeRecord[] | null = null;
+          let scenarioRows: ScenarioResultRecord[] | null = null;
           const applyWhenReady = (): void => {
-            if (!editionRows || !clippingRows || !cityRows) return;
+            if (!editionRows || !clippingRows || !cityRows || !journeyRows || !scenarioRows) return;
             try {
               const merge = mergeBackup(
-                { editions: editionRows, clippings: clippingRows, cities: cityRows },
+                {
+                  editions: editionRows,
+                  clippings: clippingRows,
+                  cities: cityRows,
+                  journeyBadges: journeyRows,
+                  scenarioResults: scenarioRows,
+                },
                 incoming,
               );
               for (const edition of merge.merged.editions) {
@@ -393,6 +505,14 @@ export class EditorialStore {
               }
               for (const city of merge.merged.cities) {
                 const put = citiesStore.put(city);
+                put.onerror = () => fail(put.error);
+              }
+              for (const badge of merge.merged.journeyBadges) {
+                const put = journeyStore.put(badge);
+                put.onerror = () => fail(put.error);
+              }
+              for (const scenario of merge.merged.scenarioResults) {
+                const put = scenarioStore.put(scenario);
                 put.onerror = () => fail(put.error);
               }
               report = merge.report;
@@ -416,6 +536,18 @@ export class EditorialStore {
           readCities.onerror = () => fail(readCities.error);
           readCities.onsuccess = () => {
             cityRows = readCities.result as CityRecord[];
+            applyWhenReady();
+          };
+          const readJourney = journeyStore.getAll();
+          readJourney.onerror = () => fail(readJourney.error);
+          readJourney.onsuccess = () => {
+            journeyRows = readJourney.result as JourneyBadgeRecord[];
+            applyWhenReady();
+          };
+          const readScenarios = scenarioStore.getAll();
+          readScenarios.onerror = () => fail(readScenarios.error);
+          readScenarios.onsuccess = () => {
+            scenarioRows = readScenarios.result as ScenarioResultRecord[];
             applyWhenReady();
           };
         }),

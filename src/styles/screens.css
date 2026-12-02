@@ -798,6 +798,17 @@
   text-overflow: ellipsis;
 }
 
+.seat-char-mastery {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .seat-char-perk {
   display: flex;
   flex-direction: column;

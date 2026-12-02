@@ -99,11 +99,13 @@
   padding: 10px 12px calc(12px + var(--safe-bottom));
 }
 
-.editorial-screen[data-tab='finance'] .editorial-body {
+.editorial-screen[data-tab='finance'] .editorial-body,
+.editorial-screen[data-tab='passport'] .editorial-body,
+.editorial-screen[data-tab='scenario'] .editorial-body {
   overflow-y: auto;
 }
 
-.editorial-screen:not([data-tab='finance']) .editorial-body {
+.editorial-screen:not([data-tab='finance']):not([data-tab='passport']):not([data-tab='scenario']) .editorial-body {
   overflow: hidden;
 }
 
@@ -1204,4 +1206,657 @@
 
 .result-addendum-chip .ink-icon {
   flex: 0 0 auto;
+}
+
+/* ============================================================================
+   第2段階: 名鑑・旅券・特別号
+   6面になっても 44px の操作部と横はみ出し0を保つ。飾りは既存の紙面トークンだけ。
+   ========================================================================== */
+
+@media (max-width: 760px) {
+  .editorial-tab-icon {
+    display: none;
+  }
+
+  .editorial-tab {
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .editorial-tab {
+    font-size: 11px;
+  }
+}
+
+/* ---- 名鑑 ---------------------------------------------------------------- */
+
+.editorial-mastery-row .editorial-row-main {
+  min-width: 0;
+}
+
+.editorial-mastery-marks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 0 0 auto;
+  font-size: 11px;
+  text-align: right;
+}
+
+.mastery-level {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.mastery-level.lv-1,
+.mastery-level.lv-2 {
+  color: var(--ink-4);
+}
+
+.mastery-level.lv-3 {
+  color: var(--verm);
+}
+
+.mastery-level.lv-4 {
+  color: var(--mustard-3);
+}
+
+.mastery-level.lv-5 {
+  color: var(--green-2);
+}
+
+.editorial-mastery-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.editorial-mastery-portrait {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  background: var(--paper-2);
+  border: 1.5px solid var(--rule-soft);
+}
+
+.editorial-mastery-title {
+  margin: 4px 0 0;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--verm);
+}
+
+.editorial-mastery-progress {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule-faint);
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.editorial-mastery-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.editorial-mastery-badge {
+  padding: 3px 8px;
+  border: 1.5px solid var(--rule-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.editorial-mastery-badge.is-earned {
+  border-color: var(--ink-2);
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+.editorial-mastery-badge.is-locked {
+  border-style: dashed;
+  color: var(--ink-4);
+}
+
+.editorial-mastery-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0;
+  font-size: 12.5px;
+}
+
+.editorial-mastery-stats p {
+  margin: 0;
+}
+
+.editorial-mastery-voice {
+  min-height: 44px;
+}
+
+.editorial-mastery-note {
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+
+/* ---- 旅券 ---------------------------------------------------------------- */
+
+.passport-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 1100px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.passport-head {
+  padding: 12px;
+}
+
+.passport-head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.passport-progress {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.passport-book {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.passport-page {
+  padding: 12px;
+  min-width: 0;
+}
+
+.passport-page-title {
+  margin: 0 0 8px;
+  font-family: var(--font-heading);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.passport-page-title + .passport-stamps {
+  margin-bottom: 12px;
+}
+
+.passport-stamps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.passport-stamp {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 56px;
+  padding: 7px 8px;
+  border: 1.5px solid var(--rule-soft);
+  background: var(--paper-1);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.passport-stamp.is-earned {
+  border-color: var(--ink-2);
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
+.passport-stamp.is-locked {
+  border-style: dashed;
+  color: var(--ink-4);
+  cursor: default;
+}
+
+.passport-stamp-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.passport-stamp-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.passport-stamp-main strong {
+  font-size: 12.5px;
+}
+
+.passport-stamp-sub {
+  font-size: 10.5px;
+  color: var(--ink-4);
+  overflow-wrap: anywhere;
+}
+
+.passport-stamp-state {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-3);
+}
+
+.passport-journey {
+  cursor: default;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.passport-note {
+  font-size: 11px;
+  margin: 8px 0 0;
+}
+
+@media (max-width: 899px) {
+  .passport-book {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .passport-stamps {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+}
+
+/* ---- 特別号 -------------------------------------------------------------- */
+
+.scenario-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 1100px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.scenario-head {
+  padding: 12px;
+}
+
+.scenario-head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.scenario-warning {
+  color: var(--verm);
+  font-weight: 800;
+}
+
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.scenario-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.scenario-kicker {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink-4);
+}
+
+.scenario-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.scenario-objective {
+  margin: 0;
+  font-weight: 800;
+  font-size: 12.5px;
+}
+
+.scenario-brief {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.scenario-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: auto;
+  font-size: 11px;
+}
+
+.scenario-medal {
+  display: inline-flex;
+  padding: 2px 8px;
+  border: 1.5px solid var(--rule-soft);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.scenario-medal.is-bronze {
+  border-color: #8a5a2b;
+  color: #8a5a2b;
+}
+
+.scenario-medal.is-silver {
+  border-color: var(--ink-3);
+  color: var(--ink-2);
+}
+
+.scenario-medal.is-gold {
+  border-color: var(--mustard-3);
+  color: var(--mustard-3);
+}
+
+.scenario-medal.is-platinum {
+  border-color: var(--green-2);
+  color: var(--green-2);
+}
+
+.scenario-medal.is-none {
+  border-style: dashed;
+  color: var(--ink-4);
+}
+
+.scenario-old {
+  margin: 0;
+  font-size: 10.5px;
+}
+
+.scenario-open {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.scenario-dialog-brief {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.scenario-setup {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+
+.scenario-setup dt {
+  font-weight: 800;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.scenario-setup dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.scenario-dialog-title {
+  margin: 4px 0 8px;
+  font-family: var(--font-heading);
+  font-size: 14px;
+}
+
+.scenario-grades {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scenario-grade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule-faint);
+  font-size: 12px;
+}
+
+.scenario-grade-name {
+  flex: 0 0 auto;
+  min-width: 3.5em;
+  font-weight: 800;
+}
+
+.scenario-grade.is-platinum .scenario-grade-name {
+  color: var(--green-2);
+}
+
+.scenario-grade.is-gold .scenario-grade-name {
+  color: var(--mustard-3);
+}
+
+.scenario-grade.is-silver .scenario-grade-name {
+  color: var(--ink-2);
+}
+
+.scenario-grade.is-bronze .scenario-grade-name {
+  color: #8a5a2b;
+}
+
+.scenario-grade-mark {
+  padding: 0 5px;
+  border: 1px solid var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.scenario-caution {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.scenario-caution.is-strict {
+  color: var(--verm);
+  font-weight: 800;
+}
+
+.scenario-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.scenario-dialog-actions .btn {
+  min-height: 44px;
+}
+
+@media (max-width: 899px) {
+  .scenario-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- 結果の追記 ---------------------------------------------------------- */
+
+.result-addendum-medal {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1.5px solid var(--ink-2);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.result-addendum-scenario.is-platinum .result-addendum-medal {
+  border-color: var(--green-2);
+  color: var(--green-2);
+}
+
+.result-addendum-scenario.is-gold .result-addendum-medal {
+  border-color: var(--mustard-3);
+  color: var(--mustard-3);
+}
+
+.result-addendum-scenario.is-none .result-addendum-medal {
+  border-style: dashed;
+  color: var(--ink-4);
+}
+
+.result-addendum-evidence {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.result-addendum-scenario-note {
+  flex-basis: 100%;
+  font-size: 10.5px;
+}
+
+.result-addendum-marks {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--green-2);
+}
+
+/* レビュー後: 開始モーダルのフッタを常に画面内に置く。 */
+.scenario-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 10px 0 calc(10px + var(--safe-bottom));
+  margin-top: 10px;
+  border-top: 1.5px solid var(--rule-soft);
+  background: var(--paper-0);
+}
+
+.scenario-start-cash {
+  margin: -2px 0 10px;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+@media (max-height: 480px) {
+  .scenario-dialog-brief,
+  .scenario-start-cash {
+    display: none;
+  }
+
+  .scenario-dialog .scenario-setup {
+    margin-bottom: 6px;
+  }
+
+  .scenario-grades {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .scenario-grade {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .scenario-dialog-actions {
+    padding: 6px 0 calc(6px + var(--safe-bottom));
+    margin-top: 6px;
+  }
+}
+
+/* レビュー後: 横画面の特別号一覧で1枚目の「挑む」を初期表示に入れる。 */
+@media (max-height: 480px) and (min-width: 600px) {
+  .scenario-pane {
+    gap: 6px;
+  }
+
+  .scenario-head {
+    padding: 6px 10px;
+  }
+
+  .scenario-head .section-title {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .scenario-head p.muted {
+    display: none;
+  }
+
+  .scenario-warning {
+    margin: 2px 0 0;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .scenario-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .scenario-card {
+    gap: 3px;
+    padding: 8px;
+  }
+
+  .scenario-kicker,
+  .scenario-brief,
+  .scenario-old {
+    display: none;
+  }
+
+  .scenario-name {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .scenario-objective {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .scenario-open {
+    margin-top: 2px;
+  }
 }

@@ -5490,7 +5490,7 @@ export class GameScreen implements ScreenHandle {
       item('trophy', 'クレジット', 'キャラクターと素材の出典', () => this.app.openCredits()),
       item('menu', this.session.mode === 'online' ? '退出してタイトルへ' : 'タイトルへ', '', () => this.confirmLeave(), true),
     );
-    if (this.session.mode === 'local') {
+    if (this.session.mode === 'local' && !this.session.scenario) {
       body.append(item('treasure', 'セーブ', '手動スロットに保存（自動セーブは別）', () => this.app.openSavePicker(this.session)));
     }
     if (
@@ -5627,14 +5627,19 @@ export class GameScreen implements ScreenHandle {
 
   private confirmLeave(fromBrowserBack = false): void {
     const isOnline = this.session.mode === 'online';
+    const isScenario = this.session.scenario !== undefined;
     let handle: ModalHandle | null = null;
     const copy = fromBrowserBack
       ? isOnline
         ? 'ブラウザの戻るで対局を退出します。あなたの席は CPU が引き継ぎ、いまの部屋から抜けます。よろしいですか？'
-        : 'ブラウザの戻るでタイトルへ戻ります。対局は自動セーブ済みなので、「つづきから」で再開できます。'
+        : isScenario
+          ? 'ブラウザの戻るで特別号を退出します。この号は途中保存がありません。最初からやり直しになります。よろしいですか？'
+          : 'ブラウザの戻るでタイトルへ戻ります。対局は自動セーブ済みなので、「つづきから」で再開できます。'
       : isOnline
         ? '退出すると、あなたの席は CPU が引き継ぎます。よろしいですか？'
-        : 'タイトルへ戻ります。ローカル対戦はこの端末に保存され、「つづきから」で再開できます。';
+        : isScenario
+          ? 'タイトルへ戻ります。特別号は途中保存がありません。この挑戦は最初からやり直しになります。'
+          : 'タイトルへ戻ります。ローカル対戦はこの端末に保存され、「つづきから」で再開できます。';
     const body = h(
       'div',
       { class: 'modal-copy confirm-dialog' },
@@ -5650,7 +5655,7 @@ export class GameScreen implements ScreenHandle {
         }),
         h('button', {
           class: 'btn btn-red',
-          text: isOnline ? '退出する' : 'タイトルへ',
+          text: isOnline ? '退出する' : isScenario ? '挑戦をやめる' : 'タイトルへ',
           attrs: { type: 'button' },
           on: {
             click: () => {
@@ -5662,7 +5667,13 @@ export class GameScreen implements ScreenHandle {
       ),
     );
     handle = this.app.modal.open(body, {
-      title: fromBrowserBack ? '戻りますか？' : isOnline ? '退出しますか？' : 'タイトルへ戻りますか？',
+      title: fromBrowserBack
+        ? '戻りますか？'
+        : isOnline
+          ? '退出しますか？'
+          : isScenario
+            ? '挑戦をやめますか？'
+            : 'タイトルへ戻りますか？',
     });
   }
 
@@ -5743,6 +5754,7 @@ export class GameScreen implements ScreenHandle {
       onEditorial: () => this.app.showEditorial(),
       onTitle: () => this.app.goTitle(),
       onRematch: () => this.app.rematch(),
+      rematchLabel: this.session.scenario ? '同じ特別号を再挑戦' : undefined,
       log: this.chronicle.snapshot(),
       localSeats: this.myPlayerIds(),
       modal: this.app.modal,

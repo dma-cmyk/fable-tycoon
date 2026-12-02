@@ -3713,6 +3713,11 @@
   color: var(--verm-2);
 }
 
+.paper .seat-char-mastery {
+  border-color: var(--rule-soft);
+  color: var(--ink-3);
+}
+
 .paper .seat-char-edit {
   color: var(--sea-2);
 }

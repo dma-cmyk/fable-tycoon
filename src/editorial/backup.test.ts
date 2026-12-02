@@ -6,7 +6,7 @@ import {
   parseBackup,
   serializeBackup,
 } from './backup';
-import type { EditionRecord, EditorialSnapshot } from './types';
+import type { EditionRecord, EditorialSnapshot, JourneyBadgeRecord, ScenarioResultRecord } from './types';
 
 const final = {
   characterId: 'momotaro',
@@ -46,6 +46,8 @@ function snapshot(): EditorialSnapshot {
       { cityId: 'tokyo', firstVisit: { year: 1, month: 4 } },
       { cityId: 'kyoto', firstVisit: { year: 1, month: 6 }, firstMonopoly: { year: 2, month: 1 } },
     ],
+    journeyBadges: [],
+    scenarioResults: [],
   };
 }
 
@@ -57,7 +59,7 @@ describe('backup roundtrip', () => {
     const parsed = parseBackup(text);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.summary).toEqual({ clippings: 2, cities: 2, editions: 2 });
+    expect(parsed.summary).toEqual({ clippings: 2, cities: 2, editions: 2, journeyBadges: 0, scenarioResults: 0 });
     expect(parsed.backup.editions.map((row) => row.gameId).sort()).toEqual(['a', 'b']);
     expect(parsed.backup.clippings[0]).toEqual({ eventId: 'ai-bubble-again', firstYear: 1, firstMonth: 4 });
     expect(parsed.backup.cities.find((city) => city.cityId === 'kyoto')?.firstMonopoly).toEqual({
@@ -102,7 +104,7 @@ describe('backup validation', () => {
 
   it('rejects a different format, an unknown future version, and broken JSON without partial data', () => {
     expect(parseBackup('{"format":"something-else","version":1}').ok).toBe(false);
-    const future = JSON.stringify({ format: 'fable-tycoon.editorial', version: 2, clippings: [], cities: [], editions: [] });
+    const future = JSON.stringify({ format: 'fable-tycoon.editorial', version: 3, clippings: [], cities: [], editions: [] });
     const futureResult = parseBackup(future);
     expect(futureResult.ok).toBe(false);
     if (!futureResult.ok) expect(futureResult.error).toContain('新しい版');
@@ -161,6 +163,8 @@ describe('merge rules', () => {
       editions: [edition('shared', { finishedAt: 5000, final: { ...final, netWorth: 999 } })],
       clippings: [{ eventId: 'a', firstYear: 1, firstMonth: 4 }],
       cities: [{ cityId: 'tokyo', firstVisit: { year: 1, month: 4 } }],
+      journeyBadges: [],
+      scenarioResults: [],
     };
     const parsed = parseBackup(
       JSON.stringify({
@@ -188,6 +192,10 @@ describe('merge rules', () => {
       addedMonopolies: 1,
       addedEditions: 1,
       keptEditions: 1,
+      addedJourneyBadges: 0,
+      sharedJourneyBadges: 0,
+      addedScenarioResults: 0,
+      keptScenarioResults: 0,
     });
     expect(merge.merged.editions.find((row) => row.gameId === 'shared')?.final?.netWorth).toBe(999);
     expect(merge.merged.cities.find((city) => city.cityId === 'tokyo')).toEqual({
@@ -208,5 +216,133 @@ describe('merge rules', () => {
       firstVisit: { year: 2, month: 4 },
       firstMonopoly: { year: 1, month: 6 },
     });
+  });
+});
+describe('stage 2 backup', () => {
+  const badge: JourneyBadgeRecord = { badgeId: 'three-regions-one-run', at: 300 };
+  const gold: ScenarioResultRecord = {
+    scenarioId: 'port-ledger',
+    revision: 1,
+    medal: 'gold',
+    earnedAt: 400,
+    evidence: { cash: 310.5, industryCities: 3 },
+  };
+
+  it('reads a version 1 file as version 2 with empty stage-2 arrays', () => {
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: 'fable-tycoon.editorial',
+        version: 1,
+        exportedAt: '2026-12-01T00:00:00.000Z',
+        clippings: [{ eventId: 'a', firstYear: 1, firstMonth: 4 }],
+        cities: [{ cityId: 'tokyo', firstVisit: { year: 1, month: 4 } }],
+        editions: [edition('old')],
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.backup.version).toBe(2);
+    expect(parsed.backup.journeyBadges).toEqual([]);
+    expect(parsed.backup.scenarioResults).toEqual([]);
+    expect(parsed.summary.journeyBadges).toBe(0);
+  });
+
+  it('round-trips journey badges and the best scenario grade', () => {
+    const local = snapshot();
+    local.journeyBadges = [badge];
+    local.scenarioResults = [gold];
+    const parsed = parseBackup(serializeBackup(local));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.backup.journeyBadges).toEqual([badge]);
+    expect(parsed.backup.scenarioResults).toEqual([gold]);
+    expect(parsed.summary.journeyBadges).toBe(1);
+    expect(parsed.summary.scenarioResults).toBe(1);
+  });
+
+  it('unions badges and keeps the higher scenario grade on import', () => {
+    const local = snapshot();
+    local.scenarioResults = [gold];
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: 'fable-tycoon.editorial',
+        version: 2,
+        clippings: [],
+        cities: [],
+        editions: [],
+        journeyBadges: [badge, { badgeId: 'other', at: 100 }],
+        scenarioResults: [{ ...gold, medal: 'silver', earnedAt: 900 }, { ...gold, scenarioId: 'ai-boom' }],
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const merge = mergeBackup(local, parsed.backup);
+    expect(merge.merged.journeyBadges).toHaveLength(2);
+    expect(merge.merged.scenarioResults.find((row) => row.scenarioId === 'port-ledger')?.medal).toBe('gold');
+    expect(merge.merged.scenarioResults.find((row) => row.scenarioId === 'ai-boom')?.medal).toBe('gold');
+    expect(merge.report.addedJourneyBadges).toBe(2);
+    expect(merge.report.addedScenarioResults).toBe(1);
+    expect(merge.report.keptScenarioResults).toBe(1);
+  });
+
+  it('rejects an unreadable stage-2 record instead of importing a partial file', () => {
+    expect(
+      parseBackup(
+        JSON.stringify({
+          format: 'fable-tycoon.editorial',
+          version: 2,
+          clippings: [],
+          cities: [],
+          editions: [],
+          journeyBadges: [{ badgeId: '', at: 1 }],
+          scenarioResults: [],
+        }),
+      ).ok,
+    ).toBe(false);
+    expect(
+      parseBackup(
+        JSON.stringify({
+          format: 'fable-tycoon.editorial',
+          version: 2,
+          clippings: [],
+          cities: [],
+          editions: [],
+          journeyBadges: [],
+          scenarioResults: [{ ...gold, medal: 'diamond' }],
+        }),
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe('stage 2 backup precedence', () => {
+  it('never lets a lower imported grade overwrite a higher stored grade', () => {
+    const local = snapshot();
+    const gold: ScenarioResultRecord = {
+      scenarioId: 'port-ledger',
+      revision: 1,
+      medal: 'gold',
+      earnedAt: 100,
+      evidence: { cash: 400, industryCities: 3 },
+    };
+    local.scenarioResults = [gold];
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: 'fable-tycoon.editorial',
+        version: 2,
+        clippings: [],
+        cities: [],
+        editions: [],
+        journeyBadges: [],
+        scenarioResults: [{ ...gold, medal: 'silver', earnedAt: 900, evidence: { cash: 100 } }],
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const merge = mergeBackup(local, parsed.backup);
+    const kept = merge.merged.scenarioResults.find((row) => row.scenarioId === 'port-ledger');
+    expect(kept?.medal).toBe('gold');
+    expect(kept?.evidence).toEqual({ cash: 400, industryCities: 3 });
+    expect(merge.report.keptScenarioResults).toBe(1);
   });
 });

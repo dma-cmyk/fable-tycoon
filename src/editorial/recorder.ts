@@ -3,6 +3,7 @@
 // ローカルは LocalSession.record() の採用済み snapshot/update から、
 // オンラインは GameScreen.onMessage() の gen/seq 採用分岐から入る。
 // 通常戦績（editions）は、この端末が登録した有限のローカル通常CPU戦だけ。
+// 特別号は editions を作らず、scenarioResults に過去最高の等級だけを残す。
 // 記事は受け取ったもの、都市は自分の人間席だけ。P2Pメッセージは増やさない。
 
 import type { Fx, PublicState } from '../core/types';
@@ -17,6 +18,16 @@ import {
   buildResultAddendum,
   canRegisterEdition,
 } from './records';
+import { masteryGain } from './mastery';
+import { newPassportStamps, passportState } from './passport';
+import { scenarioById } from '../scenario/definitions';
+import {
+  evaluateScenario,
+  nextMedalHint,
+  scenarioEvidenceLines,
+  scenarioEvidenceOf,
+  type ScenarioOutcome,
+} from '../scenario/result';
 import type {
   CommitOutcome,
   EditorialSnapshot,
@@ -24,6 +35,9 @@ import type {
   ObservedArticle,
   ObservedBatch,
   ResultAddendum,
+  ResultPassport,
+  ResultScenario,
+  ScenarioResultRecord,
 } from './types';
 
 interface NewCityFact {
@@ -32,7 +46,7 @@ interface NewCityFact {
   monopoly: boolean;
 }
 
-type NotRecordedReason = 'unlimited' | 'hotseat' | 'resumed' | null;
+type NotRecordedReason = 'unlimited' | 'hotseat' | 'resumed' | 'scenario' | null;
 
 interface LocalRun {
   gameId: string;
@@ -41,6 +55,12 @@ interface LocalRun {
   newCities: NewCityFact[];
   finalPromise: Promise<CommitOutcome | null> | null;
   notRecorded: NotRecordedReason;
+  scenario: { id: string; revision: number } | null;
+  subjectPlayerId: number | null;
+  scenarioOutcome: ScenarioOutcome | null;
+  scenarioPromise: Promise<{ saved: boolean; best: ScenarioResultRecord | null } | null> | null;
+  scenarioSaved: boolean;
+  journeyBadgeNew: boolean;
 }
 
 interface OnlineRun {
@@ -83,30 +103,53 @@ export class EditorialService {
 
   private startLocal(info: LocalEditorialSessionInfo): void {
     try {
+      const scenario = info.scenario ? scenarioById(info.scenario.id) : null;
+      const isScenario = info.scenario !== undefined;
       const myPlayerIds = addGames(info.humanSeats.map((seat) => info.seatToPlayer(seat)));
+      const subjectPlayerId = myPlayerIds[0] ?? null;
+      const canRegister =
+        !isScenario &&
+        canRegisterEdition({
+          mode: 'local',
+          resumed: info.resumed,
+          years: info.years,
+          players: info.players,
+          humanSeats: info.humanSeats,
+        });
       const run = new ObservationRun({
-        gameId: info.gameId,
+        // 特別号は editions を作らない。記事・都市は通常どおり観測する。
+        gameId: isScenario ? null : info.gameId,
         mode: 'local',
         myPlayerIds,
-        subjectPlayerId: myPlayerIds[0] ?? null,
+        subjectPlayerId,
+        // 一局三地域の記念印は、この端末で登録した通常CPU戦の連続プレイ区間だけ。
+        trackJourney: canRegister,
       });
-      const canRegister = canRegisterEdition({
-        mode: 'local',
-        resumed: info.resumed,
-        years: info.years,
-        players: info.players,
-        humanSeats: info.humanSeats,
-      });
-      const notRecorded: NotRecordedReason = canRegister
-        ? null
-        : info.years <= 0
-          ? 'unlimited'
-          : info.resumed
-            ? 'resumed'
-            : info.humanSeats.length !== 1
-              ? 'hotseat'
-              : null;
-      this.local = { gameId: info.gameId, run, newArticles: [], newCities: [], finalPromise: null, notRecorded };
+      const notRecorded: NotRecordedReason = isScenario
+        ? 'scenario'
+        : canRegister
+          ? null
+          : info.years <= 0
+            ? 'unlimited'
+            : info.resumed
+              ? 'resumed'
+              : info.humanSeats.length !== 1
+                ? 'hotseat'
+                : null;
+      this.local = {
+        gameId: info.gameId,
+        run,
+        newArticles: [],
+        newCities: [],
+        finalPromise: null,
+        notRecorded,
+        scenario: scenario ? { id: scenario.id, revision: scenario.revision } : null,
+        subjectPlayerId,
+        scenarioOutcome: null,
+        scenarioPromise: null,
+        scenarioSaved: false,
+        journeyBadgeNew: false,
+      };
       if (canRegister) {
         const record = buildEditionRecord({
           gameId: info.gameId,
@@ -134,10 +177,48 @@ export class EditorialService {
       const promise = this.commitBatch(batch, (outcome) => {
         local.newArticles.push(...outcome.newClippings.map(toArticle));
         local.newCities.push(...outcome.newCityFacts);
+        if (outcome.journeyBadgeNew) local.journeyBadgeNew = true;
       });
       if (batch.final) local.finalPromise = promise;
+      if (local.scenario && msg.state.phase.t === 'game_over' && !local.scenarioPromise) {
+        this.commitScenarioFinal(local, msg.state);
+      }
     } catch (error) {
       this.fail(error);
+    }
+  }
+
+  /** 特別号の終局。等級なしは何も保存しない（過去の最高をそのまま表示する）。 */
+  private commitScenarioFinal(local: LocalRun, state: PublicState): void {
+    try {
+      const scenario = scenarioById(local.scenario?.id ?? null);
+      if (!scenario || local.subjectPlayerId === null) return;
+      const outcome = evaluateScenario(scenario, state, local.subjectPlayerId);
+      local.scenarioOutcome = outcome;
+      if (outcome.medal === 'none') {
+        local.scenarioPromise = Promise.resolve(null);
+        return;
+      }
+      const record: ScenarioResultRecord = {
+        scenarioId: scenario.id,
+        revision: scenario.revision,
+        medal: outcome.medal,
+        earnedAt: Date.now(),
+        evidence: scenarioEvidenceOf(scenario, outcome),
+      };
+      local.scenarioPromise = this.store
+        .commitScenario(record)
+        .then((result) => {
+          local.scenarioSaved = result.saved;
+          return result;
+        })
+        .catch((error: unknown) => {
+          this.fail(error);
+          return null;
+        });
+    } catch (error) {
+      this.fail(error);
+      local.scenarioPromise = Promise.resolve(null);
     }
   }
 
@@ -156,11 +237,10 @@ export class EditorialService {
         this.online.set(session, online);
       }
       const batch = online.run.observe({ state, fx, source });
-      const promise = this.commitBatch(batch, (outcome) => {
+      online.lastWrite = this.commitBatch(batch, (outcome) => {
         online.newArticles.push(...outcome.newClippings.map(toArticle));
         online.newCities.push(...outcome.newCityFacts);
       });
-      online.lastWrite = promise;
     } catch (error) {
       this.fail(error);
     }
@@ -170,7 +250,7 @@ export class EditorialService {
     batch: ObservedBatch,
     apply: (outcome: CommitOutcome) => void,
   ): Promise<CommitOutcome | null> {
-    if (batch.articles.length === 0 && batch.cityFacts.length === 0 && !batch.final) {
+    if (batch.articles.length === 0 && batch.cityFacts.length === 0 && !batch.final && !batch.journeyBadge) {
       return Promise.resolve(null);
     }
     return this.store
@@ -205,21 +285,48 @@ export class EditorialService {
           const promise = this.commitBatch(batch, (outcome) => {
             local.newArticles.push(...outcome.newClippings.map(toArticle));
             local.newCities.push(...outcome.newCityFacts);
+            if (outcome.journeyBadgeNew) local.journeyBadgeNew = true;
           });
           if (batch.final) local.finalPromise = promise;
         }
+        if (local.scenario && state.phase.t === 'game_over' && !local.scenarioPromise) {
+          this.commitScenarioFinal(local, state);
+        }
         if (local.finalPromise) await local.finalPromise;
+        if (local.scenarioPromise) await local.scenarioPromise;
         await this.store.idle();
         const snapshot = await this.store.loadAll();
-        const edition = snapshot.editions.find((row) => row.gameId === local.gameId) ?? null;
         const broken = this.lastError !== null;
+        if (local.scenario) {
+          return this.scenarioAddendum(local, snapshot, state, broken);
+        }
+        const edition = snapshot.editions.find((row) => row.gameId === local.gameId) ?? null;
         const hasFinal = edition?.final !== undefined;
         const notRecordedNote =
-          local.notRecorded === 'unlimited'
+          local.notRecorded === 'scenario'
+            ? '特別号は通常戦績に入りません。記事と都市だけを記録しました。'
+            : local.notRecorded === 'unlimited'
             ? '無制限の対局は通常戦績に入りません。記事と都市だけを記録しました。'
             : local.notRecorded === 'hotseat'
               ? '同じ端末の交代対戦は通常戦績に入りません。記事と都市だけを記録しました。'
               : 'この対局は通常戦績に登録されていません（旧セーブ・別端末のセーブなど）。記事と都市だけを記録しました。';
+        const mastery =
+          edition?.final !== undefined
+            ? (() => {
+                const before = snapshot.editions.filter((row) => row.gameId !== edition.gameId);
+                const gain = masteryGain(edition.final.characterId, before, snapshot.editions);
+                return {
+                  characterId: gain.after.characterId,
+                  name: gain.after.name,
+                  points: gain.after.points,
+                  level: gain.after.level,
+                  gained: gain.gained,
+                  previousLevel: gain.before.level,
+                  newMarks: gain.newMarks,
+                  voiceUnlocked: gain.after.voiceUnlocked,
+                };
+              })()
+            : null;
         return buildResultAddendum({
           mode: 'local',
           snapshot,
@@ -235,6 +342,9 @@ export class EditorialService {
             : broken
               ? `記録未保存：${this.lastError ?? '記録を保存できませんでした。'} 対局は最後まで進みました。`
               : notRecordedNote,
+          mastery,
+          passport: this.passportGain(snapshot, local),
+          scenario: null,
         });
       }
 
@@ -250,7 +360,10 @@ export class EditorialService {
         newArticles: online?.newArticles ?? [],
         newCities: online?.newCities ?? [],
         unavailable: false,
-        note: 'オンラインの対局は通常戦績・自己ベストに入りません。この端末が受け取った記事と、自分の席で確認した都市だけを記録します。',
+        note: 'オンラインの対局は通常戦績・自己ベスト・名鑑・旅券の一局三地域に入りません。この端末が受け取った記事と、自分の席で確認した都市だけを記録します。',
+        mastery: null,
+        passport: null,
+        scenario: null,
       });
     } catch (error) {
       this.fail(error);
@@ -263,8 +376,70 @@ export class EditorialService {
         newArticles: [],
         newCities: [],
         nextGoal: null,
+        mastery: null,
+        passport: null,
+        scenario: null,
       };
     }
+  }
+
+  private passportGain(snapshot: EditorialSnapshot, local: LocalRun): ResultPassport | null {
+    const visitIds = local.newCities.filter((fact) => fact.visit).map((fact) => fact.cityId);
+    if (visitIds.length === 0 && !local.journeyBadgeNew) return null;
+    const state = passportState(snapshot);
+    return {
+      stamps: state.achieved,
+      total: state.total,
+      newStamps: newPassportStamps(snapshot, visitIds),
+      journeyNew: local.journeyBadgeNew,
+    };
+  }
+
+  private scenarioAddendum(
+    local: LocalRun,
+    snapshot: EditorialSnapshot,
+    state: PublicState,
+    broken: boolean,
+  ): ResultAddendum | null {
+    const scenario = local.scenario ? scenarioById(local.scenario.id) : null;
+    if (!scenario || local.subjectPlayerId === null) return null;
+    const outcome =
+      local.scenarioOutcome ??
+      (state.phase.t === 'game_over' ? evaluateScenario(scenario, state, local.subjectPlayerId) : null);
+    const stored =
+      snapshot.scenarioResults.find(
+        (row) => row.scenarioId === scenario.id && row.revision === scenario.revision,
+      ) ?? null;
+    const result: ResultScenario | null =
+      outcome === null
+        ? null
+        : {
+            id: scenario.id,
+            revision: scenario.revision,
+            name: scenario.name,
+            medal: outcome.medal,
+            best: stored?.medal ?? null,
+            updated: local.scenarioSaved,
+            evidence: scenarioEvidenceLines(scenario, outcome),
+            next: nextMedalHint(scenario, outcome.medal),
+          };
+    const addendum = buildResultAddendum({
+      mode: 'local',
+      snapshot,
+      edition: null,
+      gameId: null,
+      newArticles: local.newArticles,
+      newCities: local.newCities,
+      unavailable: broken && result === null,
+      note: broken
+        ? `記録未保存：${this.lastError ?? '記録を保存できませんでした。'} 対局の結果そのものは変わりません。`
+        : '特別号の成績は通常の戦績・自己ベスト・名鑑・一局三地域に入りません。新聞記事と都市の発見だけが図鑑に残ります。',
+      mastery: null,
+      passport: this.passportGain(snapshot, local),
+      scenario: result,
+    });
+    // 特別号では「次は銀：…」を scenario.next に出している。記事の話は混ぜない。
+    return { ...addendum, nextGoal: null };
   }
 
   // ---------------------------------------------------------------- backup

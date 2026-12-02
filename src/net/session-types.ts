@@ -11,6 +11,8 @@ export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed';
 export interface Session {
   readonly mode: 'local' | 'online';
   readonly roomId: string;
+  /** CPU専用「特別号」の挑戦中だけ入る読み取り専用メタ情報。ワイヤ・セーブには無い。 */
+  readonly scenario?: { id: string; revision: number };
   /** Seats this client may act for. local: every human seat; online: [own seat] or [] (spectator). */
   mySeats(): number[];
   /** Latest lobby view received (null before welcome). */

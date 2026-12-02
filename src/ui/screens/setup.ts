@@ -26,11 +26,18 @@ interface SeatDraft {
 const DEFAULT_CHARS = ['momotaro', 'red_hood', 'aladdin', 'kaguya'];
 const YEAR_CHOICES = ALLOWED_YEARS;
 
+export interface SetupMasteryMark {
+  level: number;
+  marks: string[];
+}
+
 export interface SetupScreenOptions {
   mode: SetupMode;
   modal: ModalHost;
   onBack: () => void;
   onStart: (setup: LocalSetup) => void;
+  /** 編集部の名鑑。設定のキャラ詳細に小さな印を出す（読めなくても設定は使える）。 */
+  mastery?: () => Promise<Map<string, SetupMasteryMark>>;
 }
 
 export class SetupScreen implements ScreenHandle {
@@ -46,6 +53,7 @@ export class SetupScreen implements ScreenHandle {
   private readonly seatsHost: HTMLElement;
   private readonly footerHint: HTMLElement;
   private readonly startButton: HTMLButtonElement;
+  private mastery = new Map<string, SetupMasteryMark>();
 
   constructor(options: SetupScreenOptions) {
     this.modal = options.modal;
@@ -293,6 +301,17 @@ export class SetupScreen implements ScreenHandle {
 
     this.renderSeats();
     this.refreshFooter();
+    if (options.mastery) {
+      void options.mastery()
+        .then((mastery) => {
+          if (!this.el.isConnected) return;
+          this.mastery = mastery;
+          this.renderSeats();
+        })
+        .catch(() => {
+          /* 名鑑が読めなくても設定は使える */
+        });
+    }
 
     const bgm = () => Audio.bgm('title');
     const onUnlocked = () => bgm();
@@ -327,6 +346,7 @@ export class SetupScreen implements ScreenHandle {
 
   private renderSeat(seat: SeatDraft, index: number): HTMLElement {
     const character = charsById.get(seat.characterId);
+    const mastery = character ? this.mastery.get(character.id) : undefined;
     const kinds: SeatKind[] =
       this.mode === 'solo' && index === 0 ? ['human'] : this.mode === 'solo' ? ['cpu', 'none'] : ['human', 'cpu', 'none'];
     const kindSeg =
@@ -443,6 +463,13 @@ export class SetupScreen implements ScreenHandle {
                 { class: 'seat-char-info' },
                 h('span', { class: 'seat-char-name', text: character?.nameJa ?? '未選択' }),
                 h('span', { class: 'seat-char-origin', text: character ? `${character.origin} ・ ${character.originRegion}` : '' }),
+                mastery && mastery.level > 1
+                  ? h('span', {
+                      class: 'seat-char-mastery',
+                      text: `名鑑 Lv${mastery.level}`,
+                      attrs: { title: mastery.marks.join('・') },
+                    })
+                  : null,
                 character
                   ? h(
                       'span',

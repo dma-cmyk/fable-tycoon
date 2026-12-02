@@ -16,12 +16,14 @@ import {
   actorOf,
   cpuDecide,
   createGame,
+  createGameWithSetup,
   EngineError,
   netWorth,
   sanitizeState,
   step,
   withSeed,
   ALLOWED_YEARS,
+  type GameSetupOverrides,
 } from '../core/engine';
 import { COMM, MAX_SEATS, PROTOCOL_VERSION } from './protocol';
 import {
@@ -96,6 +98,11 @@ export interface RoomDeps {
    * solo game does not fire the next CPU action before this device has shown the last one.
    */
   tempoLevel?: FxPacingLevel | (() => FxPacingLevel);
+  /**
+   * CPU専用「特別号」の開始条件。ローカルの特別号ファクトリだけが設定する。
+   * オンラインの new/restore/adopt は受け取らない。ワイヤにもセーブにも含めない。
+   */
+  scenario?: { seed: number; setup: GameSetupOverrides };
 }
 
 /** CPU / autoplay pacing (DESIGN §4). */
@@ -1249,9 +1256,11 @@ export class RoomController {
       return;
     }
 
-    const seed =
-      ((this.deps.randomInt(0x7fffffff) ^ Math.imul(this.deps.randomInt(0x7fffffff), 0x9e3779b1)) >>>
-        0) || 1;
+    const scenario = this.deps.scenario;
+    const seed = scenario
+      ? scenario.seed
+      : ((this.deps.randomInt(0x7fffffff) ^ Math.imul(this.deps.randomInt(0x7fffffff), 0x9e3779b1)) >>>
+            0) || 1;
 
     this.playerIdBySeat = [];
     this.seatByPlayerId = [];
@@ -1261,7 +1270,7 @@ export class RoomController {
     });
 
     try {
-      const created = createGame(this.deps.data, {
+      const config = {
         years: this.settings.years,
         seed,
         players: occupied.map((seat) => ({
@@ -1270,7 +1279,10 @@ export class RoomController {
           isCpu: seat.kind === 'cpu',
           cpuLevel: seat.cpuLevel,
         })),
-      });
+      };
+      const created = scenario
+        ? createGameWithSetup(this.deps.data, config, scenario.setup)
+        : createGame(this.deps.data, config);
       this.state = created.state;
       this.lastFx = created.fx;
       this.lastBy = 0;
