@@ -1,7 +1,7 @@
 /**
  * F14 message-window expression reactions.
  *
- * Every character ships 通常 / `_joy` / `_sad` sprites (60 characters, preloaded in the idle
+ * Every character ships 通常 / `_joy` / `_sad` sprites (68 characters, preloaded in the idle
  * tier), but the message window always showed the neutral face: the spoken line's mood only
  * reached the board portrait. This helper gives the window the line's own face (the sprite is
  * carried per line, so it reverts on the next line with no state to clean) and one hop of the

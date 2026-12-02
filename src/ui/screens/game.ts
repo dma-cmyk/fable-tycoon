@@ -3,6 +3,7 @@ import { cardNarrationFor, destination as destinationNarration, errandNarration,
 import { cardHandNote, cardUseBlockReason, isAutoCard } from '../../core/cardRules';
 import { piperMessageNarration } from '../../core/eventSpeech';
 import {  actorOf, annualIncome, distance, netWorth, type PublicState } from '../../core/engine';
+import { canUseSkill, skillRequirementUnmet } from '../../core/skills';
 import { sellPrice } from '../../core/economy';
 import { saleUpdateDiverged, type SellReason } from '../../core/sellAdvice';
 import { REALMS } from '../../core/realm';
@@ -3066,7 +3067,8 @@ export class GameScreen implements ScreenHandle {
     if (this.skillButton) {
       const actorPlayer = actor !== null ? state.players[actor] : undefined;
       const used = actorPlayer !== undefined && actorPlayer.skillUsedYear === state.year;
-      const ready = isMyTurn && !this.fxBusy && !this.actionPending && state.phase.t === 'turn_start' && !used;
+      const usable = actorPlayer !== undefined && canUseSkill(GAME_DATA, state, actorPlayer);
+      const ready = isMyTurn && usable && !this.fxBusy && !this.actionPending && state.phase.t === 'turn_start' && !used;
       this.skillButton.classList.toggle('is-ready', ready);
       this.skillButton.classList.toggle('is-used', used);
       this.skillButton.disabled = isGameOver;
@@ -4905,13 +4907,19 @@ export class GameScreen implements ScreenHandle {
     const actor = actorOf(state);
     const mine = actor !== null && this.myPlayerIds().includes(actor);
     const viewer = state.players.find((player) => this.myPlayerIds().includes(player.id)) ?? state.players[state.current];
-    const canAct = mine && this.interactiveNow() && !this.actionPending;
+    const canUse = actor !== null && canUseSkill(GAME_DATA, state, state.players[actor]);
+    const unmetRequirement =
+      mine && actor !== null && skillRequirementUnmet(GAME_DATA, state, state.players[actor])
+        ? '自分の物件を持っていると使える'
+        : undefined;
+    const canAct = mine && canUse && this.interactiveNow() && !this.actionPending;
     let handle: ModalHandle | null = null;
     handle = openSkillCommand({
       modal: this.app.modal,
       state,
       playerId: mine ? (actor as number) : (viewer?.id ?? state.current),
       canAct,
+      unmetRequirement,
       waitingForTarget: mine && state.phase.t === 'skill_target',
       onUse: () => {
         handle?.close();

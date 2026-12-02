@@ -26,7 +26,7 @@ import {
   type CityRealmFilter,
 } from '../../editorial/catalog';
 import { bestsByCondition, characterWins, conditionLabel, finishedEditions, recentEditions, titleStates } from '../../editorial/records';
-import { masteryRoster, MASTERY_THRESHOLDS } from '../../editorial/mastery';
+import { masteryRoster, masteryRosterGroups, MASTERY_THRESHOLDS } from '../../editorial/mastery';
 import { passportState, type PassportStamp } from '../../editorial/passport';
 import { BACKUP_MAX_BYTES } from '../../editorial/backup';
 import { THEMES } from '../../editorial/themes';
@@ -765,22 +765,30 @@ export class EditorialScreen implements ScreenHandle {
     if (!snapshot) return;
     const roster = masteryRoster(finishedEditions(snapshot));
     const filtered = this.masteryFilter.status === 'trained' ? roster.filter((entry) => entry.points > 0) : roster;
-    const trained = roster.filter((entry) => entry.points > 0).length;
-    const level3 = roster.filter((entry) => entry.level >= 3).length;
-    const level5 = roster.filter((entry) => entry.level >= 5).length;
+    const groups = masteryRosterGroups(roster);
+    const initial3 = groups.initial.filter((entry) => entry.level >= 3).length;
+    const initial5 = groups.initial.filter((entry) => entry.level >= 5).length;
+    const added3 = groups.added.filter((entry) => entry.level >= 3).length;
+    const added5 = groups.added.filter((entry) => entry.level >= 5).length;
     const { root, list, detail } = this.layout('名鑑の一覧');
     list.append(
       this.progressBlock(
-        '名鑑に載ったキャラクター',
-        trained,
-        roster.length,
-        `Lv3以上 ${level3}人 ・ Lv5 ${level5}人。通常CPU戦の完走だけで加点します。`,
+        `初期${groups.initial.length}人`,
+        groups.initial.filter((entry) => entry.points > 0).length,
+        groups.initial.length,
+        `Lv3以上 ${initial3}人 ・ Lv5 ${initial5}人。通常CPU戦の完走だけで加点します。`,
+      ),
+      this.progressBlock(
+        `追加${groups.added.length}人`,
+        groups.added.filter((entry) => entry.points > 0).length,
+        groups.added.length,
+        `Lv3以上 ${added3}人 ・ Lv5 ${added5}人。`,
       ),
       h(
         'div',
         { class: 'editorial-filters' },
         this.select('状態', this.masteryFilter.status, [
-          ['all', '全60人'],
+          ['all', `全${roster.length}人`],
           ['trained', '記録あり'],
         ], (value) => {
           this.masteryFilter.status = value as MasteryFilter['status'];

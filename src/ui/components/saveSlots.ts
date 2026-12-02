@@ -539,8 +539,12 @@ export function openSaveManager(options: SaveManagerOptions): void {
     const duplicates = (result.duplicates ?? 0) > 0
       ? `（${result.duplicates} 件は同じセーブがあるため飛ばしました）`
       : '';
+    const cardOnly =
+      (result.migratedFrom?.length ?? 0) > 0 && (result.migratedFrom ?? []).every((key) => !key.includes('-c'));
     const migrated = result.migrated
-      ? `（${result.migrated} 件は旧カードルールから移行。以後は23枚の新ルールで進みます）`
+      ? cardOnly
+        ? `（${result.migrated} 件は旧カードルールから移行。以後は23枚の新ルールで進みます）`
+        : `（${result.migrated} 件は以前の版から引きつぎました）`
       : '';
     feedback.textContent = `${result.imported.length} 件のセーブを読み込みました${migrated}${skipped}${duplicates}。`;
     if (result.imported.length === 0) {
@@ -552,7 +556,9 @@ export function openSaveManager(options: SaveManagerOptions): void {
     } else {
       toasts.show(
         result.migrated
-          ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
+          ? cardOnly
+            ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
+            : `${result.imported.length} 件を読み込み、${result.migrated} 件を以前の版から引きつぎました`
           : `${result.imported.length} 件のセーブを読み込みました`,
         'good',
         4000,

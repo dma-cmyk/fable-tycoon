@@ -139,6 +139,8 @@ export interface SkillCommandOptions {
   canAct: boolean;
   /** skill_target フェーズ中なら対象選択の案内を出す。 */
   waitingForTarget?: boolean;
+  /** 手番・未使用でも前提条件が満たされないときの案内（ゼペットの物件など）。 */
+  unmetRequirement?: string;
   onUse: () => void;
 }
 
@@ -161,7 +163,9 @@ export function openSkillCommand(options: SkillCommandOptions): ModalHandle {
     ? { cls: 'is-used', text: '❌ 今年はもう使った（来年また使える）' }
     : !atTurnStart
       ? { cls: 'is-waiting', text: '⌛ 手番開始のときだけ使える' }
-      : options.waitingForTarget
+      : options.unmetRequirement
+        ? { cls: 'is-waiting', text: `⌛ ${options.unmetRequirement}` }
+        : options.waitingForTarget
         ? { cls: 'is-waiting', text: '🎯 対象を選んでください' }
         : ready
           ? { cls: 'is-ready', text: '✅ 今すぐ使える（この手番はまだサイコロをふれる）' }

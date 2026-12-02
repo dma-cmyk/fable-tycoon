@@ -14,9 +14,9 @@ const ALL: CharacterFilterState = {
 const chars = GAME_DATA.characters;
 
 describe('character filter', () => {
-  it('maps 日本 to japan and counts 11', () => {
-    expect(chars.filter((character) => regionGroupOf(character.originRegion) === 'japan')).toHaveLength(11);
-    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(11);
+  it('maps 日本 to japan and counts 13', () => {
+    expect(chars.filter((character) => regionGroupOf(character.originRegion) === 'japan')).toHaveLength(13);
+    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(13);
   });
 
   it('filters 日本 + animal to 4', () => {
@@ -24,17 +24,17 @@ describe('character filter', () => {
   });
 
   it('maps every character to exactly one of the 4 region groups', () => {
-    expect(chars).toHaveLength(60);
+    expect(chars).toHaveLength(68);
     for (const character of chars) {
       const matches = (['japan', 'europe', 'asia_middle_east', 'africa_latam'] as const).filter(
         (group) => regionGroupOf(character.originRegion) === group,
       );
       expect(matches).toHaveLength(1);
     }
-    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(11);
-    expect(filterCharacters(chars, { ...ALL, region: 'europe' })).toHaveLength(36);
-    expect(filterCharacters(chars, { ...ALL, region: 'asia_middle_east' })).toHaveLength(9);
-    expect(filterCharacters(chars, { ...ALL, region: 'africa_latam' })).toHaveLength(4);
+    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(13);
+    expect(filterCharacters(chars, { ...ALL, region: 'europe' })).toHaveLength(38);
+    expect(filterCharacters(chars, { ...ALL, region: 'asia_middle_east' })).toHaveLength(11);
+    expect(filterCharacters(chars, { ...ALL, region: 'africa_latam' })).toHaveLength(6);
   });
 
   it('classifies new regions into the expected 4 groups', () => {

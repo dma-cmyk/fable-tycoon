@@ -383,8 +383,8 @@ describe('自分の送信によらない更新の検知', () => {
 });
 
 describe('相談役データ', () => {
-  it('既存29人分の配役があり、相談役と4つの台詞がそろっている', () => {
-    expect(implementedSellAdvisorCount()).toBe(29);
+  it('45人分の配役があり、相談役と4つの台詞がそろっている', () => {
+    expect(implementedSellAdvisorCount()).toBe(45);
     const advisorIds = new Set<string>();
     for (const [characterId, advisorId] of Object.entries(sellAdviceData.pairs)) {
       expect(GAME_DATA.characters.some((character) => character.id === characterId)).toBe(true);
@@ -397,7 +397,7 @@ describe('相談役データ', () => {
         expect(line).not.toMatch(/[0-9０-９]/);
       }
     }
-    expect(advisorIds.size).toBe(29);
+    expect(advisorIds.size).toBe(45);
   });
 
   it('未配役のキャラクターには相談役を返さない', () => {

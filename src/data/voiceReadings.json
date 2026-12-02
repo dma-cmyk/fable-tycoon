@@ -524,6 +524,62 @@
       "accentType": 0,
       "priority": 10,
       "note": "カード追加（報告156）: 手切れ金＝てぎれきん。「てぎれ」を固定"
+    },
+    {
+      "surface": "乙姫",
+      "pronunciation": "オトヒメ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "竹取の翁",
+      "pronunciation": "タケトリノオキナ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "三蔵法師",
+      "pronunciation": "サンゾウホウシ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "モルジアナ",
+      "pronunciation": "モルジアナ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "ゼペット",
+      "pronunciation": "ゼペット",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "競走のウサギ",
+      "pronunciation": "キョウソウノウサギ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "アンデスのキツネ",
+      "pronunciation": "アンデスノキツネ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "井戸番",
+      "pronunciation": "イドバン",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ8人の名前・和語の読み（175m）"
     }
   ],
   "rules": [

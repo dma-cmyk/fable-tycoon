@@ -429,8 +429,20 @@ async function scenarioPlay(browser) {
   await tab(page, 'mastery');
   await page.waitForSelector('.editorial-mastery-row');
   const masteryRows = await page.locator('.editorial-mastery-row').count();
+  const expectedIds = await page.evaluate(async () => {
+    const module = await import('/src/data/index.ts');
+    return module.GAME_DATA.characters.map((character) => character.id);
+  });
+  const displayedIds = await page
+    .locator('.editorial-mastery-row')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-id')));
   const momotaroRow = page.locator('.editorial-mastery-row').filter({ hasText: '桃太郎' });
-  check('mastery: all 60 characters are listed', masteryRows === 60, `${masteryRows} rows`);
+  check('mastery: all 68 characters are listed', masteryRows === 68, `${masteryRows} rows`);
+  check(
+    'mastery: displayed ids match the roster',
+    displayedIds.length === expectedIds.length && expectedIds.every((id) => displayedIds.includes(id)),
+    `${displayedIds.length} / ${expectedIds.length}`,
+  );
   check('mastery: migrated edition gives Momotaro Lv3', (await momotaroRow.innerText()).includes('Lv3'), await momotaroRow.innerText());
   await momotaroRow.click();
   const voice = page.locator('.editorial-mastery-voice');
@@ -439,6 +451,12 @@ async function scenarioPlay(browser) {
     (await voice.count()) === 1 && (await voice.isEnabled()),
     await voice.innerText().catch(() => ''),
   );
+  const lastNewRow = page.locator('.editorial-mastery-row[data-id="kalulu_lion"]');
+  check('mastery: the last new character is listed', (await lastNewRow.count()) === 1);
+  await lastNewRow.click();
+  await page.waitForSelector('.editorial-mastery-detail .editorial-detail-title');
+  const lastNewTitle = await page.locator('.editorial-mastery-detail .editorial-detail-title').innerText();
+  check('mastery: the last new character opens', lastNewTitle.includes('井戸番のライオン'), lastNewTitle);
   await shot(page, 'pc-mastery');
   await shot(page, 'pc-mastery-detail');
 

@@ -306,10 +306,11 @@ async function waitForPeerMessage(
   test: (message: P2PMessage) => boolean,
   timeoutMs: number,
   label: string,
+  from = 0,
 ): Promise<P2PMessage> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const found = messages.find(test);
+    const found = messages.slice(from).find(test);
     if (found) return found;
     const paused = Promise.withResolvers<void>();
     setTimeout(paused.resolve, 25);
@@ -1693,21 +1694,23 @@ async function createSplitRoom(
         'v1 hello rejection',
       );
 
-      // Same protocol, previous compatibility key (`-c1` without the year facts) must also be
-      // refused: both builds would otherwise compute different interview scripts.
+      // Same protocol, the 60-character key (without the roster revision) must also be refused:
+      // both builds would otherwise draw, voice and resolve different characters.
+      const seenBeforeOldKey = seen.length;
       await oldTab.send('test-host', {
         t: 'hello',
         v: PROTOCOL_VERSION,
         roomId: hostSession.roomId,
         name: 'old-key',
         token: oldIdentity.fingerprint,
-        boardVersion: BOARD_VERSION.replace(/-y\d+$/, ''),
+        boardVersion: BOARD_VERSION.replace(/-r\d+$/, ''),
       });
       await waitForPeerMessage(
         seen,
         (message) => 't' in message && message.t === 'error' && message.code === 'bad_version',
         10_000,
         'previous-key hello rejection',
+        seenBeforeOldKey,
       );
 
       // Retained room broadcasts (the start snapshot) replay on subscribe; only messages produced
@@ -1803,7 +1806,7 @@ async function createSplitRoom(
       }
     ).transport;
     if (!transport) throw new Error('host transport missing');
-    // The previous compatibility key (without the year facts) must be refused even when the
+    // The 60-character key (without the roster revision) must be refused even when the
     // message arrives as a welcome, not only as a guest hello.
     await transport.broadcast({
       t: 'welcome',
@@ -1812,7 +1815,7 @@ async function createSplitRoom(
       seat: 1,
       lobby,
       chat: [],
-      boardVersion: BOARD_VERSION.replace(/-y\d+$/, ''),
+      boardVersion: BOARD_VERSION.replace(/-r\d+$/, ''),
       gen: 1,
     });
     await rejected;

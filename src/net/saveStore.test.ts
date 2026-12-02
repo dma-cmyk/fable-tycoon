@@ -142,7 +142,12 @@ function fakeRoom(state: PublicState = fakeState(), seatKinds: string[] = ['huma
     roomId: 'LOCAL',
     status: 'playing',
     settings: { years: 20, turnSeconds: 0, visibility: 'private' },
-    seats: seatKinds.map((kind, index) => ({ index, kind, name: `P${index}` })),
+    seats: seatKinds.map((kind, index) => ({
+      index,
+      kind,
+      name: `P${index}`,
+      characterId: state.players[index]?.characterId ?? null,
+    })),
     state,
   });
 }
@@ -1074,7 +1079,7 @@ describe('card-rule revision saves', () => {
       context: { mode: 'solo', years: 20, label: '' },
     });
     expect(written.ok).toBe(true);
-    const previousKey = BOARD_VERSION.replace(/-y\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-r\d+$/, '');
     const id = manualSaveId(1);
     const key = `${SAVE_KEY_PREFIX}${id}`;
     const payload = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
@@ -1118,7 +1123,7 @@ describe('card-rule revision saves', () => {
       summary: { boardVersion: string };
       room: string;
     };
-    const previousKey = BOARD_VERSION.replace(/-y\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-r\d+$/, '');
 
     const other = structuredClone(payload);
     other.summary.boardVersion = 'b-deadbeef';
@@ -1137,5 +1142,162 @@ describe('card-rule revision saves', () => {
     expect(imported.ok).toBe(true);
     expect(imported.migrated).toBe(1);
     expect(listSaves().some((save) => save.boardVersion === BOARD_VERSION)).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------- character roster revision
+
+describe('character roster revision saves', () => {
+  const olderKeys = (): string[] => {
+    const withoutRoster = BOARD_VERSION.replace(/-r\d+$/, '');
+    const withoutYearFacts = withoutRoster.replace(/-y\d+$/, '');
+    const bare = withoutYearFacts.replace(/-c\d+$/, '');
+    return [withoutRoster, withoutYearFacts, bare];
+  };
+
+  it('upgrades every published same-board key, including the bare 15-card and -c1 builds', () => {
+    const fake = installStorage();
+    const keys = olderKeys();
+    keys.forEach((boardVersion, index) => {
+      const slot = index + 1;
+      writeManualSave({
+        slot,
+        gameId: `migrate-roster-${slot}`,
+        room: fakeRoom(),
+        state: fakeState(),
+        context: { mode: 'solo', years: 20, label: '' },
+      });
+      const id = manualSaveId(slot);
+      const key = `${SAVE_KEY_PREFIX}${id}`;
+      const payload = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
+      payload.summary.boardVersion = boardVersion;
+      fake.map.set(key, JSON.stringify(payload));
+      const indexRaw = JSON.parse(fake.map.get(INDEX_KEY) as string) as { saves: { id: string; boardVersion: string }[] };
+      for (const entry of indexRaw.saves) if (entry.id === id) entry.boardVersion = boardVersion;
+      fake.map.set(INDEX_KEY, JSON.stringify(indexRaw));
+
+      const read = readSave(id);
+      expect(read.ok, boardVersion).toBe(true);
+      if (!read.ok) return;
+      expect(read.migratedFrom).toBe(boardVersion);
+      expect(read.payload.summary.boardVersion).toBe(BOARD_VERSION);
+    });
+  });
+
+  it('does not let a migratable board key skip the wire-version check', () => {
+    const fake = installStorage();
+    writeManualSave({
+      slot: 1,
+      gameId: 'protocol-hole',
+      room: fakeRoom(),
+      state: fakeState(),
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    const id = manualSaveId(1);
+    const key = `${SAVE_KEY_PREFIX}${id}`;
+    const payload = JSON.parse(fake.map.get(key) as string) as {
+      summary: { boardVersion: string; protocolVersion: number };
+    };
+    payload.summary.boardVersion = BOARD_VERSION.replace(/-r\d+$/, '');
+    payload.summary.protocolVersion = PROTOCOL_VERSION - 1;
+    fake.map.set(key, JSON.stringify(payload));
+
+    const read = readSave(id);
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.error.code).toBe('protocol');
+  });
+
+  it('refuses a save whose state names an unknown character, and still reads known ids', () => {
+    const fake = installStorage();
+    writeManualSave({
+      slot: 1,
+      gameId: 'unknown-character',
+      room: fakeRoom(),
+      state: fakeState(),
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    const id = manualSaveId(1);
+    const key = `${SAVE_KEY_PREFIX}${id}`;
+    const payload = JSON.parse(fake.map.get(key) as string) as { room: string };
+    const room = JSON.parse(payload.room) as { state: { players: { characterId: string }[] } };
+    room.state.players[0].characterId = 'unknown_hero';
+    payload.room = JSON.stringify(room);
+    fake.map.set(key, JSON.stringify(payload));
+
+    const read = readSave(id);
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.error.code).toBe('corrupt');
+
+    // A new-roster character is a known id now, so the summary, seat and state agree.
+    const newState = fakeState({
+      players: fakeState().players.map((player, index) =>
+        index === 0 ? { ...player, characterId: 'otohime' } : player,
+      ),
+    });
+    writeManualSave({
+      slot: 1,
+      gameId: 'known-new-character',
+      room: fakeRoom(newState),
+      state: newState,
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    const newRead = readSave(manualSaveId(1));
+    expect(newRead.ok).toBe(true);
+    if (!newRead.ok) return;
+    expect(newRead.payload.summary.players[0]?.characterId).toBe('otohime');
+    const newRoom = JSON.parse(newRead.payload.room) as {
+      seats: { characterId: string | null }[];
+      state: { players: { characterId: string }[] };
+    };
+    expect(newRoom.seats[0]?.characterId).toBe('otohime');
+    expect(newRoom.state.players[0]?.characterId).toBe('otohime');
+
+    // An in-progress errand's requester is a character id too: unknown values are refused
+    // without changing the stored slot.
+    const errandState = fakeState({
+      errand: { cityId: 'tokyo', bonus: 20, requester: 'cheshire', title: 'チェシャ猫の頼み', drawnRound: 3 },
+    } as Partial<PublicState>);
+    writeManualSave({
+      slot: 2,
+      gameId: 'old-errand',
+      room: fakeRoom(errandState),
+      state: errandState,
+      context: { mode: 'solo', years: 20, label: '' },
+    });
+    const oldErrandRead = readSave(manualSaveId(2));
+    expect(oldErrandRead.ok).toBe(true);
+    if (!oldErrandRead.ok) return;
+    expect(JSON.parse(oldErrandRead.payload.room).state.errand.requester).toBe('cheshire');
+
+    const slot2Key = `${SAVE_KEY_PREFIX}${manualSaveId(2)}`;
+    const broken = JSON.parse(fake.map.get(slot2Key) as string) as { room: string };
+    const brokenRoom = JSON.parse(broken.room) as { state: { errand: { requester: string } } };
+    brokenRoom.state.errand.requester = 'unknown_hero';
+    broken.room = JSON.stringify(brokenRoom);
+    fake.map.set(slot2Key, JSON.stringify(broken));
+    const before = fake.map.get(slot2Key);
+    const refused = readSave(manualSaveId(2));
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.error.code).toBe('corrupt');
+    expect(fake.map.get(slot2Key)).toBe(before); // 原本は無変更
+
+    // The same broken payload is refused by file import.
+    const brokenPayload = JSON.parse(fake.map.get(slot2Key) as string) as {
+      formatVersion: number;
+      summary: unknown;
+    };
+    const file = JSON.stringify({
+      app: 'fable-tycoon',
+      v: SAVE_FORMAT_VERSION,
+      kind: 'saves',
+      exportedAt: Date.now(),
+      saves: [{ formatVersion: brokenPayload.formatVersion, summary: brokenPayload.summary, room: broken.room }],
+    });
+    const imported = importSaves(file);
+    expect(imported.ok).toBe(false);
+    expect(imported.imported).toHaveLength(0);
   });
 });

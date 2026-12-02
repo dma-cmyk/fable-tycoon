@@ -56,7 +56,15 @@
       "tortoise": "長期投資で大もうけ",
       "thumbelina": "花の観光で大もうけ",
       "robin_hood": "富を配って大もうけ",
-      "kappa": "川の物流で大もうけ"
+      "kappa": "川の物流で大もうけ",
+      "otohime": "真珠がよく採れたわ",
+      "bamboo_cutter": "竹がようけ売れたわい",
+      "tang_sanzang": "糧が増えて助かった",
+      "morgiana": "隠し財布を見つけたわ",
+      "geppetto": "注文が殺到だ",
+      "race_hare": "ニンジンが当たった！",
+      "andean_fox": "宴で土産をもらった",
+      "kalulu_lion": "良い水が出たぞ"
     }
   },
   {
@@ -116,7 +124,15 @@
       "tortoise": "急かすな、まだ早い",
       "thumbelina": "花を踏むな、商品だ",
       "robin_hood": "森の通行料を払え",
-      "kappa": "きゅうりを取るな"
+      "kappa": "きゅうりを取るな",
+      "otohime": "潮を汚す者は許さない",
+      "bamboo_cutter": "竹を折る奴は許さん",
+      "tang_sanzang": "経巻を汚すとは何事だ",
+      "morgiana": "印を付け直すわよ",
+      "geppetto": "道具を壊すでない",
+      "race_hare": "起こすなって言っただろ！",
+      "andean_fox": "尻尾を踏むな",
+      "kalulu_lion": "井戸を汚すな"
     }
   },
   {
@@ -176,7 +192,15 @@
       "tortoise": "ゆっくり損をした",
       "thumbelina": "花が枯れて大損だ",
       "robin_hood": "配りすぎて大損だ",
-      "kappa": "皿が割れて大損だ"
+      "kappa": "皿が割れて大損だ",
+      "otohime": "宝箱が流れていった…",
+      "bamboo_cutter": "竹薮が枯れてしもうた…",
+      "tang_sanzang": "旅の費用が尽きた…",
+      "morgiana": "鍵を落としてしまった…",
+      "geppetto": "材木が買えん…",
+      "race_hare": "ニンジンを落とした…",
+      "andean_fox": "帰りの便がない…",
+      "kalulu_lion": "蜂蜜の壺が空だ…"
     }
   },
   {
@@ -236,7 +260,15 @@
       "tortoise": "亀の歩みで笑う",
       "thumbelina": "ツバメと笑いが止まらん",
       "robin_hood": "義賊で笑いが止まらん",
-      "kappa": "河童の相場で大笑い"
+      "kappa": "河童の相場で大笑い",
+      "otohime": "ふふ、海は今日も笑ってる",
+      "bamboo_cutter": "ほっほ、今日は良い竹日和じゃ",
+      "tang_sanzang": "ふふ、道中も悪くない",
+      "morgiana": "ふふ、盗賊も慌ててる",
+      "geppetto": "ほっほ、木屑も笑う",
+      "race_hare": "あはは、寝過ごした！",
+      "andean_fox": "空から見ると面白いな",
+      "kalulu_lion": "がはは、水も笑う"
     }
   },
   {
@@ -296,7 +328,15 @@
       "tortoise": "甲羅でゆっくり踊る",
       "thumbelina": "花びらで踊るわ",
       "robin_hood": "森の宴で踊ろう",
-      "kappa": "川でくるくる踊る"
+      "kappa": "川でくるくる踊る",
+      "otohime": "竜宮の舞を披露しましょう",
+      "bamboo_cutter": "翁の舞を披露しよう",
+      "tang_sanzang": "荷をまとめて歩こう",
+      "morgiana": "踊って油をかわすわ",
+      "geppetto": "鉋くずの舞を見せよう",
+      "race_hare": "走って踊ってひと休み",
+      "andean_fox": "宴の踊りをしよう",
+      "kalulu_lion": "井戸端の踊りだ"
     }
   },
   {
@@ -356,7 +396,15 @@
       "tortoise": "遅くてすみません",
       "thumbelina": "花を返します、ごめん",
       "robin_hood": "手数料を返します",
-      "kappa": "きゅうりを返します"
+      "kappa": "きゅうりを返します",
+      "otohime": "船賃だけはお許しを",
+      "bamboo_cutter": "手入れ代だけは勘弁してくれ",
+      "tang_sanzang": "宿代だけはお待ちを",
+      "morgiana": "見逃してちょうだい",
+      "geppetto": "材料費だけはお許しを",
+      "race_hare": "昼寝だけは許して",
+      "andean_fox": "案内料だけはお許しを",
+      "kalulu_lion": "水だけは許してくれ"
     }
   },
   {
@@ -416,7 +464,15 @@
       "tortoise": "長期マネーをまく",
       "thumbelina": "花マネーをまくわ",
       "robin_hood": "富を配ってやる",
-      "kappa": "川マネーをまくぞ"
+      "kappa": "川マネーをまくぞ",
+      "otohime": "真珠をばらまいてあげる",
+      "bamboo_cutter": "竹の実をばらまくぞ",
+      "tang_sanzang": "旅の糧を分けよう",
+      "morgiana": "金貨をばらまくわよ",
+      "geppetto": "木屑をばらまくぞ",
+      "race_hare": "ニンジンを配るよ！",
+      "andean_fox": "実りを分けよう",
+      "kalulu_lion": "蜂蜜を配るぞ"
     }
   },
   {
@@ -476,7 +532,15 @@
       "tortoise": "この甲羅は安全資産",
       "thumbelina": "この花畑は私の物",
       "robin_hood": "この弓は正義だ",
-      "kappa": "この川は俺の港だ"
+      "kappa": "この川は俺の港だ",
+      "otohime": "竜宮の宝庫を見なさい",
+      "bamboo_cutter": "この竹の太さを見よ",
+      "tang_sanzang": "この経巻の重みを見よ",
+      "morgiana": "この目を見れば分かるわ",
+      "geppetto": "この細工を見よ",
+      "race_hare": "この脚を見てよ",
+      "andean_fox": "この尾の先を見よ",
+      "kalulu_lion": "この鬣を見よ"
     }
   },
   {
@@ -536,7 +600,15 @@
       "tortoise": "兎に感謝だ",
       "thumbelina": "ツバメに感謝です",
       "robin_hood": "森の仲間に感謝だ",
-      "kappa": "きゅうりに感謝だ"
+      "kappa": "きゅうりに感謝だ",
+      "otohime": "良い潮に感謝するわ",
+      "bamboo_cutter": "良い土に感謝じゃ",
+      "tang_sanzang": "旅の仲間に感謝する",
+      "morgiana": "助けてくれてありがとう",
+      "geppetto": "良い木に感謝する",
+      "race_hare": "応援ありがとう！",
+      "andean_fox": "良い風に感謝する",
+      "kalulu_lion": "水をくれた村に感謝だ"
     }
   },
   {
@@ -596,7 +668,15 @@
       "tortoise": "急がば回れだぞ",
       "thumbelina": "花の蜜で釣るわよ",
       "robin_hood": "矢の先を見てみろ",
-      "kappa": "川に引きずり込むぞ"
+      "kappa": "川に引きずり込むぞ",
+      "otohime": "その船足で追ってくる？",
+      "bamboo_cutter": "わしの籠に入ってみるか？",
+      "tang_sanzang": "その道、私が先に通った",
+      "morgiana": "その鍵、本当に合ってるの？",
+      "geppetto": "その棚、わしが直してやる",
+      "race_hare": "追いつけたら起こしてね",
+      "andean_fox": "その崖、飛べるかい？",
+      "kalulu_lion": "その喉、渇いてるだろ？"
     }
   },
   {
@@ -656,7 +736,15 @@
       "tortoise": "急ぐと損するぞ",
       "thumbelina": "春が来る、急いで",
       "robin_hood": "お尋ね者が来る、急げ",
-      "kappa": "川が増水する、急げ"
+      "kappa": "川が増水する、急げ",
+      "otohime": "潮が待ってくれないの",
+      "bamboo_cutter": "竹が伸びるまで待てんのか",
+      "tang_sanzang": "日が暮れる前に進もう",
+      "morgiana": "夜が明ける前に進むわ",
+      "geppetto": "乾く前に進めんのか",
+      "race_hare": "急ぐと眠くなるんだよ",
+      "andean_fox": "風が待ってくれない",
+      "kalulu_lion": "水が干上がる前に進め"
     }
   },
   {
@@ -717,7 +805,15 @@
       "tortoise": "ゆっくり投げるぞ",
       "thumbelina": "花びらと投げるわ",
       "robin_hood": "矢で投げ返すぞ",
-      "kappa": "きゅうりと投げるぞ"
+      "kappa": "きゅうりと投げるぞ",
+      "otohime": "海の幸をどうぞ",
+      "bamboo_cutter": "竹の実を投げるぞ",
+      "tang_sanzang": "旅の糧をどうぞ",
+      "morgiana": "市場のトマトよ",
+      "geppetto": "木の実をどうぞ",
+      "race_hare": "トマトをどうぞ",
+      "andean_fox": "宴の実りをどうぞ",
+      "kalulu_lion": "井戸端の実りだ"
     },
     "hitLines": {
       "default": "トマトが顔に当たった",
@@ -768,7 +864,15 @@
       "tortoise": "甲羅で受ける",
       "thumbelina": "花が赤くなった",
       "robin_hood": "森に返すぞ",
-      "kappa": "きゅうりの方が赤い"
+      "kappa": "きゅうりの方が赤い",
+      "otohime": "海のトマトは赤すぎるわ",
+      "bamboo_cutter": "トマトで竹籠が汚れた",
+      "tang_sanzang": "トマトで経巻が汚れた",
+      "morgiana": "トマトで印が滲んだわ",
+      "geppetto": "トマトで木が汚れた",
+      "race_hare": "トマトで足が濡れた",
+      "andean_fox": "宴のトマトが飛んできた",
+      "kalulu_lion": "トマトで井戸が汚れた"
     }
   },
   {
@@ -829,7 +933,15 @@
       "tortoise": "パイは冷ましてから",
       "thumbelina": "花のパイはいかが",
       "robin_hood": "パイは分け合おう",
-      "kappa": "パイは川に流す"
+      "kappa": "パイは川に流す",
+      "otohime": "潮風味のパイよ",
+      "bamboo_cutter": "竹皮包みのパイじゃ",
+      "tang_sanzang": "旅のパイだ",
+      "morgiana": "焼きたてをどうぞ",
+      "geppetto": "工房のパイだ",
+      "race_hare": "パイは後で食べるよ",
+      "andean_fox": "空のパイだ",
+      "kalulu_lion": "蜂蜜パイだ"
     },
     "hitLines": {
       "default": "パイまみれになった",
@@ -880,7 +992,15 @@
       "tortoise": "ゆっくり食う",
       "thumbelina": "パイより蜜だ",
       "robin_hood": "パイは分ける",
-      "kappa": "パイよりきゅうり"
+      "kappa": "パイよりきゅうり",
+      "otohime": "パイが潮を吸ったわ",
+      "bamboo_cutter": "パイの屑が竹に挟まった",
+      "tang_sanzang": "パイが経巻に挟まった",
+      "morgiana": "パイの屑が袖に入った",
+      "geppetto": "パイが木屑にまみれた",
+      "race_hare": "パイで足が重いよ",
+      "andean_fox": "パイで尻尾が重い",
+      "kalulu_lion": "パイで鬣が汚れた"
     }
   },
   {
@@ -941,7 +1061,15 @@
       "tortoise": "札で甲羅を叩くな",
       "thumbelina": "花で札を包むわ",
       "robin_hood": "札は貧者に配る",
-      "kappa": "皿で札を弾く"
+      "kappa": "皿で札を弾く",
+      "otohime": "札で頬を冷やしなさい",
+      "bamboo_cutter": "札で竹を叩くでない",
+      "tang_sanzang": "札は経巻に挟んでおく",
+      "morgiana": "札は袖にしまっておくわ",
+      "geppetto": "札は木箱にしまおう",
+      "race_hare": "お札で目が覚めた",
+      "andean_fox": "札は羽根で払おう",
+      "kalulu_lion": "札で水を買うか"
     },
     "hitLines": {
       "default": "札束で頬が赤い",
@@ -992,7 +1120,15 @@
       "tortoise": "札は甲羅で弾く",
       "thumbelina": "花びらで包む",
       "robin_hood": "札は配る物だ",
-      "kappa": "札で皿を叩くな"
+      "kappa": "札で皿を叩くな",
+      "otohime": "札で頬を冷やすなんて",
+      "bamboo_cutter": "札が竹に当たったぞ",
+      "tang_sanzang": "札で旅の邪魔をするな",
+      "morgiana": "札で頬を叩くの？",
+      "geppetto": "札で木を叩くでない",
+      "race_hare": "札で耳を叩くなよ",
+      "andean_fox": "札で尾を叩くな",
+      "kalulu_lion": "札で鬣を叩くな"
     }
   },
   {
@@ -1058,7 +1194,15 @@
       "tortoise": "団子はゆっくり食う",
       "thumbelina": "団子が花より大きい",
       "robin_hood": "団子は貧者に配る",
-      "kappa": "団子よりきゅうり"
+      "kappa": "団子よりきゅうり",
+      "otohime": "団子で潮が濁ったわ",
+      "bamboo_cutter": "団子が籠の底に落ちた",
+      "tang_sanzang": "団子が経巻の間に入った",
+      "morgiana": "団子が油壺に入った",
+      "geppetto": "団子が鉋の上に落ちた",
+      "race_hare": "団子で脚が止まった",
+      "andean_fox": "団子が崖に落ちた",
+      "kalulu_lion": "団子が井戸に落ちた"
     }
   },
   {
@@ -1222,7 +1366,15 @@
       "tortoise": "針はゆっくり抜く",
       "thumbelina": "針が花より大きい",
       "robin_hood": "針は貧者に配る",
-      "kappa": "針よりきゅうり"
+      "kappa": "針よりきゅうり",
+      "otohime": "針が真珠を貫いた",
+      "bamboo_cutter": "針が竹を裂いたわい",
+      "tang_sanzang": "針が経巻を綴じた",
+      "morgiana": "針が指に刺さったわ",
+      "geppetto": "針が指に刺さったぞ",
+      "race_hare": "針が足に刺さった",
+      "andean_fox": "針が尾に刺さった",
+      "kalulu_lion": "針が井戸に落ちた"
     }
   },
   {
@@ -1288,7 +1440,15 @@
       "tortoise": "茶はゆっくり淹れる",
       "thumbelina": "茶釜が花より大きい",
       "robin_hood": "茶は貧者に配る",
-      "kappa": "茶よりきゅうり"
+      "kappa": "茶よりきゅうり",
+      "otohime": "熱い茶が飛んできたわ",
+      "bamboo_cutter": "茶釜で竹が焦げた",
+      "tang_sanzang": "茶釜の湯が経巻にかかった",
+      "morgiana": "茶釜の湯がかかった",
+      "geppetto": "茶釜で棚が焦げた",
+      "race_hare": "茶釜で足を打った",
+      "andean_fox": "茶釜が尾に当たった",
+      "kalulu_lion": "茶釜の熱で水が沸いた"
     }
   },
   {
@@ -1354,7 +1514,15 @@
       "tortoise": "棍棒はゆっくり受ける",
       "thumbelina": "棍棒が花より大きい",
       "robin_hood": "棍棒は森に返す",
-      "kappa": "棍棒よりきゅうり"
+      "kappa": "棍棒よりきゅうり",
+      "otohime": "棍棒で貝が割れた",
+      "bamboo_cutter": "棍棒で竹がしなった",
+      "tang_sanzang": "弟子の棍棒が飛んできた",
+      "morgiana": "棍棒が戸を割った",
+      "geppetto": "棍棒で棚が割れた",
+      "race_hare": "棍棒で脚がすくんだ",
+      "andean_fox": "棍棒で崖が崩れた",
+      "kalulu_lion": "棍棒で桶が割れた"
     }
   },
   {
@@ -1420,7 +1588,15 @@
       "tortoise": "錨はゆっくり上げる",
       "thumbelina": "錨が花より大きい",
       "robin_hood": "錨は海に返す",
-      "kappa": "錨よりきゅうり"
+      "kappa": "錨よりきゅうり",
+      "otohime": "錨が船に刺さったわ",
+      "bamboo_cutter": "錨が竹薮に刺さった",
+      "tang_sanzang": "錨が荷物を裂いた",
+      "morgiana": "錨が入口を塞いだ",
+      "geppetto": "錨が材木に刺さった",
+      "race_hare": "錨で足が止まった",
+      "andean_fox": "錨が道を塞いだ",
+      "kalulu_lion": "錨が井戸に刺さった"
     }
   },
   {
@@ -1486,7 +1662,15 @@
       "tortoise": "ランプはゆっくり磨く",
       "thumbelina": "ランプが花より大きい",
       "robin_hood": "ランプは貧者に配る",
-      "kappa": "ランプよりきゅうり"
+      "kappa": "ランプよりきゅうり",
+      "otohime": "ランプの油がかかった",
+      "bamboo_cutter": "ランプの火で竹が燃える",
+      "tang_sanzang": "ランプの油が経巻に飛んだ",
+      "morgiana": "ランプの油が飛んだ",
+      "geppetto": "ランプの油が木に染みた",
+      "race_hare": "ランプで目がくらむ",
+      "andean_fox": "ランプの油が尾に付いた",
+      "kalulu_lion": "ランプの油が水に浮く"
     }
   },
   {
@@ -1608,7 +1792,15 @@
       "tortoise": "時計はゆっくり進む",
       "thumbelina": "時計が花より大きい",
       "robin_hood": "時計は貧者に配る",
-      "kappa": "時計よりきゅうり"
+      "kappa": "時計よりきゅうり",
+      "otohime": "時計が海に沈んだ",
+      "bamboo_cutter": "時計が竹に当たった",
+      "tang_sanzang": "時計が経巻を打った",
+      "morgiana": "時計が壁に刺さった",
+      "geppetto": "時計が木箱を打った",
+      "race_hare": "時計が耳に当たった",
+      "andean_fox": "時計が崖を打った",
+      "kalulu_lion": "時計が井戸に落ちた"
     }
   },
   {
@@ -1688,7 +1880,15 @@
       "tortoise": "王冠はゆっくり被る",
       "thumbelina": "王冠が花より大きい",
       "robin_hood": "王冠は貧者に配る",
-      "kappa": "王冠よりきゅうり"
+      "kappa": "王冠よりきゅうり",
+      "otohime": "王冠が潮に流された",
+      "bamboo_cutter": "王冠が籠を破った",
+      "tang_sanzang": "王冠が荷を重くした",
+      "morgiana": "王冠が鍵穴を塞いだ",
+      "geppetto": "王冠が棚をへこませた",
+      "race_hare": "王冠で耳が重い",
+      "andean_fox": "王冠が尾に絡んだ",
+      "kalulu_lion": "王冠で水が揺れた"
     }
   },
   {
@@ -1824,7 +2024,15 @@
       "tortoise": "甲羅ごと飛んだ",
       "thumbelina": "花びらが飛んだ",
       "robin_hood": "矢が飛んだ",
-      "kappa": "皿が飛んだ"
+      "kappa": "皿が飛んだ",
+      "otohime": "潮風で髪が乱れたわ",
+      "bamboo_cutter": "息で竹がしなったわい",
+      "tang_sanzang": "風で経巻がめくれた",
+      "morgiana": "風で印が消えたわ",
+      "geppetto": "息で木屑が舞った",
+      "race_hare": "息で転がされたよ",
+      "andean_fox": "風で空へ飛ばされた",
+      "kalulu_lion": "息で鬣が逆立った"
     }
   },
   {
@@ -1904,7 +2112,15 @@
       "tortoise": "菓子はゆっくり食う",
       "thumbelina": "菓子が花より大きい",
       "robin_hood": "菓子は貧者に配る",
-      "kappa": "菓子よりきゅうり"
+      "kappa": "菓子よりきゅうり",
+      "otohime": "菓子が潮で溶けた",
+      "bamboo_cutter": "菓子が竹の根に詰まった",
+      "tang_sanzang": "菓子が経巻に挟まった",
+      "morgiana": "菓子が罠にかかった",
+      "geppetto": "菓子が木にこびりつく",
+      "race_hare": "菓子で足が滑った",
+      "andean_fox": "菓子が崖に落ちた",
+      "kalulu_lion": "菓子が井戸に落ちた"
     }
   },
   {
@@ -1970,7 +2186,15 @@
       "tortoise": "飴はゆっくり舐める",
       "thumbelina": "飴が花より大きい",
       "robin_hood": "飴は貧者に配る",
-      "kappa": "飴よりきゅうり"
+      "kappa": "飴よりきゅうり",
+      "otohime": "飴が真珠に絡まった",
+      "bamboo_cutter": "飴が竹にこびりついた",
+      "tang_sanzang": "飴がページを閉じた",
+      "morgiana": "飴が指に絡まった",
+      "geppetto": "飴が鉋に絡まった",
+      "race_hare": "飴で足がくっつく",
+      "andean_fox": "飴が毛に絡まった",
+      "kalulu_lion": "飴で牙がくっつく"
     }
   },
   {
@@ -2050,7 +2274,15 @@
       "tortoise": "豆はゆっくり蒔く",
       "thumbelina": "豆が花より大きい",
       "robin_hood": "豆は貧者に配る",
-      "kappa": "豆よりきゅうり"
+      "kappa": "豆よりきゅうり",
+      "otohime": "豆が貝の間に挟まった",
+      "bamboo_cutter": "豆が竹を登っていく",
+      "tang_sanzang": "豆が経巻の上で転がる",
+      "morgiana": "豆が床に散らばった",
+      "geppetto": "豆が棚から芽を出した",
+      "race_hare": "豆で足を取られた",
+      "andean_fox": "豆が崖を登っていく",
+      "kalulu_lion": "豆が井戸に落ちた"
     }
   },
   {
@@ -2116,7 +2348,15 @@
       "tortoise": "岩はゆっくり転がす",
       "thumbelina": "岩が花より大きい",
       "robin_hood": "岩は森に返す",
-      "kappa": "岩よりきゅうり"
+      "kappa": "岩よりきゅうり",
+      "otohime": "岩で波が立ったわ",
+      "bamboo_cutter": "岩で竹が折れたわい",
+      "tang_sanzang": "岩で荷車が止まった",
+      "morgiana": "岩で床が抜けた",
+      "geppetto": "岩で工房が揺れた",
+      "race_hare": "岩で跳ね返された",
+      "andean_fox": "岩が谷へ落ちた",
+      "kalulu_lion": "岩で水が溢れた"
     }
   },
   {
@@ -2182,7 +2422,15 @@
       "tortoise": "靴はゆっくり脱ぐ",
       "thumbelina": "靴が花より大きい",
       "robin_hood": "靴は貧者に配る",
-      "kappa": "靴よりきゅうり"
+      "kappa": "靴よりきゅうり",
+      "otohime": "靴が海に落ちた",
+      "bamboo_cutter": "靴が竹籠に収まった",
+      "tang_sanzang": "靴が経巻を踏んだ",
+      "morgiana": "靴が階段に残った",
+      "geppetto": "靴が棚に収まった",
+      "race_hare": "靴で足を踏まれた",
+      "andean_fox": "靴が崖に残った",
+      "kalulu_lion": "靴が井戸に落ちた"
     }
   },
   {
@@ -2276,7 +2524,15 @@
       "tortoise": "林檎はゆっくり食う",
       "thumbelina": "林檎が花より大きい",
       "robin_hood": "林檎は貧者に配る",
-      "kappa": "林檎よりきゅうり"
+      "kappa": "林檎よりきゅうり",
+      "otohime": "林檎が潮を吸ったわ",
+      "bamboo_cutter": "林檎が竹の上で転がる",
+      "tang_sanzang": "林檎が経巻を汚した",
+      "morgiana": "林檎が袋を汚した",
+      "geppetto": "林檎が木箱に入った",
+      "race_hare": "林檎が足元に転がる",
+      "andean_fox": "林檎が谷に転がる",
+      "kalulu_lion": "林檎が水に浮かんだ"
     }
   },
   {
@@ -2342,7 +2598,15 @@
       "tortoise": "毒はゆっくり回る",
       "thumbelina": "毒が花より大きい",
       "robin_hood": "毒は森に返す",
-      "kappa": "毒よりきゅうり"
+      "kappa": "毒よりきゅうり",
+      "otohime": "毒が潮に薄まったわ",
+      "bamboo_cutter": "毒で竹が枯れそうじゃ",
+      "tang_sanzang": "毒が経巻に染みた",
+      "morgiana": "毒が油壺に混ざった",
+      "geppetto": "毒で木が変色した",
+      "race_hare": "毒で足がしびれた",
+      "andean_fox": "毒が尾に染みた",
+      "kalulu_lion": "毒で水が濁った"
     }
   },
   {
@@ -2408,7 +2672,15 @@
       "tortoise": "ツルハシはゆっくり振る",
       "thumbelina": "ツルハシが花より大きい",
       "robin_hood": "ツルハシは森に返す",
-      "kappa": "ツルハシよりきゅうり"
+      "kappa": "ツルハシよりきゅうり",
+      "otohime": "鶴嘴が貝を砕いた",
+      "bamboo_cutter": "鶴嘴で竹の根を掘るな",
+      "tang_sanzang": "鶴嘴が荷を割った",
+      "morgiana": "鶴嘴で扉を砕くな",
+      "geppetto": "鶴嘴が材木を割った",
+      "race_hare": "鶴嘴で地面が割れた",
+      "andean_fox": "鶴嘴が岩を砕いた",
+      "kalulu_lion": "鶴嘴で井戸を割るな"
     }
   },
   {
@@ -2544,7 +2816,15 @@
       "tortoise": "家はゆっくり歩く",
       "thumbelina": "家が花より大きい",
       "robin_hood": "家は森に返す",
-      "kappa": "家よりきゅうり"
+      "kappa": "家よりきゅうり",
+      "otohime": "家が海に浮かんだわ",
+      "bamboo_cutter": "家が竹薮に座った",
+      "tang_sanzang": "家が旅路を塞いだ",
+      "morgiana": "家が路地を塞いだ",
+      "geppetto": "家が工房に乗った",
+      "race_hare": "家が走路を塞いだ",
+      "andean_fox": "家が峠を塞いだ",
+      "kalulu_lion": "家が井戸を塞いだ"
     }
   },
   {
@@ -2638,7 +2918,15 @@
       "tortoise": "矢はゆっくり抜く",
       "thumbelina": "矢が花より大きい",
       "robin_hood": "自分の矢が痛い",
-      "kappa": "矢よりきゅうり"
+      "kappa": "矢よりきゅうり",
+      "otohime": "矢が帆に刺さった",
+      "bamboo_cutter": "矢が竹に突き刺さった",
+      "tang_sanzang": "矢が経巻を貫いた",
+      "morgiana": "矢が戸に刺さった",
+      "geppetto": "矢が棚を貫いた",
+      "race_hare": "矢が耳をかすめた",
+      "andean_fox": "矢が尾をかすめた",
+      "kalulu_lion": "矢が桶を貫いた"
     }
   },
   {
@@ -2704,7 +2992,15 @@
       "tortoise": "きゅうりはゆっくり食う",
       "thumbelina": "きゅうりが花より大きい",
       "robin_hood": "きゅうりは貧者に配る",
-      "kappa": "自分のきゅうりが痛い"
+      "kappa": "自分のきゅうりが痛い",
+      "otohime": "きゅうりが流れてきた",
+      "bamboo_cutter": "きゅうりが竹に挟まった",
+      "tang_sanzang": "きゅうりが経巻に挟まった",
+      "morgiana": "きゅうりが床で転がる",
+      "geppetto": "きゅうりが木屑に埋まった",
+      "race_hare": "きゅうりで足が滑った",
+      "andean_fox": "きゅうりが谷に落ちた",
+      "kalulu_lion": "きゅうりが水に浮かぶ"
     }
   },
   {
@@ -2873,6 +3169,118 @@
     "lines": {
       "kancil": "一列に並んだらすぐ渡れるよ！",
       "default": "一列に並んだらすぐ渡れるよ！"
+    }
+  },
+  {
+    "id": "u_otohime",
+    "category": "unique",
+    "label": "竜宮の礼",
+    "icon": "🐚",
+    "anim": "heart",
+    "targeted": false,
+    "characterId": "otohime",
+    "cooldownMs": 12000,
+    "lines": {
+      "otohime": "竜宮の礼をあなたに",
+      "default": "竜宮の礼をあなたに"
+    }
+  },
+  {
+    "id": "u_bamboo_cutter",
+    "category": "unique",
+    "label": "竹籠を担ぐ",
+    "icon": "🎋",
+    "anim": "flex",
+    "targeted": false,
+    "characterId": "bamboo_cutter",
+    "cooldownMs": 12000,
+    "lines": {
+      "bamboo_cutter": "この籠、軽いぞ",
+      "default": "この籠、軽いぞ"
+    }
+  },
+  {
+    "id": "u_tang_sanzang",
+    "category": "unique",
+    "label": "ひと息つく",
+    "icon": "📜",
+    "anim": "sleep",
+    "targeted": false,
+    "characterId": "tang_sanzang",
+    "cooldownMs": 12000,
+    "lines": {
+      "tang_sanzang": "ここでひと息つこう",
+      "default": "ここでひと息つこう"
+    }
+  },
+  {
+    "id": "u_morgiana",
+    "category": "unique",
+    "label": "印をそろえる",
+    "icon": "🗝️",
+    "anim": "dance",
+    "targeted": false,
+    "characterId": "morgiana",
+    "cooldownMs": 12000,
+    "lines": {
+      "morgiana": "印はそろったわ",
+      "default": "印はそろったわ"
+    }
+  },
+  {
+    "id": "u_geppetto",
+    "category": "unique",
+    "label": "鉋くずの舞",
+    "icon": "🪚",
+    "anim": "dance",
+    "targeted": false,
+    "characterId": "geppetto",
+    "cooldownMs": 12000,
+    "lines": {
+      "geppetto": "鉋くずも舞うぞ",
+      "default": "鉋くずも舞うぞ"
+    }
+  },
+  {
+    "id": "u_race_hare",
+    "category": "unique",
+    "label": "昼寝",
+    "icon": "🥕",
+    "anim": "sleep",
+    "targeted": false,
+    "characterId": "race_hare",
+    "cooldownMs": 12000,
+    "lines": {
+      "race_hare": "ちょっとだけ寝るよ",
+      "default": "ちょっとだけ寝るよ"
+    }
+  },
+  {
+    "id": "u_andean_fox",
+    "category": "unique",
+    "label": "空を見上げる",
+    "icon": "🏔️",
+    "anim": "jump",
+    "targeted": false,
+    "characterId": "andean_fox",
+    "cooldownMs": 12000,
+    "lines": {
+      "andean_fox": "空の宴は近いぞ",
+      "default": "空の宴は近いぞ"
+    }
+  },
+  {
+    "id": "u_kalulu_lion",
+    "category": "unique",
+    "label": "井戸の見回り",
+    "icon": "🪣",
+    "anim": "flex",
+    "targeted": false,
+    "characterId": "kalulu_lion",
+    "cooldownMs": 12000,
+    "lines": {
+      "kalulu_lion": "水の掟は守ってもらう",
+      "default": "水の掟は守ってもらう"
     }
   }
 ]

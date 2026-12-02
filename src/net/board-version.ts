@@ -56,16 +56,25 @@ export const CARD_RULES_REVISION = 1;
  */
 export const YEAR_FACTS_REVISION = 1;
 
-export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}`;
+/**
+ * Character-roster revision: bump whenever a new playable batch is published. The board hash covers
+ * nodes, cities, properties and cards but not character ids, perks, skills or voices; without this
+ * revision an old host could accept a new character it cannot draw or voice (report 175 §4).
+ * 1 = the first 8 new characters (2026-12-02, 60 → 68).
+ */
+export const CHARACTER_ROSTER_REVISION = 1;
+
+export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}`;
 
 /**
  * Same-board keys whose rules we can explicitly upgrade on load, newest last. Only the revisions
  * of THIS board that were actually published: the bare hash is the 15-card build, `-c1` is the
- * 23-card build without year facts (2026-11/12).
+ * 23-card build without year facts, and `-c1-y1` is the 60-character build without the new roster.
  */
 const MIGRATABLE_BOARD_VERSIONS: readonly string[] = [
   BOARD_HASH,
   `${BOARD_HASH}-c${CARD_RULES_REVISION}`,
+  `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}`,
 ];
 
 export function isMigratableBoardVersion(version: string): boolean {

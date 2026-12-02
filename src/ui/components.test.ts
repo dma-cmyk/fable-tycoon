@@ -603,8 +603,8 @@ describe('UI component regression tests', () => {
     void fakeModalHost;
   });
 
-  it('CharacterPicker renders all 60 characters, 4 region filters, and fallback portraits when sprites are missing', () => {
-    vi.spyOn(assetPreload, 'tierProgress').mockReturnValue({ loaded: 60, total: 60, tier: 'picker' });
+  it('CharacterPicker renders all 68 characters, 4 region filters, and fallback portraits when sprites are missing', () => {
+    vi.spyOn(assetPreload, 'tierProgress').mockReturnValue({ loaded: 68, total: 68, tier: 'picker' });
     vi.spyOn(assetPreload, 'preloadedImage').mockImplementation((url) =>
       url.includes('panchatantra_croc') ? undefined : ({} as HTMLImageElement),
     );
@@ -629,10 +629,10 @@ describe('UI component regression tests', () => {
 
     openCharacterPicker({ modal, onPick });
 
-    expect(subtitleText).toContain('60 人の中から 1 人');
-    expect(rootBody.querySelector('.char-count')?.textContent).toBe('60 / 60 人');
+    expect(subtitleText).toContain('68 人の中から 1 人');
+    expect(rootBody.querySelector('.char-count')?.textContent).toBe('68 / 68 人');
     const cards = rootBody.querySelectorAll('.char-card');
-    expect(cards).toHaveLength(60);
+    expect(cards).toHaveLength(68);
 
     // Missing sprite renders neutral fallback instead of staying stuck on is-loading.
     const crocCard = cards.find((c) => c.dataset.character === 'panchatantra_croc');
@@ -644,16 +644,16 @@ describe('UI component regression tests', () => {
     // Region filter chips include the 4 groups + all.
     const chips = rootBody.querySelectorAll('.char-filter-chip');
     const labels = chips.map((chip) => chip.textContent);
-    expect(labels.some((t) => t.includes('日本11'))).toBe(true);
-    expect(labels.some((t) => t.includes('ヨーロッパ36'))).toBe(true);
-    expect(labels.some((t) => t.includes('アジア・中東9'))).toBe(true);
-    expect(labels.some((t) => t.includes('アフリカ・中南米4'))).toBe(true);
+    expect(labels.some((t) => t.includes('日本13'))).toBe(true);
+    expect(labels.some((t) => t.includes('ヨーロッパ38'))).toBe(true);
+    expect(labels.some((t) => t.includes('アジア・中東11'))).toBe(true);
+    expect(labels.some((t) => t.includes('アフリカ・中南米6'))).toBe(true);
 
     // Clicking Africa/LatAm filter narrows cards to 4.
     const africaChip = chips.find((chip) => chip.textContent.includes('アフリカ・中南米'));
     africaChip?.click();
-    expect(rootBody.querySelectorAll('.char-card')).toHaveLength(4);
-    expect(rootBody.querySelector('.char-count')?.textContent).toBe('4 / 60 人');
+    expect(rootBody.querySelectorAll('.char-card')).toHaveLength(6);
+    expect(rootBody.querySelector('.char-count')?.textContent).toBe('6 / 68 人');
 
     // Selecting a new character and confirming invokes onPick.
     const saciCard = rootBody.querySelectorAll('.char-card').find((c) => c.dataset.character === 'saci');

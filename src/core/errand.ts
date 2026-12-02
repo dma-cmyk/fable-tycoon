@@ -85,6 +85,14 @@ export const ERRAND_TITLES: Readonly<Record<string, string>> = {
   kalulu: 'カルルのお使い：太鼓の伝令',
   leprechaun: 'レプラコーンのお使い：片方の革靴届け',
   kancil: 'カンチルのお使い：森の地図渡し',
+  otohime: '乙姫の頼み：竜宮の船便を確かめて',
+  bamboo_cutter: '竹取の翁の頼み：光る竹を探して',
+  tang_sanzang: '三蔵法師の頼み：経巻を届けて',
+  morgiana: 'モルジアナの頼み：玄関の印を見てきて',
+  geppetto: 'ゼペットの頼み：人形の名前を届けて',
+  race_hare: '競走のウサギの頼み：昼寝の場所を確保',
+  andean_fox: 'アンデスのキツネの頼み：帰りの便を探して',
+  kalulu_lion: '井戸番のライオンの頼み：蜂蜜の壺を届けて',
 };
 
 /** 依頼名。未知のキャラクターでも壊れないよう汎用の文言に落とす。 */

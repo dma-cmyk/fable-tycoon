@@ -178,7 +178,7 @@ function designNpcIds() {
 }
 const DESIGN_NPC_IDS = designNpcIds();
 
-if (DESIGN_CHAR_IDS.size !== 60) err('docs/DESIGN.md', `parsed ${DESIGN_CHAR_IDS.size} character ids (expected 60)`);
+if (DESIGN_CHAR_IDS.size !== 68) err('docs/DESIGN.md', `parsed ${DESIGN_CHAR_IDS.size} character ids (expected 68)`);
 if (DESIGN_CARD_IDS.size !== 23) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS.size} card ids (expected 23)`);
 if (DESIGN_NPC_IDS.size !== 8) err('docs/DESIGN.md', `parsed ${DESIGN_NPC_IDS.size} NPC ids (expected 8)`);
 
@@ -678,7 +678,7 @@ if (data['characters.json'] !== undefined) {
         }
       }
     });
-    if (chars.length !== 60) err('characters.json', `expected 60 characters, got ${chars.length}`);
+    if (chars.length !== 68) err('characters.json', `expected 68 characters, got ${chars.length}`);
     for (const id of DESIGN_CHAR_IDS) if (!ids.has(id)) err('characters.json', `missing character id "${id}" from DESIGN.md §7`);
     for (const id of ids) if (!DESIGN_CHAR_IDS.has(id)) err('characters.json', `unknown character id "${id}" (not in DESIGN.md §7)`);
     charIds = ids;
@@ -807,7 +807,7 @@ if (data['turnLines.json'] !== undefined) {
 }
 
 // ---------------------------------------------------------------- endingTalk
-// エンディング会話（報告書 135）: 全 60 キャラ × 8 種 + 特別賞 6 件 + ペア 36 組 + ナレーション。
+// エンディング会話（報告書 135）: 全 68 キャラ × 8 種 + 特別賞 6 件 + ペア 36 組 + ナレーション。
 // 全行が音声化される固定文なので、英数字禁止・45 文字以内をここで保証する。
 const ENDING_TALK_KEYS = ['rank1', 'rank2', 'rank3', 'rankLast', 'award', 'toWinner', 'toLast', 'farewell'];
 const ENDING_AWARD_IDS = ['landlord', 'monopolist', 'comeback', 'rocket', 'crash', 'steady'];
@@ -925,7 +925,7 @@ if (data['endingTalk.json'] !== undefined) {
 }
 
 // ---------------------------------------------------------------- yearEndInterview
-// 年末決算の取材（2026-12-02）: 全 60 キャラ × 10 状況の回答 + 記者の共通質問 10 本。
+// 年末決算の取材（2026-12-02）: 全 68 キャラ × 10 状況の回答 + 記者の共通質問 10 本。
 // すべて固定文で音声化されるため、英数字禁止・42 文字以内・既存の声付き台詞との同文禁止。
 const INTERVIEW_KEYS = ['final', 'debt', 'piper', 'fall', 'rise', 'monopoly', 'returned', 'lead', 'last', 'steady'];
 const INTERVIEW_MAX_CHARS = 42;

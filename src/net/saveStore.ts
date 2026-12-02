@@ -150,8 +150,10 @@ export interface ImportResult {
   total?: number;
   /** Candidates skipped because this device already has the same game + save time. */
   duplicates?: number;
-  /** How many imported saves came from the previous card-rule revision and were upgraded. */
+  /** How many imported saves came from an older compatibility key and were upgraded. */
   migrated?: number;
+  /** Compatibility keys those saves were upgraded from (for a source-specific notice). */
+  migratedFrom?: string[];
   error?: SaveError;
 }
 
@@ -371,14 +373,13 @@ export function compatibilityError(summary: SaveSummary): SaveError | null {
       message: `このセーブは別の形式です（v${summary.formatVersion}）。アプリを最新にしてから読み込んでください。`,
     };
   }
-  if (summary.boardVersion !== BOARD_VERSION) {
-    // The immediately previous card revision of THIS board can be upgraded on explicit load.
-    if (isMigratableBoardVersion(summary.boardVersion)) return null;
+  if (summary.boardVersion !== BOARD_VERSION && !isMigratableBoardVersion(summary.boardVersion)) {
     return {
       code: 'board',
       message: 'ゲームの盤面またはカードルールが更新されました。このセーブは読み込めません。新しいゲームを始めてください。',
     };
   }
+  // Check the wire version independently: a migratable board key must never bypass it.
   if (summary.protocolVersion !== PROTOCOL_VERSION) {
     return {
       code: 'protocol',
@@ -625,6 +626,7 @@ function isErrandSnapshot(value: unknown): boolean {
     CITY_IDS.has(value.cityId) &&
     isFiniteNumber(value.bonus) &&
     isBoundedString(value.requester, 64, 1) &&
+    CHARACTER_IDS.has(value.requester) &&
     isBoundedString(value.title, 200) &&
     isIntegerIn(value.drawnRound, 0, 100_000)
   );
@@ -1496,7 +1498,7 @@ function candidateLabel(candidate: unknown): string {
 function importCandidate(
   candidate: unknown,
   freeSlots: number[],
-): { ok: true; summary: SaveSummary; room: string; migrated: boolean } | { ok: false; reason: string } {
+): { ok: true; summary: SaveSummary; room: string; migrated: boolean; from: string } | { ok: false; reason: string } {
   if (!isJsonObject(candidate)) return { ok: false, reason: 'データの形が違います。' };
   const room = candidate.room;
   const summaryRaw = candidate.summary;
@@ -1541,7 +1543,7 @@ function importCandidate(
     years: parsedRoom.info.years,
   });
   summary.size = normalizedRoom.length;
-  return { ok: true, summary, room: normalizedRoom, migrated };
+  return { ok: true, summary, room: normalizedRoom, migrated, from: summaryRaw.boardVersion };
 }
 
 /**
@@ -1563,6 +1565,7 @@ export function importSaves(text: string): ImportResult {
   const imported: SaveSummary[] = [];
   const skipped = plan.skipped;
   let migratedCount = 0;
+  const migratedFrom: string[] = [];
   let quotaFailure = false;
   let workingIndex = readIndex();
   for (const result of plan.candidates) {
@@ -1584,13 +1587,16 @@ export function importSaves(text: string): ImportResult {
       continue;
     }
     imported.push(result.summary);
-    if (result.migrated) migratedCount += 1;
+    if (result.migrated) {
+      migratedCount += 1;
+      migratedFrom.push(result.from);
+    }
     workingIndex = upsert.index;
   }
   if (imported.length === 0) {
     // Every candidate was already on this device: that is a successful no-op, not a failure.
     if (plan.duplicates.length > 0 && skipped.length === 0) {
-      return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: 0 };
+      return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: 0, migratedFrom };
     }
     const reason = skipped[0]?.reason
       ?? (plan.duplicates.length > 0 ? '同じセーブが既に登録されています。' : '読み込めるセーブがありませんでした。');
@@ -1601,10 +1607,11 @@ export function importSaves(text: string): ImportResult {
       duplicates: plan.duplicates.length,
       total: plan.total,
       migrated: migratedCount,
+      migratedFrom,
       error: { code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing', message: reason },
     };
   }
-  return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: migratedCount };
+  return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: migratedCount, migratedFrom };
 }
 
 /** What the file picker can tell the player before anything is written. */
@@ -1643,7 +1650,7 @@ function saveIdentity(gameId: string, savedAt: number): string {
 interface ImportPlan {
   ok: boolean;
   total: number;
-  candidates: Array<{ summary: SaveSummary; room: string; migrated: boolean }>;
+  candidates: Array<{ summary: SaveSummary; room: string; migrated: boolean; from: string }>;
   skipped: { label: string; reason: string }[];
   duplicates: { label: string; reason: string }[];
   error?: SaveError;

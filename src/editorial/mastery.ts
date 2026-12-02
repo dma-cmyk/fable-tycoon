@@ -9,6 +9,8 @@ import type { EditionRecord } from './types';
 
 export const MASTERY_THRESHOLDS = [0, 1, 3, 6, 10] as const;
 export const MASTERY_MAX_LEVEL = MASTERY_THRESHOLDS.length;
+/** 第1弾までに公開した名簿の人数。達成表示を「初期」「追加」に分ける境界。 */
+export const INITIAL_ROSTER_SIZE = 60;
 
 export type MasteryMark = '初主演' | '得意演目' | '看板役';
 
@@ -83,7 +85,7 @@ export function masteryOf(characterId: string, editions: readonly EditionRecord[
   };
 }
 
-/** 60人ぶん。未挑戦のキャラも Lv1・0点で並べる。 */
+/** 68人ぶん。未挑戦のキャラも Lv1・0点で並べる。 */
 export function masteryRoster(editions: readonly EditionRecord[]): CharacterMastery[] {
   const byCharacter = new Map<string, EditionRecord[]>();
   for (const edition of editions) {
@@ -96,6 +98,18 @@ export function masteryRoster(editions: readonly EditionRecord[]): CharacterMast
   return GAME_DATA.characters
     .map((character) => masteryOf(character.id, byCharacter.get(character.id) ?? []))
     .sort((a, b) => b.points - a.points || b.completions - a.completions || a.name.localeCompare(b.name, 'ja'));
+}
+
+/** 達成表示用に、初期60人と追加分を分ける（一覧・検索は全68人のまま）。 */
+export function masteryRosterGroups(roster: readonly CharacterMastery[]): {
+  initial: CharacterMastery[];
+  added: CharacterMastery[];
+} {
+  const addedIds = new Set(GAME_DATA.characters.slice(INITIAL_ROSTER_SIZE).map((character) => character.id));
+  return {
+    initial: roster.filter((entry) => !addedIds.has(entry.characterId)),
+    added: roster.filter((entry) => addedIds.has(entry.characterId)),
+  };
 }
 
 /** この局だけで増えた点と、新しく付いた印（結果画面用）。 */

@@ -8,7 +8,7 @@
 // 2. 「キジにおまかせ」→ 内容確認 →「この内容で売る」で、既存の sell アクションが
 //    1 件ずつ受理され、現金と所有が変わることを確かめる。
 // 3. 「手で選ぶ」で何も送られないこと、残りを止められること、全件でも足りない表示。
-// 4. 相談役のいないキャラクターではボタンが出ず、29人分の案内が出ること。
+// 4. 相談役のいないキャラクターではボタンが出ず、45人分の案内が出ること。
 // 5. PC / 380×675 / 390×844 / 844×390 で横はみ出し 0・押せる部分 44px 以上。
 // 6. 相談役の声が実際に再生ログへ載ること。
 //
@@ -325,7 +325,7 @@ async function runUnassignedScenario(browser) {
       })(),
     }));
     check('unassigned: おまかせボタンを出さない', !info.hasButton);
-    check('unassigned: 相談相手がいないことを案内する', info.note.includes('まだ相談相手がいません') && info.note.includes('29人'), info.note);
+    check('unassigned: 相談相手がいないことを案内する', info.note.includes('まだ相談相手がいません') && info.note.includes('45人'), info.note);
     check('unassigned: 手売りは残る', info.manualRows === 7, String(info.manualRows));
     check('unassigned: 案内が一覧の上にある', info.noteAboveList, String(info.noteAboveList));
     await shot(page, 'unassigned');

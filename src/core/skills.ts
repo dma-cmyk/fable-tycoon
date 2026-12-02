@@ -7,8 +7,8 @@
 //     cancel すると発動せず turn_start に戻る。
 //   - 乱数は state.rng（applyEffects 内）のみ。CPU の判断も決定的。
 
-import type { Action, CharacterSkill, Fx, GameData, GameState, PlayerState } from './types';
-import { netWorth } from './economy';
+import type { Action, CharacterSkill, Fx, GameData, GameState, PlayerState, StateView } from './types';
+import { netWorth, ownedProperties } from './economy';
 import { applyEffects } from './events';
 import { sayCharacterLine } from './speech';
 
@@ -23,19 +23,30 @@ export function skillOf(data: GameData, player: PlayerState | undefined): Charac
 }
 
 /** 今年はまだ使っていないか。 */
-export function skillAvailableThisYear(state: GameState, player: PlayerState): boolean {
+export function skillAvailableThisYear(state: Pick<StateView, 'year'>, player: PlayerState): boolean {
   return player.skillUsedYear !== state.year;
 }
 
 /** skill_target の選択肢（自分以外のプレイヤー id）。 */
-export function skillTargetOptions(state: GameState, actor: number): string[] {
+export function skillTargetOptions(state: StateView, actor: number): string[] {
   return state.players.filter((p) => p.id !== actor).map((p) => String(p.id));
+}
+
+/** 特性ではなく技の前提条件が満たされない理由（今はゼペットの物件所有だけ）。 */
+export function skillRequirementUnmet(
+  data: GameData,
+  state: StateView,
+  player: PlayerState | undefined,
+): boolean {
+  return Boolean(
+    player && player.characterId === 'geppetto' && ownedProperties(data, state, player.id).length === 0,
+  );
 }
 
 /** use_skill が合法か（今年未使用 & 対象を選ぶ技なら相手がいる）。 */
 export function canUseSkill(
   data: GameData,
-  state: GameState,
+  state: StateView,
   player: PlayerState | undefined,
 ): boolean {
   if (!player) return false;
@@ -43,6 +54,10 @@ export function canUseSkill(
   if (!skill) return false;
   if (!skillAvailableThisYear(state, player)) return false;
   if (skill.target === 'player' && skillTargetOptions(state, player.id).length === 0) return false;
+  // ゼペットの「工房の修繕」は自分の物件が多い都市にだけ掛かる。1件も持たない年は
+  // 対象がないので発動できない（計画 175b §4「該当なしは既存の不可条件」）。
+  // 同じ self_best を使う既存役の挙動は変えない。
+  if (skillRequirementUnmet(data, state, player)) return false;
   return true;
 }
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { actorOf, createGame, EngineError, netWorth, step, cpuDecide } from './engine';
 import { fixtureData } from './test-fixture';
 import { GAME_DATA } from '../data/index';
-import { canUseSkill, skillFor } from './skills';
+import { canUseSkill, cpuSkillAction, skillFor } from './skills';
 import type { Fx, GameConfig, GameData, GameState } from './types';
 
 function config(characterIds: string[], years = 1, seed = 7): GameConfig {
@@ -118,6 +118,8 @@ describe('固有技: 実データ全 60 人', () => {
   it('どのキャラの技も例外なく適用でき、所持金が有限に収まる', () => {
     for (const character of GAME_DATA.characters) {
       const state = structuredClone(base);
+      // ゼペットは自分が物件を持つ年だけ使える（計画 175b §4「該当なしは不可」）。
+      if (character.id === 'geppetto') state.owner = { 'tokyo-1': 0 };
       state.phase = { t: 'turn_start' };
       state.current = 0;
       state.players[0].characterId = character.id;
@@ -155,6 +157,38 @@ describe('固有技: 実データ全 60 人', () => {
       const usesTarget = JSON.stringify(skill.effects).includes('"target"');
       expect(usesTarget, character.id).toBe(skill.target === 'player');
     }
+  });
+});
+
+describe('固有技: ゼペットの対象なし', () => {
+  const base = createGame(GAME_DATA, config(['geppetto', 'momotaro', 'alice', 'red_hood'], 1, 11)).state;
+
+  function geppettoState(month: number, owner: Record<string, number>): GameState {
+    const state = structuredClone(base);
+    state.phase = { t: 'turn_start' };
+    state.current = 0;
+    state.month = month;
+    state.players[0].characterId = 'geppetto';
+    state.players[0].skillUsedYear = undefined;
+    state.owner = owner;
+    return state;
+  }
+
+  it('物件を1つも持たない年は人間もCPUも発動できず、使用済みにしない', () => {
+    const state = geppettoState(3, {});
+    expect(canUseSkill(GAME_DATA, state, state.players[0])).toBe(false);
+    expect(cpuSkillAction(GAME_DATA, state)).toBeNull();
+    expect(() => step(GAME_DATA, state, 0, { t: 'use_skill' })).toThrowError(EngineError);
+    expect(state.players[0].skillUsedYear).toBeUndefined();
+  });
+
+  it('物件を持つ年は最多都市に掛かり、年1回として消費される', () => {
+    const state = geppettoState(3, { 'tokyo-1': 0 });
+    expect(canUseSkill(GAME_DATA, state, state.players[0])).toBe(true);
+    expect(cpuSkillAction(GAME_DATA, state)).toEqual({ t: 'use_skill' });
+    const used = step(GAME_DATA, state, 0, { t: 'use_skill' });
+    expect(used.state.players[0].skillUsedYear).toBe(state.year);
+    expect(used.state.cityMods.some((mod) => mod.cityId === 'tokyo' && mod.mult === 1.4)).toBe(true);
   });
 });
 

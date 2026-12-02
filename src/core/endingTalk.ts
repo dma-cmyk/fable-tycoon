@@ -1,6 +1,6 @@
 // エンディング会話（決算パーティー）の純粋ビルダー。
 //
-// 入力は src/data/endingTalk.json（60 キャラ × 8 種 + ナレーション + 特別賞 + ペア掛け合い）と
+// 入力は src/data/endingTalk.json（68 キャラ × 8 種 + ナレーション + 特別賞 + ペア掛け合い）と
 // ゲーム終了時の PublicState / GameState。ここでは DOM も音声も触らないので、ローカル・オンラインの
 // 全クライアントが同じ state から同じ台本を組み立てられる。乱数は state.rng ではなく、公開 state
 // だけから作る決定的なハッシュ（seed）を使う — オンラインで rng を配らずに済む。
@@ -372,7 +372,7 @@ function finalRanking(data: GameData, state: StateView): number[] {
     .map((player) => player.id);
 }
 
-/** The checked-in ending script data (60 characters, 6 awards, 36 pairs, narration). */
+/** The checked-in ending script data (68 characters, 6 awards, 36 pairs, narration). */
 export const ENDING_TALK = endingTalkJson as EndingTalkData;
 
 export function buildEndingTalk(

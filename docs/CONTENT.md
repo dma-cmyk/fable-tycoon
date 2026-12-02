@@ -25,7 +25,7 @@ npm run dev        # Vite 開発サーバー
 | `src/data/cities.json` | 340都市と物件 | 手書き |
 | `src/data/board.json` | 盤面ノード・辺 | `npm run board` |
 | `public/assets/map/land.json` | 投影済み陸地ポリゴン | `npm run board` |
-| `src/data/characters.json` | 60キャラクター | 手書き |
+| `src/data/characters.json` | 68キャラクター | 手書き |
 | `src/data/npcs.json` | NPC 8人 + narrator | 手書き |
 | `src/data/events.json` | ニュース・歴史・寓話イベント | 手書き |
 | `src/data/realms.json` | 天国・地獄・宇宙の各8駅と物件 | 手書き |
@@ -189,7 +189,7 @@ DESIGN 側の都市数合意を更新する。`id` は kebab-case ASCII で一�
 
 ## 3. キャラクターを追加する
 
-`characters.json` は `Character[]`。DESIGN.md §7 の **60人**が正本。追加・削除は DESIGN と相談する。
+`characters.json` は `Character[]`。DESIGN.md §7 の **68人**が正本。追加・削除は DESIGN と相談する。
 
 ```json
 {
@@ -478,7 +478,7 @@ npm run validate
   - board: ノードid一意、cityIdが cities∪realms に存在、全都市にノード、座標範囲（world 8192×3817 / realm 2400×1350）と0.1丸め、
     辺の両端存在、重複辺なし、world と各 realm がそれぞれ連結、news隣接なし、world ノード数（2600〜3200 目標は warning）、square mix は6種比の正規化 ±3%。
     air 辺の都市端は airport=true の都市のみ、air マスは air 辺だけにつながり、他の路線の線分上にないこと。square が絡むノード間60未満はエラー、駅–駅のみ警告。
-  - characters: 60 id、13 LineKey、voice、perk、role、spriteパス。
+  - characters: 68 id、13 LineKey、voice、perk、role、spriteパス。
   - npcs: 許可id、voice。
   - events: kind/fact/sources、speaker（self禁止）、char/npc参照、Effectのopとフィールド（realm・city_mod 含む）、
     card参照、industry、choices/effects、realms/months/monthly、finalYear（boolean）、

@@ -123,9 +123,13 @@ let saveIssue: string | null = null;
 /** Set when a save from the previous card-rule revision was upgraded on load (explicit notice). */
 let saveNotice: string | null = null;
 
-/** How a migrated save is announced. One constant so the app and tests agree. */
-export const SAVE_MIGRATION_NOTICE =
+/** How a migrated save is announced. The source key decides which change is worth explaining. */
+export const SAVE_MIGRATION_NOTICE = '以前の版の対局を引きつぎました。このまま続けられます。';
+export const SAVE_CARD_MIGRATION_NOTICE =
   'カードルールが更新されたセーブを引きつぎました。以後は新しい23枚のルールで進みます。';
+export function saveMigrationNotice(from: string): string {
+  return from.includes('-c') ? SAVE_MIGRATION_NOTICE : SAVE_CARD_MIGRATION_NOTICE;
+}
 
 /** The legacy single-save key is still consulted so an un-migrated game stays reachable. */
 function legacySavePresent(): boolean {
@@ -788,7 +792,7 @@ export function resumeLocal(target: ResumeTarget = {}): LocalSession | null {
     return null;
   }
   const payload = read.payload;
-  if (read.migratedFrom) saveNotice = SAVE_MIGRATION_NOTICE;
+  if (read.migratedFrom) saveNotice = saveMigrationNotice(read.migratedFrom);
   const session = LocalSession.resume(
     payload.room,
     target.getSpeed,

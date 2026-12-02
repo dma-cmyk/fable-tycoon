@@ -28,7 +28,23 @@
     "dwarf": "evil_queen",
     "ant": "grasshopper",
     "grasshopper": "ant",
-    "scheherazade": "sinbad"
+    "scheherazade": "sinbad",
+    "urashima": "otohime",
+    "kaguya": "bamboo_cutter",
+    "wukong": "tang_sanzang",
+    "ali_baba": "morgiana",
+    "pinocchio": "geppetto",
+    "tortoise": "race_hare",
+    "condor": "andean_fox",
+    "kalulu": "kalulu_lion",
+    "otohime": "urashima",
+    "bamboo_cutter": "kaguya",
+    "tang_sanzang": "wukong",
+    "morgiana": "ali_baba",
+    "geppetto": "pinocchio",
+    "race_hare": "tortoise",
+    "andean_fox": "condor",
+    "kalulu_lion": "kalulu"
   },
   "lines": {
     "momo_pheasant": {
@@ -204,6 +220,102 @@
       "break_monopoly": "手放す街は、潮の浅い方からだ。",
       "normal": "売る物を選べ。船に残す荷を間違えるな。",
       "short": "全部売っても足りない。残りは借金、次の航海で返そう。"
+    },
+    "otohime": {
+      "protect_monopoly": "その街は丸ごと残しましょう。海は繋がっているもの。",
+      "break_monopoly": "手放すなら、潮の引く港から選ぶのよ。",
+      "normal": "売る荷は、帰りの船に載せられる分だけ。",
+      "short": "全部売っても足りないわ。残る借金はあなたの帳面に残る。"
+    },
+    "bamboo_cutter": {
+      "protect_monopoly": "その街はそのまま残せ。竹薮は丸ごとが値打ちじゃ。",
+      "break_monopoly": "手放す街は、細い竹のほうから選ぶんじゃ。",
+      "normal": "売るなら、まだ実のなる竹を残せ。",
+      "short": "全部売っても届かん。残る借金は本人の帳面じゃ。"
+    },
+    "tang_sanzang": {
+      "protect_monopoly": "その街は丸ごと守りましょう。宿の灯を消さぬように。",
+      "break_monopoly": "手放す街は、旅の荷の軽い方から選びます。",
+      "normal": "売る荷は、次の宿に着く前に選びましょう。",
+      "short": "全部売っても足りません。残る借金はあなたが背負います。"
+    },
+    "morgiana": {
+      "protect_monopoly": "その街は丸ごと残すわ。合言葉もそのままよ。",
+      "break_monopoly": "手放す街は、裏口の狭い方から選ぶわ。",
+      "normal": "売る物は、印のついた袋から開けましょう。",
+      "short": "全部売っても届かないわ。残る借金はあなたのものよ。"
+    },
+    "geppetto": {
+      "protect_monopoly": "その街は丸ごと残そう。工房ごと値打ちだ。",
+      "break_monopoly": "手放す街は、棚の空いた方から選ぶんだ。",
+      "normal": "売る物は、まだ使える道具を残してからだ。",
+      "short": "全部売っても足りん。残る借金は自分で返すんだ。"
+    },
+    "race_hare": {
+      "protect_monopoly": "その街は丸ごと残そう。走らずに済むなら。",
+      "break_monopoly": "手放す街は、君が選んでいいよ。",
+      "normal": "売る物は、重い荷から下ろそう。",
+      "short": "全部売っても届かない。残る借金は君の背中だ。"
+    },
+    "andean_fox": {
+      "protect_monopoly": "その街は丸ごと残そう。空から見ても良い街だ。",
+      "break_monopoly": "手放す街は、崖の遠い方から選ぼう。",
+      "normal": "売る荷は、帰りの便に載る分だけ。",
+      "short": "全部売っても届かない。残る借金は荷物に残る。"
+    },
+    "kalulu_lion": {
+      "protect_monopoly": "その街は丸ごと守る。水場ごと残せ。",
+      "break_monopoly": "手放す街は、水の浅い方から選べ。",
+      "normal": "売る物は、井戸の要る物を残してからだ。",
+      "short": "全部売っても届かん。残る借金は自分で返せ。"
+    },
+    "urashima": {
+      "protect_monopoly": "その街は丸ごと残そう。玉手箱より重いものだ。",
+      "break_monopoly": "手放す街は、潮の浅い方から選ぼう。",
+      "normal": "売る物は、帰りの船に載る分だけにしよう。",
+      "short": "全部売っても足りない。残る借金は君のものだ。"
+    },
+    "kaguya": {
+      "protect_monopoly": "その街は丸ごと残しなさい。月からも見えますもの。",
+      "break_monopoly": "手放す街は、難題の少ない方から選ぶのよ。",
+      "normal": "売る物は、月に帰る前に選んでおきなさい。",
+      "short": "全部売っても足りません。残りはあなたの借金です。"
+    },
+    "wukong": {
+      "protect_monopoly": "その街は丸ごと守る。俺の縄張りだ。",
+      "break_monopoly": "手放す街は、雲の薄い方から選ぶか。",
+      "normal": "売る物は、筋斗雲に載る分だけだ。",
+      "short": "全部売っても届かん。残る借金は自分で背負え。"
+    },
+    "ali_baba": {
+      "protect_monopoly": "その街は丸ごと残そう。扉の数なら負けない。",
+      "break_monopoly": "手放す街は、隠し扉の少ない方からだ。",
+      "normal": "売る物は、合言葉を忘れた荷から。",
+      "short": "全部売っても足りない。残る借金は隠せないよ。"
+    },
+    "pinocchio": {
+      "protect_monopoly": "その街は丸ごと残そう。鼻が伸びない範囲で。",
+      "break_monopoly": "手放す街は、正直な方から選ぼう。",
+      "normal": "売る物は、嘘のつかない荷からだ。",
+      "short": "全部売っても足りない。残る借金は嘘をつけない。"
+    },
+    "tortoise": {
+      "protect_monopoly": "その街は丸ごと残しましょう。急ぐ必要はない。",
+      "break_monopoly": "手放す街は、一歩ずつ確かめて選びましょう。",
+      "normal": "売る物は、歩いて運べる分だけ。",
+      "short": "全部売っても足りません。残る借金は急がず返しましょう。"
+    },
+    "condor": {
+      "protect_monopoly": "その街は丸ごと残そう。上空から守ってやる。",
+      "break_monopoly": "手放す街は、雲の下から選ぶがいい。",
+      "normal": "売る荷は、翼に載る分だけにしろ。",
+      "short": "全部売っても足りん。残る借金は風に飛ばせん。"
+    },
+    "kalulu": {
+      "protect_monopoly": "その街は丸ごと残そう。知恵で守れるさ。",
+      "break_monopoly": "手放す街は、罠の浅い方から選ぼう。",
+      "normal": "売る物は、数え間違えないようにね。",
+      "short": "全部売っても足りない。残る借金は知恵で返そう。"
     }
   }
 }

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerSetup } from '../core/types';
 import type { ServerMsg } from './protocol';
-import { createLocal, hasLocalSave, localSaveIssue, resumeLocal } from './local-session';
+import { createLocal, hasLocalSave, localSaveIssue, resumeLocal, saveMigrationNotice } from './local-session';
 import { SAVE_KEY_PREFIX, listSaves } from './saveStore';
 
 describe('LocalSession save version', () => {
+  it('explains the card increase only for the bare 15-card key', () => {
+    expect(saveMigrationNotice('b0123abcd')).toContain('カードルール');
+    expect(saveMigrationNotice('b0123abcd-c1')).not.toContain('カードルール');
+    expect(saveMigrationNotice('b0123abcd-c1-y1')).toContain('以前の版');
+  });
+
   it('rejects a save from a different board and reports the reason', () => {
     const data = new Map<string, string>();
     const storage = {

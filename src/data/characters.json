@@ -3000,5 +3000,398 @@
       ],
       "cpuHint": "anytime"
     }
+  },
+  {
+    "id": "otohime",
+    "nameJa": "乙姫",
+    "origin": "浦島太郎",
+    "originRegion": "日本",
+    "role": "royal",
+    "color": "#0b7285",
+    "personality": "竜宮の宿代は取らない。帰りの船の相談は別。",
+    "perk": "tourism_boost",
+    "voice": {
+      "speaker": 23,
+      "speed": 0.96,
+      "pitch": -0.01,
+      "intonation": 1.15
+    },
+    "sprite": "assets/chars/otohime.webp",
+    "lines": {
+      "select": "竜宮の乙姫だ。宿代は取らない、船賃は取る。",
+      "turn": "私の番ね。海の値段を見てくるわ。",
+      "buy": "この港、竜宮の別宅にしましょう。",
+      "monopoly": "この街の潮は全部私のもの。真珠も値段も。",
+      "goal": "一番乗りだわ。船足は伊達じゃない。",
+      "blue": "真珠が採れた。今日は海が機嫌いい。",
+      "red": "潮が荒れた。積み荷が流されたわ。",
+      "card": "この札、海の生き物に運ばせるわ。",
+      "piper_get": "取り立て屋が船に乗ってきた。嫌な潮だわ。",
+      "piper_hit": "真珠を取られた。貝殻だけ残った。",
+      "win": "優勝よ。竜宮の宝庫がまた広がる。",
+      "lose": "最下位ね。宿代を取るべきだったかしら。",
+      "skill": "竜宮の船便を出します。荷も値も私が運ぶ。"
+    },
+    "skill": {
+      "name": "竜宮の船便",
+      "desc": "全員の物流・海運物件の決算収益 ×1.4（1年）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "shipping",
+          "mult": 1.4,
+          "years": 1,
+          "label": "竜宮の船便"
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "bamboo_cutter",
+    "nameJa": "竹取の翁",
+    "origin": "竹取物語",
+    "originRegion": "日本",
+    "role": "sidekick",
+    "color": "#5f8d4e",
+    "personality": "光る竹でも、手入れ代は帳面につける。",
+    "perk": "agri_boost",
+    "voice": {
+      "speaker": 51,
+      "speed": 0.86,
+      "pitch": -0.08,
+      "intonation": 1.05
+    },
+    "sprite": "assets/chars/bamboo_cutter.webp",
+    "lines": {
+      "select": "竹を切って六十年。今は光る竹を探しておる。",
+      "turn": "わしの番か。竹の値段を見てみよう。",
+      "buy": "この土地、竹薮にしてもいいな。",
+      "monopoly": "この街の竹は全部わしのもの。籠も値段も。",
+      "goal": "一番乗りじゃ。竹の足は速いぞ。",
+      "blue": "光る竹を見つけた。今日は豊作じゃ。",
+      "red": "竹が枯れた。手入れ代が飛んだわい。",
+      "card": "この札、籠に編んで持って行こう。",
+      "piper_get": "取り立て屋が竹を数えておる。嫌な客じゃ。",
+      "piper_hit": "竹籠を取られた。編み直しじゃ。",
+      "win": "優勝じゃ。光る竹が金の竹になった。",
+      "lose": "最下位か。竹の根からやり直すわい。",
+      "skill": "竹林の手入れじゃ。良い竹は良い値で売れる。"
+    },
+    "skill": {
+      "name": "竹林の手入れ",
+      "desc": "農林水産の収益 ×1.4（1年）と、15億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "agri",
+          "mult": 1.4,
+          "years": 1,
+          "label": "竹林の手入れ"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 15
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "tang_sanzang",
+    "nameJa": "三蔵法師",
+    "origin": "西遊記",
+    "originRegion": "中国",
+    "role": "hero",
+    "color": "#c97b2a",
+    "personality": "寄り道の理由を聞いてから、旅の出納帳を開く。",
+    "perk": "piper_charm",
+    "voice": {
+      "speaker": 25,
+      "speed": 0.92,
+      "pitch": -0.03,
+      "intonation": 1.05
+    },
+    "sprite": "assets/chars/tang_sanzang.webp",
+    "lines": {
+      "select": "三蔵法師だ。経巻より先に、旅の費用を数えよう。",
+      "turn": "私の番だ。出納帳を開こう。",
+      "buy": "この土地、旅の宿にできそうだ。",
+      "monopoly": "この街の宿はすべて我らのもの。今夜はゆっくり休もう。",
+      "goal": "一番乗りだ。経巻より足が速い。",
+      "blue": "旅の糧が増えた。ありがたいことだ。",
+      "red": "経巻が雨に濡れた。修理代がかかる。",
+      "card": "この札、弟子に持たせよう。",
+      "piper_get": "取り立て屋が同行している。旅は重くなる。",
+      "piper_hit": "旅の糧を取られた。経巻だけが残った。",
+      "win": "優勝だ。旅の出納帳が黒字になった。",
+      "lose": "最下位か。宿を探すうちに日が暮れたな。",
+      "skill": "経巻の旅支度だ。急ぎの旅に金を積もう。"
+    },
+    "skill": {
+      "name": "経巻の旅支度",
+      "desc": "急行列車きっぷを2枚と、15億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "card",
+          "who": "self",
+          "card": "express2",
+          "count": 2
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 15
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "morgiana",
+    "nameJa": "モルジアナ",
+    "origin": "アリババと四十人の盗賊",
+    "originRegion": "中東",
+    "role": "hero",
+    "color": "#8e4585",
+    "personality": "玄関の印にも契約の小さな字にも、先に気づく。",
+    "perk": "haggler",
+    "voice": {
+      "speaker": 103,
+      "speed": 1.1,
+      "pitch": 0.02,
+      "intonation": 1.2
+    },
+    "sprite": "assets/chars/morgiana.webp",
+    "lines": {
+      "select": "モルジアナよ。印を見れば、たいてい分かるわ。",
+      "turn": "私の番。怪しい印を探してくる。",
+      "buy": "この家、玄関の印ごと買いましょう。",
+      "monopoly": "この街の鍵は全部私のもの。合言葉もね。",
+      "goal": "一番乗りよ。戸口の印を見る速さなら負けない。",
+      "blue": "隠し財布を見つけた。今日はついているわ。",
+      "red": "油をこぼした。床も帳面も滑る。",
+      "card": "この札、袖に隠しておくわ。",
+      "piper_get": "取り立て屋が玄関に印をつけた。消しましょう。",
+      "piper_hit": "財布を抜かれた。私の目が曇ったのね。",
+      "win": "優勝よ。この街の合言葉は私が決める。",
+      "lose": "最下位ね。印を見落としたかしら。",
+      "skill": "目印の見破りよ。小さな字も逃さない。"
+    },
+    "skill": {
+      "name": "目印の見破り",
+      "desc": "弁護士軍団カードを1枚と、30億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "card",
+          "who": "self",
+          "card": "shield",
+          "count": 1
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 30
+        }
+      ],
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "geppetto",
+    "nameJa": "ゼペット",
+    "origin": "ピノキオ",
+    "originRegion": "イタリア",
+    "role": "sidekick",
+    "color": "#946b3d",
+    "personality": "できあがった人形には、材料費より先に名前をつける。",
+    "perk": "haggler",
+    "voice": {
+      "speaker": 25,
+      "speed": 0.96,
+      "pitch": -0.07,
+      "intonation": 1.15
+    },
+    "sprite": "assets/chars/geppetto.webp",
+    "lines": {
+      "select": "ゼペットだ。人形の前に、名前を決めよう。",
+      "turn": "さて、工房の採算を合わせよう。",
+      "buy": "この建物、工房に作り替えよう。",
+      "monopoly": "この街の工房は全部わしのもの。鉋くずもな。",
+      "goal": "一番乗りだ。木靴の音なら負けん。",
+      "blue": "注文が入った。木屑も金になる。",
+      "red": "木材が値上がりした。棚が作れん。",
+      "card": "この札、材料費に組み込もう。",
+      "piper_get": "取り立て屋が工房にいる。木屑に埋めよう。",
+      "piper_hit": "道具を取られた。手が空いてしまう。",
+      "win": "優勝だ。作った人形が金を稼いだ。",
+      "lose": "最下位か。名前をつけ直してくる。",
+      "skill": "工房の修繕だ。この街の値段を直そう。"
+    },
+    "skill": {
+      "name": "工房の修繕",
+      "desc": "自分が最も多く持つ都市の物件価格と収益 ×1.4（1年）",
+      "effects": [
+        {
+          "op": "city_mod",
+          "city": "self_best",
+          "mult": 1.4,
+          "years": 1,
+          "label": "工房の修繕",
+          "kind": "boom"
+        }
+      ],
+      "cpuHint": "anytime"
+    }
+  },
+  {
+    "id": "race_hare",
+    "nameJa": "競走のウサギ",
+    "origin": "ウサギとカメ",
+    "originRegion": "ギリシャ",
+    "role": "animal",
+    "color": "#b08968",
+    "personality": "速いのは得意。最後まで起きているのは苦手。",
+    "perk": "lucky",
+    "voice": {
+      "speaker": 27,
+      "speed": 1.2,
+      "pitch": 0.06,
+      "intonation": 1.4
+    },
+    "sprite": "assets/chars/race_hare.webp",
+    "lines": {
+      "select": "競走のウサギだ。速さなら任せて。",
+      "turn": "僕の番。走る前に昼寝の場所を確認。",
+      "buy": "この土地、ゴール地点にしよう。",
+      "monopoly": "この街は全部僕のもの。追いかけても無駄だよ。",
+      "goal": "一番乗り。やっぱり足だけは速い。",
+      "blue": "ご褒美のニンジンが当たった。",
+      "red": "石につまずいた。昼寝のせいじゃない。",
+      "card": "この札、走りながら使うよ。",
+      "piper_get": "取り立て屋が後ろを走っている。眠い。",
+      "piper_hit": "ニンジンを取られた。目が覚めたよ。",
+      "win": "優勝だ。今回は最後まで起きていた。",
+      "lose": "最下位か。やっぱり寝すぎた。",
+      "skill": "全力で走って、そのあと昼寝する。"
+    },
+    "skill": {
+      "name": "全力のち昼寝",
+      "desc": "65億円を得るが、そのあと1回休みになる（年々スケール）",
+      "effects": [
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 65
+        },
+        {
+          "op": "skip",
+          "who": "self",
+          "turns": 1
+        }
+      ],
+      "cpuHint": "anytime"
+    }
+  },
+  {
+    "id": "andean_fox",
+    "nameJa": "アンデスのキツネ",
+    "origin": "キツネとコンドル",
+    "originRegion": "ペルー",
+    "role": "animal",
+    "color": "#d97706",
+    "personality": "宴の招待より、帰りの便があるかを先に尋ねる。",
+    "perk": "haggler",
+    "voice": {
+      "speaker": 106,
+      "speed": 1.02,
+      "pitch": 0.01,
+      "intonation": 1.25
+    },
+    "sprite": "assets/chars/andean_fox.webp",
+    "lines": {
+      "select": "アンデスのキツネだ。宴の帰り道を探そう。",
+      "turn": "さて、次の宴までに稼ごう。",
+      "buy": "この土地、空に近いから買っておこう。",
+      "monopoly": "この街の屋根は全部私のもの。見下ろせる。",
+      "goal": "一番乗り。風に乗れば早い。",
+      "blue": "実りの宴に招かれた。土産ももらった。",
+      "red": "崖から落ちた。尻尾が痛い。",
+      "card": "この札、羽のように軽いな。",
+      "piper_get": "取り立て屋が宴に紛れている。帰りたい。",
+      "piper_hit": "土産を取られた。尻尾だけ残った。",
+      "win": "優勝だ。空から見た通りになった。",
+      "lose": "最下位か。帰りの便を探し直そう。",
+      "skill": "空の宴の帰り道だ。良い街へ下りよう。"
+    },
+    "skill": {
+      "name": "空の宴の帰り道",
+      "desc": "ランダムな都市へ移動し、20億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "move",
+          "who": "self",
+          "to": "random_city"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 20
+        }
+      ],
+      "cpuHint": "anytime"
+    }
+  },
+  {
+    "id": "kalulu_lion",
+    "nameJa": "井戸番のライオン",
+    "origin": "カルルと井戸",
+    "originRegion": "東アフリカ",
+    "role": "animal",
+    "color": "#cfa35b",
+    "personality": "水場の規則は厳しいが、蜂蜜の見本には弱い。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 87,
+      "speed": 0.92,
+      "pitch": -0.06,
+      "intonation": 1.15
+    },
+    "sprite": "assets/chars/kalulu_lion.webp",
+    "lines": {
+      "select": "井戸番のライオンだ。水の掟は厳しいぞ。",
+      "turn": "俺の番か。井戸の周りを回ってくる。",
+      "buy": "この土地、水場に近い。買っておこう。",
+      "monopoly": "この街の水は全部俺のもの。蜂蜜以外はな。",
+      "goal": "一番乗りだ。水を求めて走った。",
+      "blue": "良い水が出た。村人も喜んでいる。",
+      "red": "井戸が濁った。水番の面目が丸つぶれだ。",
+      "card": "この札、井戸端で使うことにする。",
+      "piper_get": "取り立て屋が水を飲んでいる。返せと言いたい。",
+      "piper_hit": "蜂蜜の壺を取られた。水より高いのに。",
+      "win": "優勝だ。水場の掟は俺が決める。",
+      "lose": "最下位か。井戸の底からやり直す。",
+      "skill": "水場の取り決めだ。農の値段を固めよう。"
+    },
+    "skill": {
+      "name": "水場の取り決め",
+      "desc": "農林水産の収益 ×1.4（1年）と、10億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "agri",
+          "mult": 1.4,
+          "years": 1,
+          "label": "水場の取り決め"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 10
+        }
+      ],
+      "cpuHint": "early"
+    }
   }
 ]
