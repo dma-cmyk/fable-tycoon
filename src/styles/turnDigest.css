@@ -27,6 +27,7 @@
 }
 
 .turn-digest-head {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 5px;
@@ -42,6 +43,19 @@
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
+}
+
+/* 44px touch target without a taller visual rule: the hit box starts at the header's top edge and
+   extends down over the map/body. Above is the ranking row, so expanding upward would let the
+   ranking (z-index 24) swallow the top of the band; below keeps the whole 44px reachable. The
+   panel keeps pointer-events:none, so only this band and the header take taps. */
+.turn-digest-head::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 44px;
 }
 
 .turn-digest-head:hover,

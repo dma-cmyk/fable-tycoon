@@ -92,6 +92,20 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
   });
   const readout = h('div', { class: 'asset-chart-readout', attrs: { 'aria-live': 'polite' } });
   const timeline = h('ol', { class: 'asset-timeline-list' });
+  const timelineHint = h('p', { class: 'asset-timeline-hint muted' });
+  const timelineFade = h('span', { class: 'asset-timeline-fade', attrs: { 'aria-hidden': 'true' } });
+  const timelineScroll = h('div', {
+    class: 'asset-timeline-scroll',
+    attrs: { tabindex: '0', role: 'group', 'aria-label': '年表。枠の中をスクロールできます' },
+  }, timeline);
+  const timelineFrame = h('div', { class: 'asset-timeline-frame' }, timelineScroll, timelineFade);
+  const syncTimelineFrame = (): void => {
+    const overflow = timeline.scrollHeight > timelineScroll.clientHeight + 1;
+    const atEnd = timelineScroll.scrollTop + timelineScroll.clientHeight >= timeline.scrollHeight - 2;
+    timelineFrame.classList.toggle('is-scrollable', overflow);
+    timelineFrame.classList.toggle('is-end', !overflow || atEnd);
+  };
+  timelineScroll.addEventListener('scroll', syncTimelineFrame, { passive: true });
   const timelineEmpty = h('p', { class: 'asset-timeline-empty muted', text: 'この絞り込みに合う大きな出来事はありません。' });
 
   const markActiveRow = (): void => {
@@ -176,7 +190,7 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
     if (widthOnly && Math.abs(width - lastWidth) < 2) return;
     lastWidth = width;
     visibleItems = selectChartMarkers(filtered, width);
-    const scrollTop = timeline.scrollTop;
+    const scrollTop = timelineScroll.scrollTop;
     rowById.clear();
     timeline.replaceChildren(
       ...visibleItems.map((item) => {
@@ -211,6 +225,10 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
       }),
     );
     timelineEmpty.hidden = visibleItems.length > 0;
+    timelineFrame.hidden = visibleItems.length === 0;
+    timelineHint.hidden = visibleItems.length === 0;
+    timelineHint.textContent =
+      visibleItems.length > 0 ? `全 ${visibleItems.length} 件。枠の中をスクロールすると続きが見られます。` : '';
     chart?.setMarkers(
       visibleItems.map((item) => ({
         id: item.id,
@@ -224,8 +242,9 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
       activeItem = null;
       chart?.setSelection(activePoint?.index ?? null);
     }
-    timeline.scrollTop = scrollTop;
+    timelineScroll.scrollTop = scrollTop;
     markActiveRow();
+    syncTimelineFrame();
   };
 
   const chipRow = <T extends string>(
@@ -333,7 +352,8 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
           class: 'asset-timeline-hint muted',
           text: '大きな出来事だけを並べています。年表の行を押すとチャートのその時点、チャートの印を押すとこの行を示します。',
         }),
-        timeline,
+        timelineHint,
+        timelineFrame,
         timelineEmpty,
       ),
     );
@@ -365,6 +385,9 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
 
   rebuild();
   renderReadout();
+  // The panel is appended after this returns; measure the scroll frame once it is in the DOM so
+  // the continuation fade appears even when the first chart resize is a no-op.
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncTimelineFrame);
 
   return {
     el: root,

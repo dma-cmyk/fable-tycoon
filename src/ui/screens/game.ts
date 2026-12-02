@@ -8,7 +8,7 @@ import { wrapDx } from '../../core/geo';
 import type {Action, Fx, GameEventDef, MoveOption, RealmId, SpeakerRef} from '../../core/types';
 import { GAME_DATA } from '../../data/index';
 import type { EmoteEvent, LobbyView, ServerMsg } from '../../net/protocol';
-import { FX_MS, type ConnectionState, type Session } from '../../net/session-types';
+import { FX_MS, type ConnectionState, type ReplayedSnapshot, type Session } from '../../net/session-types';
 import { MapView, moveKindChip, type MapAssets, type MapCameraState, type SquareInspectEvent } from '../../render/map';
 import { loadMapAssets, type AssetProgress } from '../../render/assets';
 import { loadingLine, prefetchCardArt, prefetchEventArt } from '../assetPreload';
@@ -1452,7 +1452,7 @@ export class GameScreen implements ScreenHandle {
   private bindSession(): void {
     if (this.sessionBound) return;
     this.sessionBound = true;
-    const unsub = this.session.subscribe((msg) => this.onMessage(msg));
+    const unsub = this.session.subscribe((msg) => this.onMessage(msg), { includeStartFx: true });
     this.unsubscribeFns.push(unsub);
     this.updateBgm();
   }
@@ -1604,6 +1604,9 @@ export class GameScreen implements ScreenHandle {
         this.digestCursorId = 0;
         this.chronicle.observe(this.gameLog.entries);
         this.applyState(msg.state, msg.deadline, msg.seq, true, gen);
+        // A late subscriber's snapshot carries the newest update's fx. Present them exactly like a
+        // live update (record, log, voice, playback) so the start-of-game event is not skipped.
+        this.presentReplayFx(msg, gen);
         this.eventPanel.resetChosen();
         break;
       }
@@ -1683,6 +1686,23 @@ export class GameScreen implements ScreenHandle {
       default:
         break;
     }
+  }
+
+  /**
+   * The newest update's fx, carried by a snapshot because it was broadcast before this screen
+   * subscribed. Recorded and played exactly once, after the adoption of the board it belongs to.
+   */
+  private presentReplayFx(msg: ReplayedSnapshot, gen: number): void {
+    const fx = msg.replayFx;
+    if (!fx || fx.length === 0) return;
+    if (this.session.mode === 'online') {
+      this.app.editorial.observeOnline(this.session, msg.state, fx, 'update');
+    }
+    this.prefetchSayVoices(fx, msg.state);
+    this.gameLog.ingest(fx, msg.state);
+    this.chronicle.observe(this.gameLog.entries);
+    this.fxPlayer.enqueue({ seq: msg.seq, fx, state: msg.state, deadline: msg.deadline, gen });
+    this.updateHud();
   }
 
   private onServerError(code: string, message: string): void {

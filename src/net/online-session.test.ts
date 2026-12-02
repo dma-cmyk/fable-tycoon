@@ -12,7 +12,7 @@ import { BOARD_VERSION } from './board-version';
 import { PROTOCOL_VERSION } from './protocol';
 import type { P2PControl, P2PMessage } from './p2p/transport';
 import type { PublicState, ServerMsg } from './protocol';
-import type { Session } from './session-types';
+import type { ReplayedSnapshot, Session } from './session-types';
 import {
   appendReportEvidence,
   authorityInfoForTests,
@@ -775,10 +775,15 @@ async function createSplitRoom(
       const firstUpdate = await started;
       expect(firstUpdate.t).toBe('update');
 
-      // A newly opened GameScreen subscribes after several updates: it must receive the board
-      // (a snapshot carrying state) before anything else, not an fx-bearing update alone.
+      // A newly opened GameScreen subscribes after the start update: it must receive the board
+      // (a snapshot carrying state) before anything else, and the one start fx the session still
+      // holds. A second screen-like subscriber must not receive that fx again.
       const late: ServerMsg[] = [];
-      const unsubscribe = guest.session.subscribe((msg) => late.push(msg));
+      const lateAgain: ServerMsg[] = [];
+      const unsubscribe = guest.session.subscribe((msg) => late.push(msg), { includeStartFx: true });
+      const unsubscribeAgain = guest.session.subscribe((msg) => lateAgain.push(msg), {
+        includeStartFx: true,
+      });
       try {
         const stateful = late.find((msg) => msg.t === 'snapshot' || msg.t === 'update');
         expect(stateful?.t).toBe('snapshot');
@@ -786,10 +791,20 @@ async function createSplitRoom(
           expect(stateful.state.phase.t).not.toBe('game_over');
           expect(stateful.seq).toBe(guest.seq);
           expect(stateful.resync).toBe(true);
+          // The start update was broadcast before this listener joined: its fx ride on the
+          // snapshot so a newly opened GameScreen still plays the start-of-game event.
+          expect(firstUpdate.t).toBe('update');
+          if (firstUpdate.t === 'update') {
+            expect((stateful as ReplayedSnapshot).replayFx).toEqual(firstUpdate.fx);
+          }
         }
         expect(late.some((msg) => msg.t === 'update')).toBe(false);
+        const statefulAgain = lateAgain.find((msg) => msg.t === 'snapshot' || msg.t === 'update');
+        expect(statefulAgain?.t).toBe('snapshot');
+        expect('replayFx' in (statefulAgain ?? {})).toBe(false);
       } finally {
         unsubscribe();
+        unsubscribeAgain();
       }
     } finally {
       host.stop();

@@ -5,7 +5,7 @@
 // keeps a public snapshot; if the host disappears for 10 seconds the lowest-index connected human
 // seat adopts the room and continues with a fresh crypto-random rng seed.
 
-import type { Action, GameData } from '../core/types';
+import type { Action, Fx, GameData } from '../core/types';
 import type { RoomDeps } from './room';
 import { RoomController } from './room';
 import type { RoomPublicSnapshot } from './room';
@@ -17,7 +17,7 @@ import type {
   ServerMsg,
 } from './protocol';
 import { COMM, PROTOCOL_VERSION } from './protocol';
-import type { ConnectionState, Session } from './session-types';
+import type { ConnectionState, ReplayedSnapshot, Session } from './session-types';
 import { GAME_DATA } from '../data/index';
 import { BOARD_VERSION } from './board-version';
 import { MqttTransport, DEFAULT_BROKERS, isP2PControl } from './p2p/transport';
@@ -437,6 +437,60 @@ function pickNewestState(
     : snapshot;
 }
 
+/**
+ * The fx of the one update a game-starting game screen can have missed. The room sends the start
+ * snapshot at seq 1 and then the createGame update at seq 2 in the same task; only that pair (and
+ * only a non-resync snapshot in the same generation) is a start update. Every other late
+ * subscription (resume, spectator, reconnect) adopts the board without replaying old fx.
+ */
+export function gameStartFx(
+  snapshot: Extract<ServerMsg, { t: 'snapshot' }> | null,
+  update: Extract<ServerMsg, { t: 'update' }> | null,
+  generation: number,
+): Fx[] | null {
+  if (!snapshot || !update) return null;
+  if (snapshot.seq !== 1 || update.seq !== 2) return null;
+  if (snapshot.resync === true) return null;
+  if ((snapshot.gen ?? generation) !== (update.gen ?? generation)) return null;
+  return update.fx;
+}
+
+/**
+ * The one snapshot a late subscriber receives. `startFx` is the game-start update's fx, passed
+ * only by the session when a game screen opted in and no screen has taken it yet.
+ * Pure and exported so the snapshot→update→subscribe ordering is testable without a broker.
+ */
+export function buildReplaySnapshot(
+  snapshot: Extract<ServerMsg, { t: 'snapshot' }> | null,
+  update: Extract<ServerMsg, { t: 'update' }> | null,
+  lobby: LobbyView | null,
+  generation: number,
+  shadowSeq: number,
+  shadowDeadline: number | null,
+  startFx: Fx[] | null = null,
+): ReplayedSnapshot | null {
+  if (!snapshot && !update) return null;
+  const newest = pickNewestState(snapshot, update);
+  if (!newest || !lobby) return null;
+  if (snapshot && newest === snapshot && snapshot.resync === true) return snapshot;
+  return {
+    t: 'snapshot',
+    seq: newest.seq,
+    state: newest.state,
+    // `shadow.deadline` also carries a `turn_timer` (the timer start after a catch-up hold) that
+    // arrived after this update; prefer it when it describes the same decision.
+    deadline: shadowSeq === newest.seq ? shadowDeadline : newest.deadline,
+    lobby,
+    gen: newest.gen ?? generation,
+    resync: true,
+    boardVersion: BOARD_VERSION,
+    // The start-of-game event is auto-applied: its `activeEventId` is already gone from the state,
+    // so only the update's `event_open` fx can still tell the screen (and the editorial record)
+    // that it happened. Only the session's one-shot start fx is ever carried.
+    ...(newest === update && startFx && startFx.length > 0 ? { replayFx: startFx } : {}),
+  };
+}
+
 function connectedHumans(lobby: LobbyView | null): number {
   return lobby?.seats.filter((seat) => seat.kind === 'human' && seat.connected).length ?? 0;
 }
@@ -711,6 +765,8 @@ export class OnlineSession implements Session {
   private lastLobby: LobbyView | null = null;
   private lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null = null;
   private lastUpdate: Extract<ServerMsg, { t: 'update' }> | null = null;
+  /** A game screen has already taken the unshown game-start update's fx (one-shot). */
+  private startFxDelivered = false;
 
   private constructor(roomId: string, name: string, role: 'host' | 'guest', hostKeyHint?: string | null) {
     this.roomId = normalizeRoomId(roomId);
@@ -930,9 +986,12 @@ export class OnlineSession implements Session {
     return this.connectionState;
   }
 
-  subscribe(listener: (msg: ServerMsg) => void): () => void {
+  subscribe(
+    listener: (msg: ServerMsg) => void,
+    options?: { includeStartFx?: boolean },
+  ): () => void {
     this.listeners.add(listener);
-    this.replay(listener);
+    this.replay(listener, options?.includeStartFx === true);
     return () => {
       this.listeners.delete(listener);
     };
@@ -3551,40 +3610,30 @@ export class OnlineSession implements Session {
 
   /**
    * Late subscribers (a newly opened GameScreen) must receive a complete board BEFORE any fx, so a
-   * stateful, fx-less snapshot of the newest (gen, seq) is delivered first. Nothing older follows
-   * it; incremental updates continue from that point.
+   * stateful snapshot of the newest (gen, seq) is delivered first. When that newest state came
+   * from an update, the update's fx travel with it (`replayFx`): the screen presents them after
+   * adopting the board, so a first broadcast that happened before it subscribed is not lost.
+   * Nothing older follows; incremental updates continue from that point.
    */
-  private replay(listener: (msg: ServerMsg) => void): void {
+  private replay(listener: (msg: ServerMsg) => void, includeStartFx = false): void {
     if (this.lastWelcome) listener(this.lastWelcome);
-    const snapshot = this.lastSnapshot;
-    const update = this.lastUpdate;
-    if (!snapshot && !update) {
-      if (this.lastLobby) listener({ t: 'lobby', lobby: this.lastLobby });
-      return;
-    }
-    const newest = pickNewestState(snapshot, update);
-    if (!newest) {
-      if (this.lastLobby) listener({ t: 'lobby', lobby: this.lastLobby });
-      return;
-    }
-    const lobby = this.lastLobby ?? this.lastWelcome?.lobby ?? snapshot?.lobby;
-    if (!lobby) return;
-    if (snapshot && newest === snapshot && snapshot.resync === true) {
-      listener(snapshot);
-      return;
-    }
-    listener({
-      t: 'snapshot',
-      seq: newest.seq,
-      state: newest.state,
-      // `shadow.deadline` also carries a `turn_timer` (the timer start after a catch-up hold) that
-      // arrived after this update; prefer it when it describes the same decision.
-      deadline: this.shadow.seq === newest.seq ? this.shadow.deadline : newest.deadline,
+    const lobby = this.lastLobby ?? this.lastWelcome?.lobby ?? this.lastSnapshot?.lobby ?? null;
+    const startFx =
+      includeStartFx && !this.startFxDelivered
+        ? gameStartFx(this.lastSnapshot, this.lastUpdate, this.generation)
+        : null;
+    if (startFx) this.startFxDelivered = true;
+    const message = buildReplaySnapshot(
+      this.lastSnapshot,
+      this.lastUpdate,
       lobby,
-      gen: newest.gen ?? this.generation,
-      resync: true,
-      boardVersion: BOARD_VERSION,
-    });
+      this.generation,
+      this.shadow.seq,
+      this.shadow.deadline,
+      startFx,
+    );
+    if (message) listener(message);
+    else if (this.lastLobby) listener({ t: 'lobby', lobby: this.lastLobby });
   }
 
   // ---------------------------------------------------------------- persistence

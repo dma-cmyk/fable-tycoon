@@ -461,7 +461,10 @@ export class LocalSession implements Session {
     return this.state;
   }
 
-  subscribe(listener: (msg: ServerMsg) => void): () => void {
+  subscribe(
+    listener: (msg: ServerMsg) => void,
+    _options?: { includeStartFx?: boolean },
+  ): () => void {
     this.listeners.add(listener);
     if (this.ready) this.replay(listener);
     return () => {
