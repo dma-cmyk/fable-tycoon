@@ -1,5 +1,6 @@
 import type { PublicState } from '../../core/engine';
 import type {YearReport} from '../../core/types';
+import type { FxRoomBudget, FxTempoLevel } from '../../core/fxPacing';
 import { avatar, h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
 import { Audio } from '../../audio/audio';
 import { displayNumerals } from '../displayNumerals';
@@ -34,7 +35,7 @@ export interface YearEndOptions {
    */
   interviewVoice?: boolean;
   /** 端末のテンポ。じっくりは強い候補が別席にいるときだけ2人まで朗読する。 */
-  interviewTempo?: 'calm' | 'standard' | 'brisk' | 'room';
+  interviewTempo?: FxTempoLevel | FxRoomBudget;
 }
 
 export interface YearEndHandle {

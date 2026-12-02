@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { estimateFxDurationMs, FxPlayer, slowUpdateBudgetMs, type FxPlayerHost } from './fxPlayer';
+import { estimateFxDurationMs, FxPlayer, slowUpdateBudgetMs, type FxPlayerHost, type StepPauseInfo } from './fxPlayer';
 import { FX_MS } from '../net/session-types';
 import type { PublicState } from '../core/engine';
 import type { Fx } from '../core/types';
@@ -704,5 +704,122 @@ describe('FxPlayer テンポ (じっくり)', () => {
     expect(await speeds(false)).toEqual([1, 1]);
     // Online: the room's legacy budget is the floor (old 3x), so this device cannot overrun it.
     expect(await speeds(true)).toEqual([3, 3]);
+  });
+});
+
+describe('一歩ずつ (step mode)', () => {
+  const diceFx: Fx = { t: 'dice', values: [4] };
+  const moveFx: Fx = { t: 'move', playerId: 1, path: ['a', 'b'] };
+  const cashFx: Fx = { t: 'cash', playerId: 1, delta: 5, reason: '青マス' };
+
+  function stepHarness(options: { mode?: boolean; own?: readonly number[] } = {}) {
+    const applied: number[] = [];
+    const seen: string[] = [];
+    const pauses: StepPauseInfo[] = [];
+    const releases: (() => void)[] = [];
+    const cancel = vi.fn();
+    const impl: FxPlayerHost = {
+      settings: () => ({ ...settings, fxSpeed: 1 }),
+      tempoLevel: () => 'step',
+      stepMode: () => options.mode ?? true,
+      stepOwnSeat: (id) => (options.own ?? [0]).includes(id),
+      stepPause: (info) => {
+        pauses.push(info);
+        const { promise, resolve } = Promise.withResolvers<void>();
+        releases.push(resolve);
+        return promise;
+      },
+      stepCancel: () => {
+        cancel();
+        for (const resolve of releases.splice(0)) resolve();
+      },
+      handleFx: (fx) => {
+        seen.push(fx.t);
+        return Promise.resolve();
+      },
+      applyState: (_s, _d, seq) => applied.push(seq),
+      setBusy: () => undefined,
+      setSkippable: () => undefined,
+      onQueueChange: () => undefined,
+    };
+    return { impl, applied, seen, pauses, cancel, release: (index = 0) => releases[index]?.() };
+  }
+
+  it('holds another seat update until 次へ, then adopts it', async () => {
+    const h = stepHarness();
+    const player = new FxPlayer(h.impl);
+    player.enqueue({ seq: 1, by: 1, fx: [diceFx], state, deadline: null, gen: 1 });
+    await vi.waitFor(() => expect(h.pauses).toHaveLength(1));
+    expect(h.pauses[0].at).toBe('end');
+    expect(h.applied).toEqual([]);
+    h.release(0);
+    await vi.waitFor(() => expect(h.applied).toEqual([1]));
+    player.destroy();
+  });
+
+  it('folds the arrival and the landing cash into one stop', async () => {
+    const h = stepHarness();
+    const player = new FxPlayer(h.impl);
+    player.enqueue({ seq: 2, by: 1, fx: [moveFx, cashFx], state, deadline: null, gen: 1 });
+    await vi.waitFor(() => expect(h.pauses).toHaveLength(1));
+    expect(h.pauses[0].at).toBe('end');
+    expect(h.seen).toEqual(['move', 'cash']);
+    expect(h.applied).toEqual([]);
+    h.release(0);
+    await vi.waitFor(() => expect(h.applied).toEqual([2]));
+    player.destroy();
+  });
+
+  it('never gates the local seat itself, an empty update, or online', async () => {
+    const own = stepHarness();
+    const a = new FxPlayer(own.impl);
+    a.enqueue({ seq: 3, by: 0, fx: [diceFx], state, deadline: null, gen: 1 });
+    await vi.waitFor(() => expect(own.applied).toEqual([3]));
+    expect(own.pauses).toEqual([]);
+    a.destroy();
+
+    const online = stepHarness({ mode: false });
+    const b = new FxPlayer(online.impl);
+    b.enqueue({ seq: 4, by: 1, fx: [diceFx], state, deadline: null, gen: 1 });
+    await vi.waitFor(() => expect(online.applied).toEqual([4]));
+    expect(online.pauses).toEqual([]);
+    b.destroy();
+
+    const empty = stepHarness();
+    const c = new FxPlayer(empty.impl);
+    c.enqueue({ seq: 5, by: 1, fx: [], state, deadline: null, gen: 1 });
+    await vi.waitFor(() => expect(empty.applied).toEqual([5]));
+    expect(empty.pauses).toEqual([]);
+    c.destroy();
+  });
+
+  it('does not advance or time out while the player reads for 60 seconds', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const h = stepHarness();
+    const player = new FxPlayer(h.impl);
+    player.enqueue({ seq: 6, by: 1, fx: [diceFx], state, deadline: null, gen: 1 });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(h.pauses).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.applied).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    h.release(0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.applied).toEqual([6]);
+    warn.mockRestore();
+    player.destroy();
+    vi.useRealTimers();
+  });
+
+  it('releases the slip when the update is skipped', async () => {
+    const h = stepHarness();
+    const player = new FxPlayer(h.impl);
+    player.enqueue({ seq: 7, by: 1, fx: [diceFx], state, deadline: null, gen: 1 });
+    await vi.waitFor(() => expect(h.pauses).toHaveLength(1));
+    expect(player.skip()).toBe(true);
+    expect(h.cancel).toHaveBeenCalled();
+    await vi.waitFor(() => expect(h.applied).toEqual([7]));
+    player.destroy();
   });
 });

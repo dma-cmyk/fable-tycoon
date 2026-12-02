@@ -114,10 +114,14 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
   }
 
   // テンポ: じっくり shows every CPU action at its own speed, without the automatic 2x catch-up,
-  // and holds turn changes / cash a little longer. 標準 and さくさく keep their old speed.
-  // An online room caps じっくり at the room's own tempo (see `playbackTempoLevel`).
+  // and holds turn changes / cash a little longer. 一歩ずつ (step) uses the same timings and
+  // additionally pauses the local room after each other-seat beat until 次へ. 標準 and さくさく
+  // keep their old speed. An online room caps じっくり/一歩ずつ at the room's own tempo and never
+  // pauses for one device (see `playbackTempoLevel`).
+  const online = session?.mode === 'online';
   const PACING_CHOICES = [
     { value: 'calm', label: 'じっくり', note: 'CPU の手番もゆっくり・自動 2 倍速なし' },
+    { value: 'step', label: '一歩ずつ', note: '他の人の行動ごとに止め、「次へ」で確認（一人・みんな）' },
     { value: 'standard', label: '標準', note: '今までどおり' },
     { value: 'brisk', label: 'さくさく', note: 'CPU だけの演出をさらに短く' },
   ] as const;
@@ -255,7 +259,9 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         h('span', { class: 'settings-row-title', text: 'テンポ' }),
         h('span', {
           class: 'settings-row-desc',
-          text: 'CPU の手番と台詞の送りかた。じっくりは 1 手ずつ声の終わりまで。標準・さくさくは今までどおり。オンラインは部屋のテンポ優先。',
+          text: online
+            ? '一歩ずつは一人・みんなの対局で使えます。オンラインは部屋のテンポで進み、代わりに「直前の手番」の要約で確認できます。'
+            : '他の人の手番をまとまりごとに止め、「次へ」で確認しながら進めます。じっくり・標準・さくさくは今までどおり。',
         }),
       ),
       pacingSeg,

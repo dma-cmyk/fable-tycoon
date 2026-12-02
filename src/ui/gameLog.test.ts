@@ -3,6 +3,7 @@ import type { Fx, GameData, GameState, PublicState } from '../core/types';
 import { createGame, cpuDecide, sanitizeState, step } from '../core/engine';
 import { fixtureData } from '../core/test-fixture';
 import { GameLog, LOG_FILTERS, type GameLogEntry } from './gameLog';
+import { formatLogAmount } from './components/infoDialog';
 
 const data: GameData = fixtureData;
 const characters = ['momotaro', 'sinbad', 'alice', 'red_hood'];
@@ -536,5 +537,24 @@ describe('GameLog: fx の網羅（型で強制）', () => {
     expect(log.entries.at(-1)?.year).toBe(1);
     expect(log.entries.at(-1)?.month).toBe(5);
     expect(log.entries.at(-1)?.actorId).toBe(0);
+  });
+});
+
+
+describe('step slip amounts', () => {
+  it('uses the information-log chip format for the money on the slip (R1)', () => {
+    expect(formatLogAmount(14)).toBe('+14億');
+    expect(formatLogAmount(-8)).toBe('▲8億');
+    expect(formatLogAmount(0)).toBe('±0');
+  });
+
+  it('keeps the cash amount on the move row the slip quotes', () => {
+    const log = logFor();
+    const game = state();
+    const rows = feed(log, game, { t: 'move', playerId: 0, path: ['a', 'b'] }, { t: 'cash', playerId: 0, delta: 14, reason: '青マス' });
+    expect(rows).toHaveLength(1);
+    // The reason is not in the sentence; the slip adds the same amount chip the info log shows.
+    expect(rows[0].text).toBe('📍 あなた → b');
+    expect(rows[0].amounts).toEqual([{ playerId: 0, label: 'あなた', delta: 14 }]);
   });
 });

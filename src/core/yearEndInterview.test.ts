@@ -192,6 +192,7 @@ describe('year-end interview situations', () => {
     ]));
     expect(strongSecond[1].situation).toBe('debt');
     expect(featuredInterviewCount(strongSecond, 'calm')).toBe(2);
+    expect(featuredInterviewCount(strongSecond, 'step')).toBe(2);
     // Online 'room' is the room-capped tempo for a device that chose じっくり. The interview is
     // local presentation only, so that device still reads the second answer.
     expect(featuredInterviewCount(strongSecond, 'room')).toBe(2);

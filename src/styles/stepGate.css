@@ -1,0 +1,222 @@
+/* 一歩ずつ: a paper slip docked over the primary command button while another seat's beat is
+   held. It must not cover the map centre or the ranking plates on a phone; the command button
+   underneath is disabled during that turn, so its footprint is the least costly place to use. */
+
+.step-gate {
+  position: absolute;
+  left: 50%;
+  bottom: calc(6px + var(--safe-bottom));
+  transform: translateX(-50%);
+  /* Above the mobile command window (layout-fixes raises it to 36 below 1340px). */
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, calc(100vw - 12px));
+  min-height: 62px;
+  padding: 7px 9px 7px 13px;
+  border: var(--edge);
+  border-radius: 3px;
+  background: var(--paper-0);
+  background-image: var(--paper-tex);
+  box-shadow:
+    0 0 0 4px var(--paper-1),
+    0 0 0 5px var(--rule-soft),
+    0 10px 22px rgba(43, 33, 24, 0.22);
+  color: var(--ink-0);
+}
+
+.step-gate[hidden] {
+  display: none;
+}
+
+.step-gate-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.step-gate-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+  color: var(--verm-2);
+}
+
+.step-gate-title {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-0);
+}
+
+.step-gate-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-gate-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink-0);
+}
+
+.step-gate-line-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.step-gate-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.step-gate-amount {
+  padding: 0 4px;
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-1);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.step-gate-amount.is-plus {
+  color: var(--green-2);
+}
+
+.step-gate-amount.is-minus {
+  color: var(--verm-2);
+}
+
+.step-gate-amount.is-zero {
+  color: var(--ink-3);
+}
+
+.step-gate-icon {
+  flex: 0 0 auto;
+  margin-top: 0.18em;
+  color: var(--verm-2);
+}
+
+.step-gate-line-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.step-gate-next {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 96px;
+  min-height: 46px;
+  padding: 4px 12px;
+  border: var(--edge);
+  border-radius: 2px;
+  background: var(--verm-2);
+  color: var(--paper-0);
+  box-shadow: var(--press);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.step-gate-next:hover,
+.step-gate-next:focus-visible {
+  background: var(--verm);
+}
+
+.step-gate-next:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.step-gate-next-label {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  line-height: 1.15;
+  letter-spacing: 0.05em;
+}
+
+.step-gate-next-key {
+  font-family: var(--font);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.85;
+}
+
+@media (max-width: 899px) {
+  .step-gate {
+    bottom: calc(6px + var(--safe-bottom));
+    width: calc(100vw - 12px);
+    min-height: 58px;
+    padding: 6px 7px 6px 11px;
+    gap: 8px;
+  }
+
+  .step-gate-title {
+    font-size: 12px;
+  }
+
+  .step-gate-line {
+    font-size: 10.5px;
+  }
+
+  .step-gate-next {
+    min-width: 78px;
+    min-height: 46px;
+    padding: 3px 9px;
+  }
+
+  .step-gate-next-label {
+    font-size: 15px;
+  }
+
+  .step-gate-next-key {
+    font-size: 8px;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 700px) {
+  .step-gate {
+    /* Landscape phone: dock to the left so the right-hand 資産札 (money panel) is never covered. */
+    left: calc(6px + var(--safe-left));
+    right: auto;
+    bottom: calc(3px + var(--safe-bottom));
+    transform: none;
+    width: min(520px, 62vw);
+    min-height: 48px;
+  }
+
+  .step-gate-next {
+    min-height: 44px;
+  }
+}

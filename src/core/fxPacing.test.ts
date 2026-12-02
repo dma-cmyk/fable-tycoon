@@ -158,6 +158,34 @@ describe('fxPacing (shared by host budget and client playback)', () => {
     expect(routineFxDuration(1950, line, { ...cpu, level: 'standard' })).toBe(1950);
   });
 
+  it('一歩ずつ follows じっくり and never compacts, without changing the other tiers', () => {
+    const turn: Fx = { t: 'turn', playerId: 1 };
+    const cash: Fx = { t: 'cash', playerId: 1, delta: 12, reason: '青マス' };
+    expect(ROUTINE_BOOST.step).toBe(1);
+    expect(routineFxScale(turn, { ...cpu, level: 'step' })).toBe(1);
+    expect(routineFxDuration(800, turn, { ...cpu, level: 'step' })).toBe(800 * CALM_HOLD_SCALE.turn!);
+    expect(routineFxDuration(380, cash, { ...cpu, level: 'step' })).toBe(380 * CALM_HOLD_SCALE.cash!);
+    expect(catchUpMultiplier('step')).toBe(1);
+    expect(calmHoldScale(turn, 'step')).toBe(CALM_HOLD_SCALE.turn);
+    // Step never clips a voice: the line waits for its own clip, like じっくり.
+    expect(cutsVoice('step')).toBe(false);
+    expect(sayHoldMs('あ'.repeat(20), { level: 'step' })).toBeNull();
+    // Local binds step on both sides; online can only use the room's own budget.
+    expect(playbackTempoLevel('step', false)).toBe('step');
+    expect(playbackTempoLevel('step', true)).toBe('room');
+    // No compact banner: a CPU-only skill keeps its designed cut-in.
+    const skill = skillFx(1);
+    expect(isCompactSkill(skill, { ...cpu, level: 'step', update: [skill], leaderWorth: 1000 })).toBe(false);
+    expect(compactDramaMs('skill', 'step')).toBe(2200);
+    // The existing tiers keep the exact numbers they shipped with.
+    expect(ROUTINE_BOOST).toMatchObject({ room: 3, calm: 1, standard: 4, brisk: 6 });
+    expect(CALM_HOLD_SCALE).toEqual({ turn: 1.6, cash: 1.8 });
+    expect(playbackTempoLevel('calm', true)).toBe('room');
+    expect(playbackTempoLevel('calm', false)).toBe('calm');
+    expect(catchUpMultiplier('calm')).toBe(1);
+    expect(catchUpMultiplier('standard')).toBe(2);
+  });
+
   it('routes routine character lines only for CPU speakers', () => {
     expect(isRoutineCpuSay({ t: 'say', speaker: 'self', playerId: 1, text: 'x', lineKey: 'turn' }, cpu)).toBe(true);
     expect(isRoutineCpuSay({ t: 'say', speaker: 'self', playerId: 1, text: 'x', lineKey: 'goal' }, cpu)).toBe(false);

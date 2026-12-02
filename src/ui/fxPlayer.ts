@@ -1,10 +1,11 @@
 import type { PublicState } from '../core/engine';
 import type {Fx} from '../core/types';
-import { CALM_MAX_HOLD_SCALE, calmHoldScale, catchUpMultiplier, DEFAULT_TEMPO_LEVEL, type CompactDramaKind, type FxPacingLevel } from '../core/fxPacing';
+import { CALM_MAX_HOLD_SCALE, calmHoldScale, catchUpMultiplier, DEFAULT_TEMPO_LEVEL, isUnhurried, type CompactDramaKind, type FxPacingLevel } from '../core/fxPacing';
 import { FX_MS } from '../net/session-types';
 import { voiceBudgetMs, voicePlaybackRate } from '../audio/voiceBudget';
 import type { UiSettings } from './settings';
 import { CpuTurnPacer, MAX_PACED_SPEED } from './cpuPacing';
+import { stepStopAt, type StepStop } from './stepPacing';
 
 /**
  * Plays ServerMsg.update fx sequentially, then adopts the authoritative state.
@@ -17,10 +18,21 @@ type FxTimer = ReturnType<typeof globalThis.setTimeout>;
 
 export interface FxUpdate {
   seq: number;
+  /** Engine player id whose action produced the update (omitted by synthetic test updates). */
+  by?: number;
   fx: Fx[];
   state: PublicState;
   deadline: number | null;
   gen?: number;
+}
+
+/** 一歩ずつ: one held group, passed to the host so it can show the 次へ slip. */
+export interface StepPauseInfo {
+  /** `mid` = the update continues after `fx`; `end` = the update's last fx just played. */
+  at: StepStop;
+  update: FxUpdate;
+  fx: Fx;
+  index: number;
 }
 
 /** Nominal 1x duration of one fx; used for the watchdog (2x + 5s). */
@@ -109,6 +121,17 @@ export interface FxPlayerHost {
    * Optional so tests can omit it (the rule then falls back to a fixed 40億 threshold).
    */
   leaderWorth?(state: PublicState): number;
+  /**
+   * 一歩ずつ: true when this device stops after each other-seat group and waits for 次へ.
+   * GameScreen returns false online; the room's tempo is authoritative there.
+   */
+  stepMode?(): boolean;
+  /** 一歩ずつ: true when `playerId` is a seat on this device — its own turns never gate. */
+  stepOwnSeat?(playerId: number): boolean;
+  /** 一歩ずつ: show the slip for this group; resolve when the player presses 次へ. */
+  stepPause?(info: StepPauseInfo): Promise<void>;
+  /** 一歩ずつ: release a shown slip without waiting (skip, reset, teardown). */
+  stepCancel?(): void;
 }
 
 interface ActiveWait {
@@ -305,6 +328,7 @@ export class FxPlayer {
     this.activeUpdate = null;
     this.watchdogPaused = false;
     this.epoch++;
+    this.host.stepCancel?.();
     this.announceFxEvent('fable:fx-reset');
     this.runSkipCallbacks();
     this.queue = [];
@@ -346,6 +370,7 @@ export class FxPlayer {
     // 自分で進めた: 元ネタの保留も解いて、次の状態へ進める。
     this.clearHolds();
     this.skipRequested = true;
+    this.host.stepCancel?.();
     this.announceFxEvent('fable:fx-skip');
     this.runSkipCallbacks();
     this.finishActive();
@@ -358,6 +383,7 @@ export class FxPlayer {
     this.clearHolds();
     this.skipUpdateRequested = true;
     this.skipRequested = true;
+    this.host.stepCancel?.();
     this.announceFxEvent('fable:fx-skip');
     this.runSkipCallbacks();
     this.finishActive();
@@ -518,6 +544,7 @@ export class FxPlayer {
     this.skipUpdateRequested = false;
     this.runSkipCallbacks();
     this.finishActive();
+    this.host.stepCancel?.();
     try {
       this.host.onWatchdog?.(latest);
     } catch {
@@ -538,6 +565,40 @@ export class FxPlayer {
       const active = this.activeUpdate;
       this.armWatchdog(active.update, active.epoch, active.budgetMs, active.slowMs);
     }
+  }
+
+  /** 一歩ずつ: this update belongs to another seat and must wait for 次へ between groups. */
+  private stepApplies(update: FxUpdate): boolean {
+    if (this.host.stepMode?.() !== true) return false;
+    if (update.fx.length === 0) return false;
+    if (update.by === undefined) return true;
+    return this.host.stepOwnSeat?.(update.by) !== true;
+  }
+
+  /**
+   * Holds the queue on one group. The player owns this wall time: it is not counted against the
+   * update's deadline and both give-up timers are re-armed afterwards with the pause added, so a
+   * long read can never make the remaining fx collapse or trip the slow-update net.
+   */
+  private async holdForStep(info: StepPauseInfo, epoch: number): Promise<boolean> {
+    const pause = this.host.stepPause;
+    if (!pause) return true;
+    const start = performance.now();
+    this.setManualWait(true);
+    try {
+      await pause.call(this.host, info);
+    } catch {
+      /* a presentation gate must never wedge the queue */
+    } finally {
+      const paused = performance.now() - start;
+      this.updateDeadlineAt += paused;
+      if (this.activeUpdate) {
+        this.activeUpdate.budgetMs += paused;
+        this.activeUpdate.slowMs += paused;
+      }
+      if (this.epoch === epoch && !this.destroyed) this.setManualWait(false);
+    }
+    return this.epoch === epoch && !this.destroyed && !this.skipUpdateRequested;
   }
 
   /** QA: one row per adopted update so a slow cut-in can be identified after the fact. */
@@ -663,17 +724,18 @@ export class FxPlayer {
       while (this.queue.length > 0 && !this.destroyed && this.epoch === epoch) {
         const update = this.queue[0];
         const level = this.tempo();
+        const stepGated = this.stepApplies(update);
         const estimatedMs = update.fx.reduce((sum, fx) => sum + estimateFxDurationMs(fx), 0);
-        // じっくり's extra holds mean an update legitimately takes a little longer than its
-        // nominal estimate; widen its deadline so the residual-time clamp does not cut them.
-        const pacedEstimateMs = Math.round(estimatedMs * (level === 'calm' ? CALM_MAX_HOLD_SCALE : 1));
+        // じっくり / 一歩ずつ's extra holds mean an update legitimately takes a little longer
+        // than its nominal estimate; widen its deadline so the clamp does not cut them.
+        const pacedEstimateMs = Math.round(estimatedMs * (isUnhurried(level) ? CALM_MAX_HOLD_SCALE : 1));
         const playbackSpeed = this.speedFactor();
         // Spoken lines cannot be sped up with the rest of the beat: budget their real wall time
         // into both the watchdog and the deadline, otherwise an event sequence would be declared
         // "slow" while it is doing exactly what 標準 promises (waiting for each line's voice).
         const voiceMs = updateVoiceWaitMs(update.fx, playbackSpeed);
         const watchdogMs = (pacedEstimateMs + voiceMs) * 2 + 8000;
-        const slowMs = slowUpdateBudgetMs(update.fx, playbackSpeed, level === 'calm' ? CALM_MAX_HOLD_SCALE : 1);
+        const slowMs = slowUpdateBudgetMs(update.fx, playbackSpeed, isUnhurried(level) ? CALM_MAX_HOLD_SCALE : 1);
         this.updateStartedAt = performance.now();
         // Waits shrink once the update has used its own scaled budget, so a slow frame does not
         // compound into the next fx. The 3x slow net stays as the give-up bound above.
@@ -684,7 +746,8 @@ export class FxPlayer {
         this.skipUpdateRequested = false;
         this.armWatchdog(update, epoch, watchdogMs, slowMs);
         const steps: FxStepStat[] = [];
-        for (const fx of update.fx) {
+        for (let index = 0; index < update.fx.length; index += 1) {
+          const fx = update.fx[index];
           if (this.destroyed || this.epoch !== epoch || this.skipUpdateRequested) break;
           this.skipCallbacks.clear();
           this.skipRequested = false;
@@ -709,6 +772,15 @@ export class FxPlayer {
           } finally {
             if (this.epoch === epoch) this.setManualWait(false);
             steps.push({ t: fx.t, ms: performance.now() - stepStart, budgetMs });
+          }
+          // 一歩ずつ: hold after the group that just played. The room is gated separately by
+          // the progress report, which only goes out once this update is adopted.
+          if (stepGated && !this.skipRequested && this.epoch === epoch) {
+            const stop = stepStopAt(update.fx, index);
+            if (stop) {
+              const keepsGoing = await this.holdForStep({ at: stop, update, fx, index }, epoch);
+              if (!keepsGoing) break;
+            }
           }
         }
         this.activeCutin = null;

@@ -255,7 +255,7 @@ function buildLogSection(log: GameLog, onOpenEventMeta?: (eventId: string) => vo
         amounts.append(
           h('span', {
             class: `log-amount is-${sign}${isLocalName(amount.label) ? ' is-mine' : ''}`,
-            text: `${amount.label} ${formatAmount(amount.delta)}`,
+            text: `${amount.label} ${formatLogAmount(amount.delta)}`,
           }),
         );
       }
@@ -371,7 +371,8 @@ function isLocalName(label: string): boolean {
   return label === 'あなた';
 }
 
-function formatAmount(delta: number): string {
+/** Information-log amount chip formatting; the step slip reuses it verbatim. */
+export function formatLogAmount(delta: number): string {
   if (delta > 0) return `+${formatOkuShortLocal(delta)}`;
   if (delta < 0) return `▲${formatOkuShortLocal(-delta)}`;
   return '±0';

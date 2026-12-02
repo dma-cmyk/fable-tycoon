@@ -38,7 +38,7 @@ const LINE_ICONS: Record<string, string> = {
 };
 
 /** Split a leading pictograph (plus its spaces) from a log line. */
-function splitLeadingIcon(text: string): { icon: string | null; text: string } {
+export function splitLeadingIcon(text: string): { icon: string | null; text: string } {
   const match = /^(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)[\s\u3000]+/u.exec(text);
   if (!match) return { icon: null, text };
   const emoji = match[1];
@@ -46,7 +46,7 @@ function splitLeadingIcon(text: string): { icon: string | null; text: string } {
 }
 
 /** Remove the actor's own name from the front of a log line (its header already names them). */
-function withoutActor(text: string, actor: string | null): string {
+export function withoutActor(text: string, actor: string | null): string {
   if (!actor) return text;
   for (const sep of [`${actor}が `, `${actor}は `, `${actor}の `, `${actor} `]) {
     if (text.startsWith(sep)) return text.slice(sep.length);

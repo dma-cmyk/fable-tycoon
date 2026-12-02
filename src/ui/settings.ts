@@ -13,9 +13,10 @@ export interface UiSettings {
   reducedMotion: boolean;
   /**
    * テンポ: how CPU turns, lines and the beats between them are presented. `calm` (じっくり) never
-   * speeds a CPU up and turns the 2x catch-up off; 標準/さくさく keep their old speed. Local rooms
-   * bind it on both sides; an online room caps calm at its own budget (see `src/core/fxPacing.ts`).
-   * Absent = 標準.
+   * speeds a CPU up and turns the 2x catch-up off; `step` (一歩ずつ) uses the same unhurried
+   * timings and additionally waits for the player to press 次へ after each other-seat beat.
+   * 標準/さくさく keep their old speed. Local rooms bind it on both sides; an online room caps
+   * calm/step at its own budget and never gates (see `src/core/fxPacing.ts`). Absent = 標準.
    */
   pacing?: FxTempoLevel;
   /**
@@ -66,7 +67,7 @@ export function readUiSettings(): UiSettings {
     if (typeof record.autoAdvance === 'boolean') out.autoAdvance = record.autoAdvance;
     if (typeof record.showChat === 'boolean') out.showChat = record.showChat;
     if (typeof record.reducedMotion === 'boolean') out.reducedMotion = record.reducedMotion;
-    if (record.pacing === 'calm' || record.pacing === 'standard' || record.pacing === 'brisk') {
+    if (record.pacing === 'calm' || record.pacing === 'step' || record.pacing === 'standard' || record.pacing === 'brisk') {
       out.pacing = record.pacing;
     }
     if (record.fxIntensity === 'flashy' || record.fxIntensity === 'standard' || record.fxIntensity === 'calm') {

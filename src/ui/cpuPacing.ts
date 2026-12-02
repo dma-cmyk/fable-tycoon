@@ -46,6 +46,7 @@ export {
   eventSayBudgetMs,
   eventVoiceTailMs,
   isEventUpdate,
+  isUnhurried,
   playbackTempoLevel,
   ROUTINE_BOOST,
   READ_CHARS_PER_SECOND,

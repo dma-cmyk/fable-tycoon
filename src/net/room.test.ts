@@ -241,6 +241,17 @@ function playUntilCpuTurn(
   throw new Error('CPU seat never became the actor');
 }
 
+function savedCpuTask(json: string): { key: string; at: number } | null {
+  const parsed: unknown = JSON.parse(json);
+  if (!parsed || typeof parsed !== 'object' || !('tasks' in parsed) || !Array.isArray(parsed.tasks)) return null;
+  for (const task of parsed.tasks) {
+    if (!task || typeof task !== 'object' || !('key' in task) || task.key !== 'cpu') continue;
+    if (!('at' in task) || typeof task.at !== 'number') continue;
+    return { key: 'cpu', at: task.at };
+  }
+  return null;
+}
+
 function drive(
   harness: Harness,
   state: PublicState,
@@ -773,6 +784,147 @@ describe('RoomController full game', () => {
     // No `progress` report at all: the estimate stays the only clock (old behaviour).
     harness.clock.advance(401);
     expect(latest(harness.broadcasts, 'update')).toBe(handover);
+  });
+
+  it('holds a CPU decision in 一歩ずつ until the local viewer reports presenting it', () => {
+    const harness = makeHarness({ tempoLevel: 'step' });
+    join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+
+    const initial = latest(harness.broadcasts, 'update');
+    let state = initial?.state ?? snapshot.state;
+    let seq = initial?.seq ?? snapshot.seq;
+    let handover = initial;
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+    }
+    expect(actorOf(state)).toBe(1);
+    if (!handover) throw new Error('cpu handover missing');
+
+    // No `cpu` task at all: the room waits for the local viewer, not for a wall clock.
+    expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+    harness.clock.advance(10 * 60_000);
+    expect(latest(harness.broadcasts, 'update')).toBe(handover);
+
+    // Presenting the update arms the CPU's normal beat delay, and only then.
+    harness.room.message('a', { t: 'progress', seq: handover.seq });
+    const task = harness.room.debugSnapshot().tasks.find((entry) => entry.key === 'cpu');
+    expect(task?.at).toBe(harness.clock.nowMs + 400);
+    harness.clock.advance(399);
+    expect(latest(harness.broadcasts, 'update')).toBe(handover);
+    harness.clock.advance(1);
+    expect(latest(harness.broadcasts, 'update')?.by).toBe(1);
+  });
+
+  it('restores a step hold from a save, so a reload still waits for the viewer', () => {
+    const harness = makeHarness({ tempoLevel: 'step' });
+    join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+    let state = latest(harness.broadcasts, 'update')?.state ?? snapshot.state;
+    let seq = latest(harness.broadcasts, 'update')?.seq ?? snapshot.seq;
+    let handover = latest(harness.broadcasts, 'update');
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+    }
+    if (!handover) throw new Error('cpu handover missing');
+    expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+
+    const saved = harness.room.serialize();
+    const resumed = makeHarness({ tempoLevel: 'step' });
+    resumed.room = RoomController.restore(saved, resumed.deps, { connections: true });
+    expect(resumed.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+
+    // The reloaded screen applies the snapshot and reports it; only then does the CPU get a task.
+    resumed.room.message('a', { t: 'progress', seq: handover.seq });
+    const task = resumed.room.debugSnapshot().tasks.find((entry) => entry.key === 'cpu');
+    expect(task?.at).toBe(resumed.clock.nowMs + 400);
+  });
+
+  it('serializes a fallback CPU task while step-held, so an older build cannot stall (R5)', () => {
+    const harness = makeHarness({ tempoLevel: 'step' });
+    join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+    let state = latest(harness.broadcasts, 'update')?.state ?? snapshot.state;
+    let seq = latest(harness.broadcasts, 'update')?.seq ?? snapshot.seq;
+    let handover = latest(harness.broadcasts, 'update');
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+    }
+    if (!handover) throw new Error('cpu handover missing');
+    expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+
+    const saved = harness.room.serialize();
+    const fallback = savedCpuTask(saved);
+    expect(fallback).not.toBeNull();
+    if (!fallback) throw new Error('fallback task missing');
+    expect(fallback.at).toBeGreaterThan(harness.clock.nowMs);
+
+    // Simulate a pre-step build: same save, but the room tier (no step hold) is used.
+    const old = makeHarness();
+    old.room = RoomController.restore(saved, old.deps, { connections: true });
+    expect(old.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(true);
+    old.clock.advance(Math.max(0, fallback.at - old.clock.nowMs) + 1);
+    expect(latest(old.broadcasts, 'update')?.by).toBe(1);
+  });
+
+  it('keeps the step hold across a disconnect and re-hello (R6)', () => {
+    const harness = makeHarness({ tempoLevel: 'step' });
+    const token = join(harness, 'a', 0, 'momotaro');
+    harness.room.message('a', { t: 'set_seat', index: 1, kind: 'cpu', cpuLevel: 2 });
+    harness.room.message('a', { t: 'pick_character', characterId: 'alice', seat: 1 });
+    harness.room.message('a', { t: 'start' });
+    const snapshot = latest(harness.broadcasts, 'snapshot');
+    if (!snapshot) throw new Error('missing snapshot');
+    let state = latest(harness.broadcasts, 'update')?.state ?? snapshot.state;
+    let seq = latest(harness.broadcasts, 'update')?.seq ?? snapshot.seq;
+    let handover = latest(harness.broadcasts, 'update');
+    for (let i = 0; i < 100; i += 1) {
+      if (actorOf(state) === 1) break;
+      handover = act(harness, 'a', seq, cpuDecide(GAME_DATA, state as GameState));
+      state = handover.state;
+      seq = handover.seq;
+    }
+    if (!handover) throw new Error('cpu handover missing');
+    expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+
+    harness.room.disconnect('a');
+    expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+
+    harness.room.connect('a2');
+    harness.room.message('a2', {
+      t: 'hello',
+      v: PROTOCOL_VERSION,
+      roomId: 'ROOM01',
+      name: 'A',
+      token,
+    });
+    expect(sentOf(harness, 'a2', 'welcome')?.seat).toBe(0);
+    expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'cpu')).toBe(false);
+
+    harness.room.message('a2', { t: 'progress', seq: handover.seq });
+    const task = harness.room.debugSnapshot().tasks.find((entry) => entry.key === 'cpu');
+    expect(task?.at).toBe(harness.clock.nowMs + 400);
   });
 
   it('withdraws an early CPU release when a seat reconnects behind the current decision', () => {

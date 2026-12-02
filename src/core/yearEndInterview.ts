@@ -9,6 +9,7 @@
 
 import interviewJson from '../data/yearEndInterview.json';
 import type { StateView, YearReport, YearReportFact } from './types';
+import type { FxRoomBudget, FxTempoLevel } from './fxPacing';
 import { plannedFinalYear } from './years';
 
 export const INTERVIEW_SITUATIONS = [
@@ -182,18 +183,18 @@ export function buildYearEndInterviews(state: StateView, report: YearReport): In
 }
 
 /**
- * 自動で朗読する人数。標準は1人、じっくりは強い候補が別席にいる年だけ2人、
+ * 自動で朗読する人数。標準は1人、じっくり・一歩ずつは強い候補が別席にいる年だけ2人、
  * さくさくは字幕のみ（0人）。画面には常に先頭の取材を出す。
  * `room` はオンラインの部屋テンポに合わせられた「じっくり」の端末を表す。取材は各端末の
  * 表示と声だけでホストの進行を変えないため、本人がじっくりなら2人目も読む。
  */
 export function featuredInterviewCount(
   entries: readonly InterviewEntry[],
-  tempo: 'calm' | 'standard' | 'brisk' | 'room',
+  tempo: FxTempoLevel | FxRoomBudget,
 ): number {
   if (tempo === 'brisk') return 0;
   if (
-    (tempo === 'calm' || tempo === 'room') &&
+    (tempo === 'calm' || tempo === 'step' || tempo === 'room') &&
     entries.length > 1 &&
     STRONG_SITUATIONS.includes(entries[1].situation)
   ) {

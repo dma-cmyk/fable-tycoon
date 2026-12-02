@@ -416,6 +416,12 @@ export class RoomController {
   private cpuTaskFullAt: number | null = null;
   /** Active early release: the decision `seq` it belongs to and the budget to restore. */
   private cpuEarlyRelease: { seq: number; fullAt: number } | null = null;
+  /**
+   * 一歩ずつ: the decision seq whose CPU task is waiting for the local viewer to present it.
+   * While set there is no `cpu` task; the progress report arms it. This is what keeps the
+   * room's CPU schedule, autosave and timers from running ahead of the paused screen.
+   */
+  private stepHoldSeq: number | null = null;
 
   /** Seat index <-> engine player id. Equal when all seats are occupied contiguously. */
   private playerIdBySeat: number[] = [];
@@ -502,6 +508,7 @@ export class RoomController {
     }
     const seat = this.actorSeatData();
     if (!seat) return null;
+    if (this.stepHoldSeq === this.seq) return null;
     if (seat.kind === 'cpu' || seat.autoplay) {
       return this.turnFxMs + this.cpuDelayMs;
     }
@@ -536,6 +543,7 @@ export class RoomController {
     }
     const seat = this.actorSeatData();
     if (!seat) return true;
+    if (this.stepHoldSeq === this.seq && (seat.kind === 'cpu' || seat.autoplay)) return true;
     if (seat.kind === 'cpu' || seat.autoplay) return this.tasks.has('cpu');
     if (seat.kind !== 'human') return true;
     if (this.turnHoldSeq === this.seq) return this.tasks.has('catchup');
@@ -1596,10 +1604,24 @@ export class RoomController {
   private releaseCpuDecisionWhenAllPlayed(): void {
     const seat = this.actorSeatData();
     if (!seat || (seat.kind !== 'cpu' && !seat.autoplay)) return;
+    if (!this.allConnectedHumansPlayed()) return;
+    const now = this.deps.now();
+    // 一歩ずつ: the holder has just presented the decision; its normal beat delay starts now.
+    if (this.stepHoldSeq === this.seq) {
+      this.stepHoldSeq = null;
+      this.cpuEarlyRelease = null;
+      this.cpuTaskFullAt = now + this.cpuDelayMs;
+      this.setTask('cpu', this.cpuTaskFullAt);
+      netDebug(this.roomId, 'cpu decision armed (一歩ずつ)', {
+        seq: this.seq,
+        actorSeat: seat.index,
+        at: this.cpuTaskFullAt,
+      });
+      return;
+    }
     const task = this.tasks.get('cpu');
     if (!task) return;
-    if (!this.allConnectedHumansPlayed()) return;
-    const when = this.deps.now() + this.cpuDelayMs;
+    const when = now + this.cpuDelayMs;
     if (when >= task.at) return;
     const fullAt = this.cpuTaskFullAt ?? task.at;
     this.cpuEarlyRelease = { seq: this.seq, fullAt };
@@ -1633,8 +1655,32 @@ export class RoomController {
   private armCpuTask(at: number): void {
     this.cpuTaskFullAt = at;
     this.cpuEarlyRelease = null;
+    if (this.stepGateHeld()) {
+      this.stepHoldSeq = this.seq;
+      this.clearTask('cpu');
+      netDebug(this.roomId, 'cpu decision held (一歩ずつ)', {
+        seq: this.seq,
+        actorSeat: this.actorSeat(),
+      });
+      return;
+    }
+    this.stepHoldSeq = null;
     this.setTask('cpu', at);
     this.releaseCpuDecisionWhenAllPlayed();
+  }
+
+  /**
+   * 一歩ずつ: a local room does not schedule the CPU's next decision until the viewer has
+   * presented the current one. Unlike the early-release path there is no time-based fallback:
+   * the player explicitly asked to read at their own pace, and the next progress report arms
+   * the decision. No connected human means there is nobody to wait for.
+   */
+  private stepGateHeld(): boolean {
+    if (this.tempoLevel !== 'step') return false;
+    // A local room always has a human seat. A brief disconnect (or a reconnect where playedSeq
+    // is still unknown) must not drop the hold; only a seat converted to CPU removes it.
+    if (!this.seats.some((seat) => seat.kind === 'human')) return false;
+    return !this.allConnectedHumansPlayed();
   }
 
   /** Start the acting human's turn timer now that its client has caught up. */
@@ -1749,6 +1795,7 @@ export class RoomController {
     this.clearTask('ack');
     this.clearTask('cpu');
     this.clearTask('catchup');
+    this.stepHoldSeq = null;
     // `armCpuTask` re-records these when it arms the decision's CPU task.
     this.cpuTaskFullAt = null;
     this.cpuEarlyRelease = null;
@@ -2491,10 +2538,26 @@ export class RoomController {
       playerIdBySeat: this.playerIdBySeat,
       seatByPlayerId: this.seatByPlayerId,
       reporters: Object.fromEntries([...this.reporters].map(([seat, set]) => [String(seat), [...set]])),
-      tasks: [...this.tasks.entries()].map(([key, task]) => ({ key, at: task.at, token: task.token })),
+      tasks: this.serializedTasks(),
       savedAt: this.deps.now(),
     };
     return JSON.stringify(room);
+  }
+
+  /**
+   * 一歩ずつ keeps no live `cpu` task while it waits for the viewer, but a build from before this
+   * mode (or a rollback) would restore an empty task list and stall forever. The save therefore
+   * carries a normal-budget fallback task; the current build clears it again on restore and
+   * recomputes the hold from `playedSeq` (see `restore` / `armCpuTask`).
+   */
+  private serializedTasks(): { key: string; at: number; token?: number }[] {
+    const tasks: { key: string; at: number; token?: number }[] = [...this.tasks.entries()].map(
+      ([key, task]) => ({ key, at: task.at, token: task.token }),
+    );
+    if (this.stepHoldSeq !== null && !this.tasks.has('cpu')) {
+      tasks.push({ key: 'cpu', at: this.deps.now() + this.turnFxMs + this.cpuDelayMs });
+    }
+    return tasks;
   }
 
   /**
@@ -2691,6 +2754,14 @@ export class RoomController {
     for (const task of parsed.tasks ?? []) {
       room.taskSeq += 1;
       room.tasks.set(task.key, { at: task.at, token: task.token ?? room.taskSeq });
+    }
+
+    // 一歩ずつ: a reloaded local viewer has not presented the restored snapshot yet. Give the
+    // acting CPU a fresh beat budget from now (or hold it, when the viewer is still behind)
+    // instead of letting a saved wall-clock task fire before the screen is usable.
+    if (room.status === 'playing' && room.tempoLevel === 'step' && room.actorSeatData()?.kind === 'cpu') {
+      room.stepHoldSeq = null;
+      room.armCpuTask(now + room.turnFxMs + room.cpuDelayMs);
     }
 
     // Crash recovery: re-arm replacement timers that could not have been serialized.

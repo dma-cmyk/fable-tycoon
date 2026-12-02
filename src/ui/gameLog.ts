@@ -357,7 +357,7 @@ export class GameLog {
    * 呼び出しは**更新を受け取った時点**（演出の再生前）に行う。スキップ・早送り・
    * watchdog で演出が飛んでも、受け取った fx は 1 つ残らず記録される。
    */
-  ingest(fx: readonly Fx[], state: PublicState): void {
+  ingest(fx: readonly Fx[], state: PublicState): { start: number; end: number } {
     this.state = state;
     // 年月は fx の `month` が権威。ここで state を書き戻すと、fx と state のずれで
     // 見出しが巻き戻るので、最初の 1 回だけ state から仕込む（以降は fx に任せる）。
@@ -370,6 +370,7 @@ export class GameLog {
     for (const item of fx) this.apply(item);
     if (this.draft && this.draft.kind !== 'event') this.draft = null;
     if (state.activeEventId === null) this.closeEvent();
+    return { start: this.batchStart, end: this.rows.length };
   }
 
   // ---------------------------------------------------------------- fx

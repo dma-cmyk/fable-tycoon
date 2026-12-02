@@ -8,6 +8,7 @@ import { saleUpdateDiverged, type SellReason } from '../../core/sellAdvice';
 import { REALMS } from '../../core/realm';
 import { wrapDx } from '../../core/geo';
 import type {Action, Fx, GameEventDef, MoveOption, RealmId, SpeakerRef} from '../../core/types';
+import { stepGateAllowed } from '../stepPacing';
 import { GAME_DATA } from '../../data/index';
 import type { EmoteEvent, LobbyView, ServerMsg } from '../../net/protocol';
 import { FX_MS, type ConnectionState, type ReplayedSnapshot, type Session } from '../../net/session-types';
@@ -54,6 +55,7 @@ import { placeDestinationArrow } from '../destArrow';
 import {
   effectiveTempoLevel,
   effectiveUiSettings,
+  saveUiSettings,
   uiSettings,
   readMute,
   writeMute,
@@ -77,10 +79,11 @@ import { CitySheetHandle, openCitySheet, planBulkPurchase, type PurchaseProgress
 import { openCardsDialog } from '../components/cardsDialog';
 import { openOwnedDialog } from '../components/ownedDialog';
 import { openPropertyCatalog } from '../components/propertyCatalog';
-import { openInfoDialog, type NewsLogEntry } from '../components/infoDialog';
+import { openInfoDialog, formatLogAmount, type NewsLogEntry } from '../components/infoDialog';
 import { openEventMetaDialog } from '../components/eventMeta';
-import { GameLog } from '../gameLog';
+import { GameLog, type GameLogEntry } from '../gameLog';
 import { TurnDigest } from '../components/turnDigest';
+import { StepGate, type StepGateAmount, type StepGateInfo, type StepGateLine } from '../components/stepGate';
 import { ChronicleLog } from '../chronicleLog';
 import { openSquareLegendDialog } from '../components/squareLegend';
 import { openYearEndDialog, type YearEndHandle } from '../components/yearEndDialog';
@@ -108,7 +111,7 @@ import {
 import { openPlayerMenu, openPlayerRoster, type PlayerView } from '../components/playerMenu';
 import { playEmoteVoice, resolveEmoteLines } from '../components/emotePlayback';
 import { ResultScreen } from './result';
-import { FxPlayer, type PlaybackControl } from '../fxPlayer';
+import { FxPlayer, type PlaybackControl, type StepPauseInfo } from '../fxPlayer';
 import { decideEventChoicePress, decidePendingChoiceFlush } from '../eventChoiceFlow';
 import { FxDirector } from '../fx/fxDirector';
 import { createFxAnchors } from '../fx/fxAnchor';
@@ -138,6 +141,7 @@ import {
   eventSayBudgetMs,
   eventVoiceTailMs,
   isEventUpdate,
+  isUnhurried,
   SAY_VOICE_TAIL_MS,
   CALM_SAY_TAIL_MS,
   playbackTempoLevel,
@@ -258,6 +262,11 @@ export class GameScreen implements ScreenHandle {
   });
   /** 「直前の手番」: the last finished turn's action lines, from `gameLog` verbatim. */
   private readonly turnDigest = new TurnDigest();
+  /** 一歩ずつ: the 次へ slip and the log rows of each update it can describe. */
+  private readonly stepGate = new StepGate();
+  private readonly stepRows = new Map<number, { start: number; end: number }>();
+  /** Hotseat seat whose 「▶ X の番をはじめる」 overlay just showed (R7: no second slip). */
+  private handoffShownForPlayer: number | null = null;
   private lastPresentedTurn: number | null = null;
   private digestCursorId = 0;
   /** 400行のログ上限に影響されない、年表用の大きな出来事だけの記録（表示専用）。 */
@@ -1075,6 +1084,7 @@ export class GameScreen implements ScreenHandle {
       this.portraitHost,
       this.msgWindow.el,
       this.turnDigest.el,
+      this.stepGate.el,
       this.moneyHost,
       this.bottomBar,
       this.eventPanel.el,
@@ -1124,7 +1134,7 @@ export class GameScreen implements ScreenHandle {
         }
       },
       setSkippable: (skippable) => {
-        this.skipHint.hidden = !skippable || !!this.resultScreen;
+        this.skipHint.hidden = !skippable || !!this.resultScreen || this.stepGate.isOpen;
       },
       onQueueChange: () => undefined,
       // 「大きすぎる固有技はフルで見せる」の物差し。ホストと同じ netWorth を共有する。
@@ -1133,6 +1143,12 @@ export class GameScreen implements ScreenHandle {
         for (const player of state.players) best = Math.max(best, netWorth(GAME_DATA, state, player.id));
         return best;
       },
+      // 一歩ずつ: local only. Online rooms keep their own tempo; the saved setting is not applied
+      // there (see `playbackTempoLevel`), and the digest still covers "what happened".
+      stepMode: () => this.session.mode !== 'online' && effectiveTempoLevel() === 'step',
+      stepOwnSeat: (playerId) => this.myPlayerIds().includes(playerId),
+      stepPause: (info) => this.openStepGate(info),
+      stepCancel: () => this.stepGate.close(),
       onWatchdog: () => {
         // Adopt-newest (fxSlow / watchdog): the discarded lines' presentation is gone, so their
         // voice stops with a short fade. Logged as `resync` (報告166).
@@ -1626,6 +1642,7 @@ export class GameScreen implements ScreenHandle {
         this.actionPending = false;
         this.clearPendingTimer();
         this.endingTalkPlayed = false;
+        this.stepRows.clear();
         this.gameLog.markResume(msg.state);
         this.turnDigest.clear();
         this.lastPresentedTurn = null;
@@ -1657,9 +1674,10 @@ export class GameScreen implements ScreenHandle {
         this.prefetchSayVoices(msg.fx, msg.state);
         // 情報ログは受け取った時点で記録する。演出はスキップ・早送り・watchdog で欠け得るが、
         // ログは「何が起きたか」の記録なので、受け取った fx を 1 つも落とさない。
-        this.gameLog.ingest(msg.fx, msg.state);
+        const rows = this.gameLog.ingest(msg.fx, msg.state);
+        this.rememberStepRows(msg.seq, rows);
         this.chronicle.observe(this.gameLog.entries);
-        this.fxPlayer.enqueue({ seq: msg.seq, fx: msg.fx, state: msg.state, deadline: msg.deadline, gen });
+        this.fxPlayer.enqueue({ seq: msg.seq, by: msg.by, fx: msg.fx, state: msg.state, deadline: msg.deadline, gen });
         this.updateHud();
         break;
       }
@@ -1790,6 +1808,99 @@ export class GameScreen implements ScreenHandle {
     if (!event?.image) return;
     this.prefetchedEventId = id;
     prefetchEventArt(event.image);
+  }
+
+  /**
+   * 一歩ずつ: keep the log rows each update produced so the slip can quote them verbatim.
+   * Bounded — only the recent updates can still be on screen whose slip is up.
+   */
+  private rememberStepRows(seq: number, rows: { start: number; end: number }): void {
+    this.stepRows.set(seq, rows);
+    while (this.stepRows.size > 12) {
+      const oldest = this.stepRows.keys().next();
+      if (oldest.done) break;
+      this.stepRows.delete(oldest.value);
+    }
+  }
+
+  /** 一歩ずつ: the FxPlayer is holding a group; show what just happened and wait for 次へ. */
+  private openStepGate(info: StepPauseInfo): Promise<void> {
+    if (!stepGateAllowed(info.update.state.phase.t, this.eventPanel.isOpen)) return Promise.resolve();
+    const card = this.stepCardFor(info);
+    if (!card) return Promise.resolve();
+    // R2: the slip is the only advance; never advertise the click-to-skip underneath it.
+    this.skipHint.hidden = true;
+    return this.stepGate.show(card);
+  }
+
+  private stepAmounts(row: GameLogEntry): StepGateAmount[] {
+    return row.amounts.map((amount) => ({
+      label: amount.label,
+      value: formatLogAmount(amount.delta),
+      tone: amount.delta > 0 ? 'plus' : amount.delta < 0 ? 'minus' : 'zero',
+    }));
+  }
+
+  /** R4: a roll shows where the token can go, even before a CPU picks its destination. */
+  private stepDiceLine(dice: Extract<Fx, { t: 'dice' }>, state: PublicState): string {
+    const head = `出目 ${dice.values.join('・')}`;
+    const phase = state.phase;
+    if (phase.t !== 'choose_dest' || phase.options.length === 0) return head;
+    const steps = Math.max(1, phase.options[0]?.path.length ?? phase.roll);
+    const names = [...new Set(phase.options.map((option) => nodeLabel(option.nodeId)))].slice(0, 2);
+    const more = phase.options.length > names.length ? ' ほか' : '';
+    return `${head}（${steps} マス先${names.length > 0 ? `：${names.join('・')}${more}` : ''}）`;
+  }
+
+  private stepCardFor(info: StepPauseInfo): StepGateInfo | null {
+    const by = info.update.by ?? this.state?.current ?? 0;
+    const actorName = this.playerName(by);
+    const label = this.actorLabel(by);
+    const range = this.stepRows.get(info.update.seq);
+    const rows = range ? this.gameLog.entries.slice(range.start, range.end) : [];
+    const turn = info.update.fx.find((fx) => fx.t === 'turn');
+    if (info.at === 'mid') {
+      // Arrival is the one beat inside an update with its own stop; quote the move row.
+      const move = rows.find((row) => row.kind === 'move');
+      if (!move) return null;
+      const lines = [{ text: move.text, amounts: this.stepAmounts(move) }];
+      return {
+        title: label,
+        actor: actorName,
+        lines,
+        hasCash: move.amounts.length > 0,
+      };
+    }
+    const result = rows.filter((row) => row.category !== 'talk' && row.kind !== 'resume');
+    const resultLines: StepGateLine[] = result.slice(-2).map((row) => ({
+      text: row.text,
+      amounts: this.stepAmounts(row),
+    }));
+    const dice = info.update.fx.find((fx) => fx.t === 'dice');
+    // R4: the roll's outlook is the point of this stop; keep it even if the roll also produced
+    // a toast/row (the latest result line rides along, max two lines).
+    const lines: StepGateLine[] = dice
+      ? [{ text: this.stepDiceLine(dice, info.update.state) }, ...resultLines.slice(-1)]
+      : resultLines;
+    // A handoff update has no action rows: its heading names the seat that is starting.
+    const handoffTurn = result.length === 0 ? turn : undefined;
+    // R7: in hotseat the 「▶ X の番をはじめる」 overlay already asked for this handoff.
+    if (handoffTurn && this.handoffShownForPlayer === handoffTurn.playerId) {
+      this.handoffShownForPlayer = null;
+      return null;
+    }
+    // R10: dialogue-only handoff — heading only, no repeated spoken line in the body.
+    if (lines.length === 0 && !handoffTurn) return null;
+    const title = handoffTurn ? `${this.actorLabel(handoffTurn.playerId)} の番` : label;
+    const shownRows = dice ? result.slice(-1) : result.slice(-2);
+    return {
+      title,
+      actor: handoffTurn ? this.playerName(handoffTurn.playerId) : actorName,
+      lines,
+      // R13: the source rows that produced the displayed lines carry cash. Derived from the
+      // rows, not the rendered chips, so removing the chip rendering makes the probe fail.
+      hasCash: shownRows.some((row) => row.amounts.length > 0),
+    };
   }
 
   private applyState(state: PublicState, deadline: number | null, seq: number, instant = false, gen = this.latestGen): void {
@@ -4746,6 +4857,36 @@ export class GameScreen implements ScreenHandle {
       item('skill', '固有技', 'キャラクター固有技（1 年 1 回）', () => this.openSkill()),
       item('chart', '情報', '業種の相場・ニュース・行動ログ', () => this.openInfo()),
       item('scroll', 'ログ', '何が起きたかを手番ごとに（絞り込み付き）', () => this.openInfo(true)),
+      item(
+        'eye',
+        this.session.mode === 'online' ? '一歩ずつ（オンラインは部屋のテンポ）' : '一歩ずつ（確認しながら）',
+        this.session.mode === 'online'
+          ? effectiveTempoLevel() === 'step'
+            ? 'オンラインは部屋のテンポ。次の一人・みんなの対局から有効です'
+            : '他の人の行動ごとに止め、「次へ」で確認（次の一人・みんなの対局から）'
+          : effectiveTempoLevel() === 'step'
+            ? 'いま有効：他の人の行動ごとに止まります'
+            : '他の人の行動ごとに止め、「次へ」で確認',
+        () => {
+          const next = effectiveTempoLevel() === 'step' ? 'standard' : 'step';
+          saveUiSettings({ pacing: next });
+          if (this.session.mode === 'online') {
+            this.app.toasts.show(
+              next === 'step'
+                ? '一歩ずつは次の一人・みんなの対局から。オンラインはいまの部屋のテンポで進みます。'
+                : 'テンポを標準に戻しました。',
+              'info',
+              4400,
+            );
+          } else {
+            this.app.toasts.show(
+              next === 'step' ? '一歩ずつ：他の人の行動ごとに止まり、「次へ」で進みます。' : 'テンポを標準に戻しました。',
+              'info',
+              3600,
+            );
+          }
+        },
+      ),
       item('flag', 'マスの種類', '全 8 種類のアイコンと効果・異世界倍率', () => this.openCityLegend()),
       item('globe', '世界地図', '地上・天国・地獄・宇宙を見わたす（読み取り専用）', () => {
         this.openMapScreen('world');
@@ -5825,6 +5966,7 @@ export class GameScreen implements ScreenHandle {
     switch (fx.t) {
       case 'turn': {
         this.manualView = false;
+        this.handoffShownForPlayer = null;
         this.showPreviousTurnDigest(fx.playerId);
         this.syncTurnPresentation(fx.playerId, pending);
         this.map?.follow(fx.playerId);
@@ -5844,6 +5986,7 @@ export class GameScreen implements ScreenHandle {
           this.lastHumanTurn = fx.playerId;
         }
         if (handoff) {
+          this.handoffShownForPlayer = fx.playerId;
           await this.awaitHandoff(fx.playerId, pending, control);
         } else {
           this.showTurnBanner(fx.playerId, pending);
@@ -6697,7 +6840,7 @@ export class GameScreen implements ScreenHandle {
     // イベントの台詞は前の台詞の声が終わるまで待たされることがあるので、その分だけ余裕を取る。
     const voiceCapMs = inEvent
       ? estimateSayVoiceMs(fx.text) + 15_000
-      : level === 'calm'
+      : isUnhurried(level)
         ? voiceBudgetMs(0, fx.text, voicePlaybackRate(speed)) + 3000
         : estimateSayVoiceMs(fx.text) + 4000;
     // 標準: 台詞のテキストは**自分の声が終わるまで**画面に残す（字幕が声より先に進まない）。
@@ -6755,7 +6898,7 @@ export class GameScreen implements ScreenHandle {
       // 標準/さくさく の小休止は 120 ms。じっくりは声のあと 420 ms 置いてから送る。
       // オンラインのじっくり（部屋のテンポ = 'room'）は従来どおり既定の 220/speed のまま。
       ...(speaks && !inEvent && holdMs === null && level !== 'room'
-        ? { tailMs: level === 'calm' ? CALM_SAY_TAIL_MS : SAY_VOICE_TAIL_MS }
+        ? { tailMs: isUnhurried(level) ? CALM_SAY_TAIL_MS : SAY_VOICE_TAIL_MS }
         : {}),
       // 声の行は、声が終わるまでテキストを消さない（報告166）。声のない行は従来の読み時間。
       ...(speaks ? { voiceDone, voiceStarted: () => voiceStarted } : {}),
@@ -6788,7 +6931,7 @@ export class GameScreen implements ScreenHandle {
         // 標準 waits for the voice, so its bound is the same estimate plus a safety margin.
         const budget = holdMs !== null
           ? holdMs + 600
-          : level === 'calm'
+          : isUnhurried(level)
             ? voiceBudgetMs(0, fx.text, voicePlaybackRate(speed)) + 2500
             : estimateSayVoiceMs(fx.text) + 4000;
         await control.bound(shown, budget);
@@ -7221,6 +7364,9 @@ export class GameScreen implements ScreenHandle {
       'pointerdown',
       (event) => {
         if (!this.fxBusy) return;
+        // R2: while the slip is up, only 次へ / Space / Enter advances. A tap anywhere else
+        // (including the old click-to-skip area) must not release the held beat.
+        if (this.stepGate.isOpen) return;
         const target = event.target instanceof Element ? event.target : null;
         if (!target) return;
         // The event card and choice sheet are for reading (scrolling the sources, opening 詳細):
@@ -7280,6 +7426,13 @@ export class GameScreen implements ScreenHandle {
       }
       // The world map screen owns its own interactions; game shortcuts stay off while browsing.
       if (this.mapScreenOpen) return;
+      // 一歩ずつ: the slip is the only thing to advance. Space/Enter must not fall through to
+      // the fx-skip shortcut underneath, or the player would skip the story instead of reading it.
+      if (this.stepGate.isOpen && (event.key === ' ' || event.key === 'Enter')) {
+        event.preventDefault();
+        this.stepGate.advance();
+        return;
+      }
       if (this.handoffResolve && (event.key === ' ' || event.key === 'Enter')) {
         event.preventDefault();
         this.resolveHandoff();
