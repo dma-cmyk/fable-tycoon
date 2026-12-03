@@ -192,6 +192,7 @@ describe('displayNumerals: corpus-wide invariants', () => {
       '億万', // 億万長者
       '一泊', // 泊は単位だが「一泊」は慣用的なまとまり
       '千一夜', // 作品名
+      '統一通貨', // 複合語（統一＋通貨）で、数字の一ではない
     ]);
     const leftovers: string[] = [];
     for (const text of texts) {

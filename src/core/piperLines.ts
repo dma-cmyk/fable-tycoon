@@ -5,7 +5,7 @@
 // 台詞は固定文字列のみ（プレイヤー名・数値を含めない）。音声化できるよう 45 文字以内・
 // 英字と数字なしで書く。
 
-import type { GameEventDef } from './types';
+import type { GameEventDef, SpeakerRef } from './types';
 
 export interface PiperFormDef {
   level: 1 | 2 | 3;
@@ -195,8 +195,398 @@ export const PIPER_CONFISCATE_EVENT: GameEventDef = {
   ],
 };
 
+// ---------------------------------------------------------------- 号外（取り立て屋の特報 8 本）
+//
+// 通常抽選には出さないコード定義の記事。既存のいたずら・災害・善行の抽選結果が条件に
+// 合ったときだけ、その処理を号外の二択に差し替える（同じいたずらを二重に起こさない）。
+// 数値は `piperSpecials.ts` が状態から決定的に計算し、開いた時点で eventFlags に固定する。
+// 台詞の下書き（offerLine / reactionLine / replies）は Hydrogen の書き直し後に音声化する。
+// この時点では narrator の開幕ナレーションだけを voice 対象にする（掛け合いの声は作らない）。
+
+export const PIPER_WRISTBAND_RETURN_EVENT_ID = 'piper_wristband_return_fee';
+export const PIPER_ARCHIVE_FEE_EVENT_ID = 'piper_archive_fee';
+export const PIPER_GALA_PRESS_BUDGET_EVENT_ID = 'piper_gala_press_budget';
+export const PIPER_KING_TAX_HEARING_EVENT_ID = 'piper_king_tax_hearing';
+export const PIPER_COMPULSORY_HOLIDAY_EVENT_ID = 'piper_compulsory_holiday';
+export const PIPER_GIFT_NAMING_RIGHTS_EVENT_ID = 'piper_gift_naming_rights';
+export const PIPER_CITY_LIQUIDATION_STAY_EVENT_ID = 'piper_city_liquidation_stay';
+export const PIPER_RECEIPT_ASSET_OPTION_EVENT_ID = 'piper_receipt_asset_option';
+
+export interface PiperSpecialDef {
+  event: GameEventDef;
+  /** 記事の事実欄に当たる紹介。開幕ナレーションにも含める。 */
+  intro: string;
+  /** 開幕ナレーション（音声化する。題と 2 つの選択肢の文を含める）。 */
+  narration: string;
+  /** 編集部の未取得ヒント。 */
+  hint: string;
+  /** この特報を出せる取り立て屋のレベル（口上・返しの声を割り当てる）。 */
+  forms: readonly (1 | 2 | 3)[];
+  /** 取り立て屋の口上（音声化する）。 */
+  offerLine: string;
+  /** 相手役の返し（音声化する）。 */
+  reactionSpeaker: `char:${string}`;
+  reactionLine: string;
+  /** 選択肢 0 / 1 を選んだ後の返し（音声化する）。 */
+  replies: readonly [string, string];
+}
+
+const PIPER_SPECIAL_NOTE =
+  '対局の取り立て屋を題材にした完全創作。実在の会社・人物・商品・事件ではありません。';
+
+export const PIPER_WRISTBAND_RETURN_EVENT: GameEventDef = {
+  id: PIPER_WRISTBAND_RETURN_EVENT_ID,
+  title: '金運商材に返品窓口、返ってくるのは請求書',
+  kind: 'fable',
+  image: 'assets/events/piper-wristband-return.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}「金運」を売る商材と返品手数料の構図を誇張しています。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: 'そのまま引き取る',
+      detail: '現金で正規代金を払う。足りなければ借金になり、物件を売って工面する。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '急行券を渡して返品する',
+      detail: '「急行ゴブリン便」を1枚と返品手数料を渡す。残りの札とこの手番はそのまま。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_ARCHIVE_FEE_EVENT: GameEventDef = {
+  id: PIPER_ARCHIVE_FEE_EVENT_ID,
+  title: '手札の保管料、札を捨てるほど稼げると発表',
+  kind: 'fable',
+  image: 'assets/events/piper-archive-fee.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}手札の保管サービスという建前と、実際に焼かれる札の対比です。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '保管を任せる',
+      detail: '手札から無作為に1〜2枚を失う（戻らない）。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '保管料を払う',
+      detail: '保管料を払って、失うはずの札を守る。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_GALA_PRESS_BUDGET_EVENT: GameEventDef = {
+  id: PIPER_GALA_PRESS_BUDGET_EVENT_ID,
+  title: '王室の慈善晩餐会、招待客の財布だけ出席',
+  kind: 'fable',
+  image: 'assets/events/piper-gala.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}王室の慈善晩餐会と寄付の領収書を誇張した構図です。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '寄付の領収書を取る',
+      detail: '現金の半分を寄付する（キングの既存ルール）。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '看板の卵で代納',
+      detail: '「金の卵」を1枚差し出し、寄付額の6割を現金で払う。卵の効果は起きない。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_KING_TAX_HEARING_EVENT: GameEventDef = {
+  id: PIPER_KING_TAX_HEARING_EVENT_ID,
+  title: '王税の減額窓口、代金はきょう一日',
+  kind: 'fable',
+  image: 'assets/events/piper-lv3.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}王税の減額申請と、待ち時間を費用として数えない窓口の構図です。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '王税を払って出発',
+      detail: '王税を払って出発する。現金が足りなければ物件が安く売られる。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '異議申立てに並ぶ',
+      detail: '減免額を払い、物件を売らずにこの手番を終える。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_COMPULSORY_HOLIDAY_EVENT: GameEventDef = {
+  id: PIPER_COMPULSORY_HOLIDAY_EVENT_ID,
+  title: '強制保養便を就航、帰りの便は経費削減',
+  kind: 'fable',
+  image: 'assets/events/piper-compulsory-holiday.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}王室航空の強制保養便と、帰りの便の経費削減を誇張しています。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '保養便に乗る',
+      detail: '最遠の街へ飛ばされ、保養費を取られる。そのまま手番を続ける。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '乗らずに待機する',
+      detail: '移動せず保養費を払い、この手番を終える。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_GIFT_NAMING_RIGHTS_EVENT: GameEventDef = {
+  id: PIPER_GIFT_NAMING_RIGHTS_EVENT_ID,
+  title: '善行の看板、店より先に寄贈者の名前',
+  kind: 'fable',
+  image: 'assets/events/piper-gift.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}寄贈と看板の命名権を誇張した構図です。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '看板付きの店を受け取る',
+      detail: '空き店舗を看板付きで受け取る。独占が完成すれば成立する。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '看板は断り現金を受け取る',
+      detail: '店は受け取らず、代わりに現金を受け取る。独占は成立しない。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_CITY_LIQUIDATION_STAY_EVENT: GameEventDef = {
+  id: PIPER_CITY_LIQUIDATION_STAY_EVENT_ID,
+  title: '街を救う緊急買い上げ、店は消えるが名目は残る',
+  kind: 'fable',
+  image: 'assets/events/piper-seize.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}街の緊急買い上げと、統計の分母を減らす名目を誇張しています。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '買い上げに応じる',
+      detail: '対象の店を二束三文で処分する（キングの既存ルール）。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '同額を払い店舗を守る',
+      detail: '対象の時価相当を払って店と独占を守る。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_RECEIPT_ASSET_OPTION_EVENT: GameEventDef = {
+  id: PIPER_RECEIPT_ASSET_OPTION_EVENT_ID,
+  title: '現金払いと書いて物件払い、換金の差額は別紙',
+  kind: 'fable',
+  image: 'assets/events/piper-deal.webp',
+  satireNote: `${PIPER_SPECIAL_NOTE}現金請求と物件換金の差額表示を誇張した構図です。`,
+  weight: 0,
+  lines: [],
+  choices: [
+    {
+      label: '現金で済ませる',
+      detail: '請求額を現金で払う。物件は残る。この手番は続く。',
+      effects: [],
+      cpuWeight: 1,
+    },
+    {
+      label: '指定の一店を換金して払う',
+      detail: '指定の一店を通常売価で換金して払う。現金は多く残るが、純資産は減る。',
+      effects: [],
+      cpuWeight: 1,
+    },
+  ],
+};
+
+export const PIPER_WRISTBAND_RETURN_SPECIAL: PiperSpecialDef = {
+  event: PIPER_WRISTBAND_RETURN_EVENT,
+  intro: '金運ブレスレットの返品窓口が開設された。返ってくるのは、返品手数料の請求書だけだ。',
+  narration:
+    '特報。金運商材に返品窓口、返ってくるのは請求書。金運ブレスレットの返品窓口が開設された。返ってくるのは、返品手数料の請求書だけだ。そのまま引き取るか、急行券を渡して返品するか、選んでください。',
+  forms: [2],
+  hint: 'ブラック取り立て屋の押し売りが、返品手数料の二択になった特報。急行ゴブリン便を持っていると、手数料で済みます。',
+  offerLine: 'ご安心を。金運は保証しませんが、買っても返しても請求できる親切設計です。',
+  reactionSpeaker: 'char:issun',
+  reactionLine: 'なるほど、品物じゃなく返品窓口を売るのかい。僕の針よりよく刺さる商売だね。',
+  replies: [
+    'お買い上げありがとうございます。ちなみに、苦情の窓口も別料金です。',
+    'ご返品ありがとうございます。切符と手数料で、私の金運は上がりました。',
+  ],
+};
+
+export const PIPER_ARCHIVE_FEE_SPECIAL: PiperSpecialDef = {
+  event: PIPER_ARCHIVE_FEE_EVENT,
+  intro: '取り立て屋が手札の保管サービスを始めた。保管料を払わなければ、札は無作為に焼かれる。',
+  narration:
+    '特報。手札の保管料、札を捨てるほど稼げると発表。取り立て屋が手札の保管サービスを始めた。保管料を払わなければ、札は無作為に焼かれる。保管を任せるか、保管料を払うか、選んでください。',
+  forms: [1, 2],
+  hint: '通常・ブラックのカード破棄が、保管料の二択になった特報。高価な札ほど、払って守る価値があります。',
+  offerLine: '手札の保管はお任せください。料金がなければ、灰にして大切に保管いたします。',
+  reactionSpeaker: 'char:morgiana',
+  reactionLine: 'あら、保管庫と書いて焼却炉なのね。守りたいのは手数料のほうでしょう。',
+  replies: [
+    '承りました。灰にして保管しましたので、もう誰にも奪われませんよ。',
+    'お支払いありがとうございます。今回は、焼却炉に入れずにお返ししますね。',
+  ],
+};
+
+export const PIPER_GALA_PRESS_BUDGET_SPECIAL: PiperSpecialDef = {
+  event: PIPER_GALA_PRESS_BUDGET_EVENT,
+  intro: '王室の慈善晩餐会が開かれた。招待客の財布だけが出席し、拍手は王室のものになった。',
+  narration:
+    '特報。王室の慈善晩餐会、招待客の財布だけ出席。王室の慈善晩餐会が開かれた。招待客の財布だけが出席し、拍手は王室のものになった。寄付の領収書を取るか、看板の卵で代納するか、選んでください。',
+  forms: [3],
+  hint: 'キングの慈善ガラが、金の卵で代納できる特報。寄付額の6割と卵1枚で済みます。',
+  offerLine: '王室の慈善晩餐会です。ご出席は財布だけで結構、名誉と拍手は王室が頂きます。',
+  reactionSpeaker: 'char:golden_goose',
+  reactionLine: '財布だけが並ぶ晩餐会ですね。王室の名声まで、私たちの懐から出すのですか。',
+  replies: [
+    '尊いご寄付を確かに。王室の美談として、今夜の号外に大きく載せますよ。',
+    '見事な金の卵とご寄付です。王室の看板に飾れば、こちらの名声が輝きますね。',
+  ],
+};
+
+export const PIPER_KING_TAX_HEARING_SPECIAL: PiperSpecialDef = {
+  event: PIPER_KING_TAX_HEARING_EVENT,
+  intro: '王税の減額窓口が開いた。減免を選ぶと、審査の列に並ぶ代わりに、きょう一日を失う。',
+  narration:
+    '特報。王税の減額窓口、代金はきょう一日。王税の減額窓口が開いた。減免を選ぶと、審査の列に並ぶ代わりに、きょう一日を失う。王税を払って出発するか、異議申立てに並ぶか、選んでください。',
+  forms: [3],
+  hint: 'キングの王税が、現金か時間かの二択になった特報。現金を残すと、この手番を失います。',
+  offerLine: 'お慈悲で減税しましょう。窓口の列で過ごす時間なら、王室には無料ですから。',
+  reactionSpeaker: 'char:white_rabbit',
+  reactionLine: '時計を見てください！ 王室の窓口だけは、人の時間を無料だと思ってるんですか！',
+  replies: [
+    '満額のお納めを確かに。お金さえ払えば、行列など最初から存在しないのです。',
+    '減額を承りました。整理券をどうぞ。順番が来るころには、きょうは終わりです。',
+  ],
+};
+
+export const PIPER_COMPULSORY_HOLIDAY_SPECIAL: PiperSpecialDef = {
+  event: PIPER_COMPULSORY_HOLIDAY_EVENT,
+  intro: '王室航空が強制保養便を就航させた。行き先は最遠の街、帰りの便は経費削減で未定だ。',
+  narration:
+    '特報。強制保養便を就航、帰りの便は経費削減。王室航空が強制保養便を就航させた。行き先は最遠の街、帰りの便は経費削減で未定だ。保養便に乗るか、乗らずに待機するか、選んでください。',
+  forms: [3],
+  hint: 'キングの強制バカンスが、乗るか待つかの二択になった特報。目的地が遠くなるなら待つ方が得です。',
+  offerLine: '強制保養へどうぞ。片道切符で経費を削りましたが、満足度は王室が満点にします。',
+  reactionSpeaker: 'char:sinbad',
+  reactionLine: '片道切符で強制保養とは、海賊よりえげつないな。ついでに運賃も経費で削れよ。',
+  replies: [
+    'ご搭乗ありがとうございます。保養費は頂き、遠い街へご招待です。帰りは歩きで。',
+    'キャンセルですね。乗らなくても保養費は満額、きょうの予定はこれで終わりです。',
+  ],
+};
+
+export const PIPER_GIFT_NAMING_RIGHTS_SPECIAL: PiperSpecialDef = {
+  event: PIPER_GIFT_NAMING_RIGHTS_EVENT,
+  intro: '取り立て屋が空き店舗を寄贈すると申し出た。看板には店名より先に、寄贈者の名前が入る。',
+  narration:
+    '特報。善行の看板、店より先に寄贈者の名前。取り立て屋が空き店舗を寄贈すると申し出た。看板には店名より先に、寄贈者の名前が入る。看板付きの店を受け取るか、看板は断り現金を受け取るか、選んでください。',
+  forms: [1, 2, 3],
+  hint: '気まぐれな善行が、看板付きの店か現金かの二択になった特報。独占が狙えるなら店が得です。',
+  offerLine: '気まぐれな善行ですよ。私の名前の大きな看板に、おまけでお店を差し上げます。',
+  reactionSpeaker: 'char:red_hood',
+  reactionLine: 'おまけがお店とは立派ね。看板の隅くらい、私の店の名前に分けてくれるかしら。',
+  replies: [
+    'お受け取り感謝します。これからはお店の評判も、すべて私の名前で広まりますね。',
+    '現金をご希望ですか。看板は諦めますが、善行をした噂だけは広めておきますね。',
+  ],
+};
+
+export const PIPER_CITY_LIQUIDATION_STAY_SPECIAL: PiperSpecialDef = {
+  event: PIPER_CITY_LIQUIDATION_STAY_EVENT,
+  intro: '王室が街の店を緊急買い上げすると発表した。店は消えるが、買い上げの名目は残る。',
+  narration:
+    '特報。街を救う緊急買い上げ、店は消えるが名目は残る。王室が街の店を緊急買い上げすると発表した。店は消えるが、買い上げの名目は残る。買い上げに応じるか、同額を払い店舗を守るか、選んでください。',
+  forms: [3],
+  hint: 'キングの街の緊急買い上げが、店を守る二択になった特報。現金で払えば独占も残ります。',
+  offerLine: '街を救う緊急買い上げです。店を減らせば、不振の店など最初からなかったことになります。',
+  reactionSpeaker: 'char:dwarf',
+  reactionLine: 'お店ごと、統計の分母までつるはしで叩き割るつもりかい。乱暴な救済だな！',
+  replies: [
+    'ご協力に感謝します。お店は跡形もありませんが、街の成績は急上昇しましたよ。',
+    'お支払いを確認しました。お店は残しますが、買い上げ用の予算だけは頂戴します。',
+  ],
+};
+
+export const PIPER_RECEIPT_ASSET_OPTION_SPECIAL: PiperSpecialDef = {
+  event: PIPER_RECEIPT_ASSET_OPTION_EVENT,
+  intro: '現金で払えという請求書に、物件で払う欄があった。換金の差額は、別紙に回された。',
+  narration:
+    '特報。現金払いと書いて物件払い、換金の差額は別紙。現金で払えという請求書に、物件で払う欄があった。換金の差額は、別紙に回された。現金で済ませるか、指定の一店を換金して払うか、選んでください。',
+  forms: [1, 2],
+  hint: '通常・ブラックの現金取り立てが、物件換金の二択になった特報。手元現金を残したいときに有効です。',
+  offerLine: 'お代は現金で結構です。お店を崩して現金に換える親切設計、目減り分は別紙にて。',
+  reactionSpeaker: 'char:miller_daughter',
+  reactionLine: '都合のいい別紙ね。消えるのは店の名前で、損の差し引きは裏へ隠すつもりなの？',
+  replies: [
+    '現金で確かに頂戴しました。せっかく用意した別紙の出番は、また次回ですね。',
+    '換金を承りました。現金払いの領収書と、目減り分の別紙をどうぞお納めください。',
+  ],
+};
+
+export const PIPER_SPECIALS: readonly PiperSpecialDef[] = [
+  PIPER_WRISTBAND_RETURN_SPECIAL,
+  PIPER_ARCHIVE_FEE_SPECIAL,
+  PIPER_GALA_PRESS_BUDGET_SPECIAL,
+  PIPER_KING_TAX_HEARING_SPECIAL,
+  PIPER_COMPULSORY_HOLIDAY_SPECIAL,
+  PIPER_GIFT_NAMING_RIGHTS_SPECIAL,
+  PIPER_CITY_LIQUIDATION_STAY_SPECIAL,
+  PIPER_RECEIPT_ASSET_OPTION_SPECIAL,
+];
+
+export const PIPER_SPECIAL_EVENTS: readonly GameEventDef[] = PIPER_SPECIALS.map(
+  (special) => special.event,
+);
+
+export const PIPER_SPECIAL_IDS: ReadonlySet<string> = new Set(
+  PIPER_SPECIALS.map((special) => special.event.id),
+);
+
+/** 編集部の未取得ヒント（示談・没収も含む）。 */
+export const PIPER_ARTICLE_HINTS: Readonly<Record<string, string>> = {
+  [PIPER_DEAL_EVENT_ID]: '取り立て屋の示談。休むか、示談金を払って動くかの二択です。',
+  [PIPER_CONFISCATE_EVENT_ID]:
+    '取り立て屋の物件没収。物件を差し出すか、示談金を払って守るかの二択です。',
+  ...Object.fromEntries(PIPER_SPECIALS.map((special) => [special.event.id, special.hint])),
+};
+
+export function piperSpecialDef(eventId: string): PiperSpecialDef | undefined {
+  return PIPER_SPECIALS.find((special) => special.event.id === eventId);
+}
+
 export interface PiperVoiceLine {
-  speaker: `npc:${string}`;
+  speaker: SpeakerRef;
   text: string;
 }
 
@@ -207,6 +597,16 @@ export function piperVoiceLines(): PiperVoiceLine[] {
     for (const text of PIPER_VOICE_LINES[form.level]) {
       out.push({ speaker: `npc:${form.npcId}`, text });
     }
+  }
+  // 号外の口上と選択後の返しは、その特報を出せる取り立て屋の姿の声で読む。
+  // 相手役の返しは reactionSpeaker の声。掛け合いの声もここで登録する。
+  for (const special of PIPER_SPECIALS) {
+    for (const level of special.forms) {
+      const form = PIPER_FORMS[level - 1];
+      out.push({ speaker: `npc:${form.npcId}`, text: special.offerLine });
+      for (const reply of special.replies) out.push({ speaker: `npc:${form.npcId}`, text: reply });
+    }
+    out.push({ speaker: special.reactionSpeaker, text: special.reactionLine });
   }
   return out;
 }
@@ -219,6 +619,7 @@ export function piperNarrationTexts(): string[] {
     PIPER_DEAL_NARRATION,
     PIPER_CONFISCATE_NARRATION,
     ...PIPER_GIFTS.map((gift) => gift.narration),
+    ...PIPER_SPECIALS.map((special) => special.narration),
   ];
 }
 

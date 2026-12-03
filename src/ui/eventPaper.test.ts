@@ -30,11 +30,12 @@ describe('eventPaperVariant', () => {
   });
 
   it('keeps the mapping table stable', () => {
-    // events.json は 216 件。GAME_DATA はコード定義の取り立て屋イベント 2 件を足すので 218 件。
-    // 新しいイベントを足したらここも更新する。
+    // events.json は 251 件。GAME_DATA はコード定義の取り立て屋イベント 10 件（示談・没収・号外8本）を足すので 261 件。
+    // ニュース・歴史の追加（177a の第1弾16件・第2弾35件）と取り立て屋の号外8本（177l）で紙面の内訳が変わったため、
+    // 2026-12-03 に数え直した。新しいイベントを足したら同じ理由でここも更新する。
     const counts: Record<EventPaperVariant, number> = { default: 0, market: 0, extra: 0, festive: 0, fable: 0, season: 0 };
     for (const event of GAME_DATA.events) counts[eventPaperVariant({ ...event, monthly: event.monthly ?? false })] += 1;
-    expect(counts).toEqual({ default: 62, market: 19, extra: 27, festive: 9, fable: 81, season: 20 });
-    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(218);
+    expect(counts).toEqual({ default: 90, market: 24, extra: 29, festive: 9, fable: 89, season: 20 });
+    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(261);
   });
 });

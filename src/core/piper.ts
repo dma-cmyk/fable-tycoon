@@ -12,7 +12,7 @@
 
 import type { Fx, GameData, GameState, PlayerState } from './types';
 import { nextRandom, pickOne, randInt, shuffled } from './rng';
-import { consumeShield, piperDiscardCount } from './cards';
+import { consumeShield, piperDiscardCount, removeCard } from './cards';
 import {
   characterPerk,
   currentPrice,
@@ -29,18 +29,45 @@ import { sayCharacterLine } from './speech';
 import { effectiveDistance, realmEntryNodeId } from './realm';
 import { markMonopolyAtProperty, setPlayerNode } from './yearFacts';
 import {
+  PIPER_ARCHIVE_FEE_EVENT_ID,
+  PIPER_CITY_LIQUIDATION_STAY_EVENT_ID,
+  PIPER_COMPULSORY_HOLIDAY_EVENT_ID,
   PIPER_CONFISCATE_EVENT_ID,
   PIPER_CONFISCATE_NARRATION,
   PIPER_DEAL_EVENT_ID,
   PIPER_DEAL_NARRATION,
   PIPER_DISASTERS,
   PIPER_FORMS,
+  PIPER_GALA_PRESS_BUDGET_EVENT_ID,
+  PIPER_GIFT_NAMING_RIGHTS_EVENT_ID,
+  PIPER_KING_TAX_HEARING_EVENT_ID,
+  PIPER_RECEIPT_ASSET_OPTION_EVENT_ID,
   PIPER_VOICE_LINES,
+  PIPER_WRISTBAND_RETURN_EVENT_ID,
   piperDisasterDef,
   piperGiftDef,
+  piperSpecialDef,
   type PiperDisasterKind,
   type PiperGiftKind,
 } from './piperLines';
+import {
+  clearPiperSpecialFlags,
+  piperArchivePlan,
+  piperCityTargets,
+  piperFarthestCityId,
+  piperFireSalePlan,
+  piperGalaPlan,
+  piperHolidayPlan,
+  piperKingTaxPlan,
+  piperNamingPlan,
+  piperReceiptPlan,
+  piperSpecialCpuChoice,
+  piperSpecialOfferText,
+  piperWristbandPlan,
+  readPiperSpecialFlags,
+  writePiperSpecialFlags,
+  type PiperSpecialFlags,
+} from './piperSpecials';
 import { piperSeizePlan, type PiperSeizePlan } from './piperSeize';
 
 /** 憑かれた手番数。ここに達するとその姿以上へ強制エスカレートする。 */
@@ -207,8 +234,7 @@ export function runPiperTurnStart(
   // 護符の有無で乱数列がずれないよう、抽選自体は必ず 1 回消費する。
   const hellRoll = nextRandom(state);
   if (level === 3 && !shielded && hellRoll < PIPER_HELL_CHANCE) {
-    runDisaster(data, state, fx, playerId, 'hell_ride', scale);
-    return 'continue';
+    return runDisaster(data, state, fx, playerId, 'hell_ride', scale, false);
   }
 
   // 気まぐれな善行（約 5%）。悪さの代わりにちょっといいことをする。
@@ -219,8 +245,7 @@ export function runPiperTurnStart(
 
   if (level === 3) {
     const kind = pickOne(state, PIPER_DISASTERS).kind;
-    runDisaster(data, state, fx, playerId, kind, scale);
-    return 'continue';
+    return runDisaster(data, state, fx, playerId, kind, scale, shielded);
   }
 
   return runMischief(data, state, fx, player, level, scale);
@@ -296,6 +321,313 @@ function demandFromNetWorth(data: GameData, state: GameState, playerId: number, 
   return Math.max(0, worth) * Math.max(0, pct);
 }
 
+// ---------------------------------------------------------------- 号外（特報 8 本）
+
+/**
+ * 人間の手番なら event フェーズを開き、CPU（と時間切れの自動操作）なら同じ確定式で
+ * その場で解決する。どちらも「元のいたずらを置き換える」ので、呼び出し側は戻り値を
+ * そのまま返し、元のいたずらを続けない。
+ */
+function startPiperSpecial(
+  data: GameData,
+  state: GameState,
+  fx: Fx[],
+  playerId: number,
+  eventId: string,
+  flags: PiperSpecialFlags,
+): 'continue' | 'skip' | null {
+  // 各記事は対局 1 回。発行済みなら null を返し、呼び出し側は元のいたずらを続ける。
+  if (state.usedOnceEvents.includes(eventId)) return null;
+  state.usedOnceEvents.push(eventId);
+  if (state.players[playerId]?.isCpu) return resolvePiperSpecialNow(data, state, fx, playerId, eventId, flags);
+  openPiperSpecial(data, state, fx, playerId, eventId, flags);
+  return 'continue';
+}
+
+function openPiperSpecial(
+  data: GameData,
+  state: GameState,
+  fx: Fx[],
+  playerId: number,
+  eventId: string,
+  flags: PiperSpecialFlags,
+): void {
+  writePiperSpecialFlags(state, flags);
+  state.activeEventId = eventId;
+  state.phase = { t: 'event', eventId };
+  const special = piperSpecialDef(eventId);
+  fx.push({ t: 'event_open', eventId, playerId });
+  if (special) {
+    const speaker = piperNpcSpeaker(state.piper.level);
+    fx.push({ t: 'say', speaker: 'narrator', text: special.narration });
+    fx.push({ t: 'say', speaker, text: special.offerLine });
+    fx.push({ t: 'say', speaker: special.reactionSpeaker, text: special.reactionLine });
+  }
+  fx.push({ t: 'toast', text: piperSpecialOfferText(data, eventId, state) });
+}
+
+/** CPU 用: 短い event_open → 結果 → event_close。編集部は event_open で収録する。 */
+function resolvePiperSpecialNow(
+  data: GameData,
+  state: GameState,
+  fx: Fx[],
+  playerId: number,
+  eventId: string,
+  flags: PiperSpecialFlags,
+): 'continue' | 'skip' {
+  const player = state.players[playerId];
+  if (!player) return 'continue';
+  writePiperSpecialFlags(state, flags);
+  fx.push({ t: 'event_open', eventId, playerId });
+  fx.push({ t: 'toast', text: piperSpecialOfferText(data, eventId, state) });
+  const index = piperSpecialCpuChoice(data, state, player, eventId);
+  const outcome = applyPiperSpecial(data, state, fx, eventId, index);
+  fx.push({ t: 'event_close' });
+  return outcome === 'end_turn' ? 'skip' : 'continue';
+}
+
+function piperFormName(level: number): string {
+  const index = Math.min(Math.max(1, Math.trunc(level)), 3) - 1;
+  return PIPER_FORMS[index].nameJa;
+}
+
+/** 口上の話者。いたずらの台詞と同じ `npc:piper1/2/3` の形にする。 */
+function piperNpcSpeaker(level: number): `npc:${string}` {
+  const index = Math.min(Math.max(1, Math.trunc(level)), 3) - 1;
+  return `npc:${PIPER_FORMS[index].npcId}`;
+}
+
+/**
+ * 号外の選択を解決する（engine の onEventChoice と CPU の即時解決から呼ぶ）。
+ * 開いた時点の eventFlags の金額・枚数・対象だけを使い、終わったらフラグを消す。
+ */
+export function applyPiperSpecial(
+  data: GameData,
+  state: GameState,
+  fx: Fx[],
+  eventId: string,
+  choiceIndex: number,
+): 'continue' | 'end_turn' {
+  const player = state.players[state.current];
+  if (!player) {
+    clearPiperSpecialFlags(state);
+    return 'continue';
+  }
+  const flags = readPiperSpecialFlags(state);
+  const formName = piperFormName(state.piper.level);
+  const playerId = player.id;
+  let outcome: 'continue' | 'end_turn' = 'continue';
+
+  switch (eventId) {
+    case PIPER_WRISTBAND_RETURN_EVENT_ID: {
+      const cost = flags.cost ?? 0;
+      const fee = flags.fee ?? 0;
+      if (choiceIndex <= 0) {
+        player.cash -= cost;
+        fx.push({ t: 'cash', playerId, delta: -cost, reason: '取り立て' });
+        fx.push({ t: 'toast', text: `${formName}に「金運ブレスレット」を${formatOku(cost)}で買わされた。` });
+      } else {
+        removeCard(player.cards, 'express2');
+        player.cash -= fee;
+        fx.push({ t: 'cash', playerId, delta: -fee, reason: '返品手数料' });
+        fx.push({
+          t: 'toast',
+          text: `急行ゴブリン便を1枚と返品手数料 ${formatOku(fee)}を払って、返品した。`,
+        });
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      break;
+    }
+    case PIPER_ARCHIVE_FEE_EVENT_ID: {
+      const n = flags.n ?? 0;
+      const fee = flags.fee ?? 0;
+      // どちらの選択でも同じ 1 回の並べ替えを消費し、将来の乱数列を動かさない。
+      const order = shuffled(state, player.cards);
+      if (choiceIndex <= 0) {
+        let lost = 0;
+        for (const cardId of order.slice(0, n)) {
+          if (removeCard(player.cards, cardId)) lost += 1;
+        }
+        fx.push({ t: 'toast', text: `${formName}がカードを${lost}枚、勝手に捨てた。` });
+      } else {
+        player.cash -= fee;
+        fx.push({ t: 'cash', playerId, delta: -fee, reason: '保管料' });
+        fx.push({ t: 'toast', text: `${formName}に保管料 ${formatOku(fee)}を払い、手札${n}枚を守った。` });
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      break;
+    }
+    case PIPER_GALA_PRESS_BUDGET_EVENT_ID: {
+      const amount = flags.amount ?? 0;
+      if (choiceIndex <= 0) {
+        player.cash -= amount;
+        fx.push({ t: 'cash', playerId, delta: -amount, reason: '寄付' });
+        fx.push({ t: 'toast', text: `王室の慈善ガラに ${formatOku(amount)}を寄付した。` });
+      } else {
+        removeCard(player.cards, 'golden_egg');
+        const fee = amount * 0.6;
+        player.cash -= fee;
+        fx.push({ t: 'card_use', playerId, cardId: 'golden_egg' });
+        fx.push({ t: 'cash', playerId, delta: -fee, reason: '寄付' });
+        fx.push({ t: 'toast', text: `「金の卵」を代納し、寄付額 ${formatOku(fee)}を払った。` });
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      break;
+    }
+    case PIPER_KING_TAX_HEARING_EVENT_ID: {
+      const amount = flags.amount ?? 0;
+      if (choiceIndex <= 0) {
+        const { paid, propertyIds } = takeWealth(data, state, fx, player, amount);
+        fx.push({ t: 'cash', playerId, delta: -paid, reason: '王税' });
+        if (propertyIds.length > 0) {
+          fx.push({ t: 'toast', text: `王税を工面するため、物件${propertyIds.length}件が安く売られた。` });
+        }
+        fx.push({ t: 'toast', text: `王税 ${formatOku(paid)}を払って出発した。` });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      } else {
+        const fee = amount * 0.75;
+        player.cash -= fee;
+        fx.push({ t: 'cash', playerId, delta: -fee, reason: '王税の減免' });
+        fx.push({ t: 'toast', text: `王税の減免額 ${formatOku(fee)}を払い、この手番を休んだ。` });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.skipTurn });
+        outcome = 'end_turn';
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      break;
+    }
+    case PIPER_COMPULSORY_HOLIDAY_EVENT_ID: {
+      const amount = flags.amount ?? 0;
+      if (choiceIndex <= 0) {
+        if (flags.node) {
+          setPlayerNode(data, state, player, flags.node);
+          player.prevNodeId = null;
+          fx.push({ t: 'warp', playerId, nodeId: flags.node, via: 'event' });
+        }
+        const { paid } = takeWealth(data, state, fx, player, amount);
+        fx.push({ t: 'cash', playerId, delta: -paid, reason: '保養費' });
+        const city = data.cities.find((candidate) => candidate.id === flags.city)?.nameJa ?? '遠い街';
+        fx.push({ t: 'toast', text: `${city}へ飛ばされ、保養費 ${formatOku(paid)}を取られた。この手番は続く。` });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.forcedMove });
+      } else {
+        const { paid } = takeWealth(data, state, fx, player, amount);
+        fx.push({ t: 'cash', playerId, delta: -paid, reason: '保養費' });
+        fx.push({ t: 'toast', text: `保養便に乗らず、保養費 ${formatOku(paid)}を払ってこの手番を休んだ。` });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.skipTurn });
+        outcome = 'end_turn';
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      break;
+    }
+    case PIPER_GIFT_NAMING_RIGHTS_EVENT_ID: {
+      const propertyId = flags.property;
+      const fee = flags.fee ?? 0;
+      if (choiceIndex <= 0 && propertyId) {
+        if (state.owner[propertyId] === undefined) {
+          state.owner[propertyId] = playerId;
+          let cityId = '';
+          for (const city of data.cities) {
+            if (city.properties.some((property) => property.id === propertyId)) {
+              cityId = city.id;
+              break;
+            }
+          }
+          markMonopolyAtProperty(data, state, playerId, propertyId);
+          fx.push({
+            t: 'buy',
+            playerId,
+            propertyId,
+            monopoly: monopolises(data, state, playerId, cityId),
+          });
+          fx.push({
+            t: 'toast',
+            text: `${formName}から「${propertyNameJa(data, propertyId)}」を看板付きで受け取った。`,
+          });
+        } else {
+          fx.push({ t: 'toast', text: '店はすでに誰かのものになっていて、看板は立たなかった。' });
+        }
+      } else {
+        player.cash += fee;
+        fx.push({ t: 'cash', playerId, delta: fee, reason: '取り立て屋の気まぐれ' });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashGain });
+        fx.push({ t: 'toast', text: `看板を断り、現金 ${formatOku(fee)}を受け取った。` });
+      }
+      break;
+    }
+    case PIPER_CITY_LIQUIDATION_STAY_EVENT_ID: {
+      const amount = flags.amount ?? 0;
+      const targets = piperCityTargets(data, state, playerId);
+      if (choiceIndex <= 0) {
+        if (!targets) {
+          fx.push({ t: 'toast', text: '買い上げの対象を見失った。店は動かなかった。' });
+          break;
+        }
+        const take = Math.max(1, Math.ceil(targets.items.length / 2));
+        const propertyIds = targets.items.slice(0, take).map((item) => item.id);
+        const loss = confiscate(data, state, fx, player, propertyIds, 0.2);
+        if (loss > amount) player.cash += loss - amount;
+        fx.push({ t: 'cash', playerId, delta: -amount, reason: '取り立て' });
+        fx.push({
+          t: 'toast',
+          text: `${targets.city}の店${propertyIds.length}件が二束三文で買い上げられ、${formatOku(amount)}を失った。`,
+        });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.sold });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      } else {
+        player.cash -= amount;
+        fx.push({ t: 'cash', playerId, delta: -amount, reason: '緊急買い上げ' });
+        fx.push({
+          t: 'toast',
+          text: `緊急買い上げに ${formatOku(amount)}を払い、${targets?.items.length ?? flags.count ?? 0}件の店を守った。`,
+        });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      break;
+    }
+    case PIPER_RECEIPT_ASSET_OPTION_EVENT_ID: {
+      const amount = flags.amount ?? 0;
+      const propertyId = flags.property;
+      if (choiceIndex <= 0 || !propertyId || state.owner[propertyId] !== playerId) {
+        const { paid } = takeWealth(data, state, fx, player, amount);
+        fx.push({ t: 'cash', playerId, delta: -paid, reason: '取り立て' });
+        fx.push({ t: 'toast', text: `現金 ${formatOku(paid)}で請求を済ませた。物件はそのまま。` });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      } else {
+        const proceeds = Math.max(0, sellPrice(data, state, propertyId));
+        delete state.owner[propertyId];
+        player.cash += proceeds;
+        fx.push({ t: 'sell', playerId, propertyId, amount: proceeds });
+        player.cash -= amount;
+        fx.push({ t: 'cash', playerId, delta: -amount, reason: '取り立て' });
+        fx.push({
+          t: 'toast',
+          text: `「${propertyNameJa(data, propertyId)}」を ${formatOku(proceeds)}で換金し、請求額 ${formatOku(amount)}を払った。差額は別紙。`,
+        });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.sold });
+        fx.push({ t: 'say', speaker: 'narrator', text: EVENT_RESULT_LINES.cashLoss });
+      }
+      sayCharacterLine(data, state, playerId, 'piper_hit', fx);
+      break;
+    }
+    default:
+      break;
+  }
+
+  const special = piperSpecialDef(eventId);
+  if (special) {
+    // 選択後の取り立て屋の返し。口上と同じ姿の声で、結果のナレーションのあとに置く。
+    fx.push({
+      t: 'say',
+      speaker: piperNpcSpeaker(state.piper.level),
+      text: special.replies[choiceIndex === 1 ? 1 : 0],
+    });
+  }
+  clearPiperSpecialFlags(state);
+  return outcome;
+}
+
 // ---------------------------------------------------------------- Lv1 / Lv2 mischief
 
 function runMischief(
@@ -311,13 +643,15 @@ function runMischief(
   const kind = randInt(state, 0, 4);
 
   if (kind === 0) {
-    runCashMischief(data, state, fx, player, level, scale);
-  } else if (kind === 1) {
+    return runCashMischief(data, state, fx, player, level, scale, true);
+  }
+  if (kind === 1) {
     // 没収は純資産の 12%（ブラックは 20%）まで。上限内に物件がなければ現金の取り立てへ。
     const plan = piperSeizePlan(data, state, player, level);
     if (plan.propertyIds.length === 0) {
-      runCashMischief(data, state, fx, player, level, scale);
-    } else if (player.isCpu) {
+      return runCashMischief(data, state, fx, player, level, scale, false);
+    }
+    if (player.isCpu) {
       if (
         piperConfiscateCpuChoice(data, state, player) === 1 &&
         payConfiscationDeal(data, state, fx, player, plan.propertyIds, plan.dealCost)
@@ -336,18 +670,37 @@ function runMischief(
       return 'continue';
     }
   } else if (kind === 2) {
-    const count = Math.min(piperDiscardCount(state), player.cards.length);
+    // 既存の破棄枚数抽選を先に消費し、条件が合えば号外（保管料）に差し替える。
+    const rolled = piperDiscardCount(state);
+    const archive = player.cards.length > 0
+      ? piperArchivePlan(data, state, player, scale, rolled)
+      : null;
+    if (archive) {
+      const started = startPiperSpecial(data, state, fx, playerId, PIPER_ARCHIVE_FEE_EVENT_ID, {
+        n: archive.count,
+        fee: archive.fee,
+      });
+      if (started !== null) return started;
+    }
+    const count = Math.min(rolled, player.cards.length);
     if (count === 0) {
       fx.push({ t: 'toast', text: `${form.nameJa}は捨てるカードがなく、渋々帰った。` });
     } else {
       for (const cardId of shuffled(state, player.cards).slice(0, count)) {
-        const i = player.cards.indexOf(cardId);
-        if (i >= 0) player.cards.splice(i, 1);
+        removeCard(player.cards, cardId);
       }
       sayCharacterLine(data, state, playerId, 'piper_hit', fx);
       fx.push({ t: 'toast', text: `${form.nameJa}がカードを${count}枚、勝手に捨てた。` });
     }
   } else if (kind === 3) {
+    const wristband = piperWristbandPlan(player, level, scale);
+    if (wristband) {
+      const started = startPiperSpecial(data, state, fx, playerId, PIPER_WRISTBAND_RETURN_EVENT_ID, {
+        cost: wristband.cost,
+        fee: wristband.fee,
+      });
+      if (started !== null) return started;
+    }
     const cost = 10 * level * scale;
     player.cash -= cost;
     fx.push({ t: 'cash', playerId, delta: -cost, reason: '取り立て' });
@@ -381,9 +734,22 @@ function runCashMischief(
   player: PlayerState,
   level: 1 | 2,
   scale: number,
-): void {
+  allowSpecial: boolean,
+): 'continue' | 'skip' {
   const form = PIPER_FORMS[level - 1];
   const pct = randInt(state, 3, 6);
+  if (allowSpecial) {
+    const receipt = piperReceiptPlan(data, state, player, level, scale, pct);
+    if (receipt) {
+      const started = startPiperSpecial(data, state, fx, player.id, PIPER_RECEIPT_ASSET_OPTION_EVENT_ID, {
+        pct: receipt.pct,
+        amount: receipt.amount,
+        property: receipt.property,
+        value: receipt.value,
+      });
+      if (started !== null) return started;
+    }
+  }
   const demand =
     demandFromNetWorth(data, state, player.id, (pct / 100) * (level === 2 ? 2 : 1)) * scale;
   const { paid } = takeWealth(data, state, fx, player, demand);
@@ -393,6 +759,7 @@ function runCashMischief(
     t: 'toast',
     text: `${form.nameJa}が純資産の${pct}%相当を持っていった。足りない分は物件が売られた。`,
   });
+  return 'continue';
 }
 
 /** 上限内の物件を二束三文（2 割）で没収する。 */
@@ -633,29 +1000,11 @@ function applyDisaster(
   switch (kind) {
     case 'city_fire_sale': {
       // 物件が一番多い都市（同数なら価値が高い方）の半数の物件が二束三文で売られる。
-      const byCity = new Map<string, { id: string; value: number }[]>();
-      for (const ref of ownedProperties(data, state, playerId)) {
-        const list = byCity.get(ref.cityId) ?? [];
-        list.push({ id: ref.property.id, value: currentPrice(data, state, ref.property.id) });
-        byCity.set(ref.cityId, list);
-      }
-      if (byCity.size === 0) return { amount: 0, propertyIds: [] };
-      let targetCity = '';
-      let bestCount = -1;
-      let bestValue = -1;
-      for (const [cityId, list] of [...byCity].sort((a, b) => a[0].localeCompare(b[0]))) {
-        const value = list.reduce((sum, item) => sum + item.value, 0);
-        if (list.length > bestCount || (list.length === bestCount && value > bestValue)) {
-          targetCity = cityId;
-          bestCount = list.length;
-          bestValue = value;
-        }
-      }
-      const list = (byCity.get(targetCity) ?? []).sort(
-        (a, b) => a.value - b.value || a.id.localeCompare(b.id),
-      );
-      const take = Math.max(1, Math.ceil(list.length / 2));
-      const propertyIds = list.slice(0, take).map((item) => item.id);
+      // 対象の並びは号外（P07）と共有する。
+      const targets = piperCityTargets(data, state, playerId);
+      if (!targets) return { amount: 0, propertyIds: [] };
+      const take = Math.max(1, Math.ceil(targets.items.length / 2));
+      const propertyIds = targets.items.slice(0, take).map((item) => item.id);
       return settlePropertyLoss(confiscate(data, state, fx, player, propertyIds, 0.2), propertyIds);
     }
     case 'charity_gala': {
@@ -676,7 +1025,7 @@ function applyDisaster(
       ]);
     }
     case 'abduction': {
-      const cityId = farthestCityId(data, player.nodeId);
+      const cityId = piperFarthestCityId(data, player.nodeId);
       const node = cityId ? nodeForCity(data, cityId) : null;
       if (node) {
         setPlayerNode(data, state, player, node);
@@ -731,10 +1080,49 @@ function runDisaster(
   holder: number,
   kind: PiperDisasterKind,
   scale: number,
-): void {
+  shielded: boolean,
+): 'continue' | 'skip' {
   const player = state.players[holder];
-  if (!player) return;
+  if (!player) return 'continue';
   const cap = demandFromNetWorth(data, state, holder, KING_DAMAGE_CAP);
+
+  // キング無防御のときだけ、既存の災害を号外の二択に差し替える。
+  if (!shielded) {
+    let special: { id: string; flags: PiperSpecialFlags } | null = null;
+    if (kind === 'charity_gala') {
+      const plan = piperGalaPlan(player, scale, cap);
+      if (plan) special = { id: PIPER_GALA_PRESS_BUDGET_EVENT_ID, flags: { amount: plan.amount } };
+    } else if (kind === 'king_tax') {
+      const plan = piperKingTaxPlan(data, state, player, scale, cap);
+      if (plan) special = { id: PIPER_KING_TAX_HEARING_EVENT_ID, flags: { amount: plan.amount } };
+    } else if (kind === 'abduction') {
+      const plan = piperHolidayPlan(data, state, player, scale, cap);
+      if (plan) {
+        special = {
+          id: PIPER_COMPULSORY_HOLIDAY_EVENT_ID,
+          flags: { amount: plan.amount, node: plan.node, city: plan.city },
+        };
+      }
+    } else if (kind === 'city_fire_sale') {
+      const plan = piperFireSalePlan(data, state, player, scale, cap);
+      if (plan) {
+        special = {
+          id: PIPER_CITY_LIQUIDATION_STAY_EVENT_ID,
+          flags: {
+            amount: plan.amount,
+            total: plan.total,
+            count: plan.propertyIds.length,
+            city: plan.city,
+          },
+        };
+      }
+    }
+    if (special) {
+      const started = startPiperSpecial(data, state, fx, holder, special.id, special.flags);
+      if (started !== null) return started;
+    }
+  }
+
   const outcome = applyDisaster(data, state, fx, player, kind, cap, scale);
   const def = piperDisasterDef(kind);
   fx.push({
@@ -757,6 +1145,7 @@ function runDisaster(
   if (player.cash < 0) {
     fx.push({ t: 'toast', text: `${player.name} は借金を抱えた。` });
   }
+  return 'continue';
 }
 
 // ---------------------------------------------------------------- rare gift
@@ -782,6 +1171,19 @@ function runGift(data: GameData, state: GameState, fx: Fx[], player: PlayerState
   if (player.cash < 0) kind = 'debt_payoff';
   else if (free.length > 0) kind = 'free_property';
   else kind = 'cash_gift';
+
+  // 物件の善行は、看板付きの店か現金かの号外に差し替える（現金が負の席では従来の穴埋めを優先）。
+  if (kind === 'free_property' && player.cash >= 0) {
+    const plan = piperNamingPlan(data, state, player, free[0].id, cap);
+    if (plan) {
+      const started = startPiperSpecial(data, state, fx, player.id, PIPER_GIFT_NAMING_RIGHTS_EVENT_ID, {
+        property: plan.property,
+        value: plan.value,
+        fee: plan.fee,
+      });
+      if (started !== null) return;
+    }
+  }
 
   let amount = 0;
   if (kind === 'debt_payoff') {
@@ -817,22 +1219,3 @@ function runGift(data: GameData, state: GameState, fx: Fx[], player: PlayerState
   });
 }
 
-// ---------------------------------------------------------------- geography
-
-/** 現在地から最短歩数が最大の地上都市。タイブレークは cityId 昇順で決定的。 */
-function farthestCityId(data: GameData, fromNodeId: string): string | null {
-  let bestId: string | null = null;
-  let best = -1;
-  for (const city of data.cities) {
-    if (city.realm !== undefined) continue;
-    const node = nodeForCity(data, city.id);
-    if (!node) continue;
-    const d = effectiveDistance(data, fromNodeId, node);
-    if (!Number.isFinite(d)) continue;
-    if (d > best || (d === best && bestId !== null && city.id < bestId)) {
-      best = d;
-      bestId = city.id;
-    }
-  }
-  return bestId;
-}

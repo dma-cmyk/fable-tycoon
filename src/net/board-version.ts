@@ -70,8 +70,9 @@ export const CHARACTER_ROSTER_REVISION = 2;
  * cannot reproduce. Event ids are drawn from the seeded RNG and their effects move money, so an
  * old host and a new client with different `events.json` pools would diverge inside one room.
  * 1 = 16 news/history articles added (2026-12-03, 200 → 216; reports 177a/177f).
+ * 2 = the remaining 35 news/history articles (2026-12-03, 216 → 251; report 177k).
  */
-export const EVENT_POOL_REVISION = 1;
+export const EVENT_POOL_REVISION = 2;
 
 export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e${EVENT_POOL_REVISION}`;
 
@@ -79,8 +80,9 @@ export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACT
  * Same-board keys whose rules we can explicitly upgrade on load, newest last. Only the revisions
  * of THIS board that were actually published: the bare hash is the 15-card build, `-c1` is the
  * 23-card build without year facts, `-c1-y1` is the 60-character build, `-c1-y1-r1` is the
- * 68-character build before the remaining 23, and `-c1-y1-r2` is the 91-character build before
- * the 16 new articles. After the event-pool suffix `-e1`, saves from all of these are upgraded.
+ * 68-character build before the remaining 23, `-c1-y1-r2` is the 91-character build before the
+ * 16 new articles, and `-c1-y1-r2-e1` is the same roster with the first 16 articles. After the
+ * event-pool suffix `-e2`, saves from all of these are upgraded.
  */
 const MIGRATABLE_BOARD_VERSIONS: readonly string[] = [
   BOARD_HASH,
@@ -88,6 +90,7 @@ const MIGRATABLE_BOARD_VERSIONS: readonly string[] = [
   `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}`,
   `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r1`,
   `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}`,
+  `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e1`,
 ];
 
 export function isMigratableBoardVersion(version: string): boolean {

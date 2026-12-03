@@ -1,6 +1,7 @@
 import type { PublicState } from '../../core/engine';
 import type { Effect, EventChoice, GameEventDef } from '../../core/types';
 import { peekCityTarget } from '../../core/cityMods';
+import { piperSpecialChoiceDetails } from '../../core/piperSpecials';
 import { GAME_DATA } from '../../data/index';
 import { h } from '../dom';
 import { displayNumerals } from '../displayNumerals';
@@ -425,14 +426,27 @@ export class EventPanel {
     }
     this.el.style.setProperty('--stage-ms', stageMs);
     const monthly = event.monthly === true;
+    const special = event.weight === 0;
     const season = seasonOf(state.month);
-    this.kindBadge.textContent = monthly ? `${season.emoji} ${state.month}月の季節イベント` : `${KIND_ICON[event.kind]} ${KIND_JA[event.kind]}`;
+    this.kindBadge.textContent = monthly
+      ? `${season.emoji} ${state.month}月の季節イベント`
+      : special
+        ? '特報'
+        : `${KIND_ICON[event.kind]} ${KIND_JA[event.kind]}`;
     this.kindBadge.dataset.kind = event.kind;
     this.seasonBadge.hidden = !monthly;
     this.seasonBadge.textContent = monthly ? `${season.emoji} ${season.label}` : '';
-    this.ribbonTitle.textContent = monthly ? '月替わりイベント！' : '世界ニュースイベント！';
+    this.ribbonTitle.textContent = monthly
+      ? '月替わりイベント！'
+      : special
+        ? '取り立て屋の号外'
+        : '世界ニュースイベント！';
     this.el.dataset.season = season.key;
-    this.byline.textContent = monthly ? `${state.month}月の季節イベント ・ 全員に影響` : `${playerName} が引いた ${KIND_JA[event.kind]}`;
+    this.byline.textContent = monthly
+      ? `${state.month}月の季節イベント ・ 全員に影響`
+      : special
+        ? `${playerName} に届いた 特報`
+        : `${playerName} が引いた ${KIND_JA[event.kind]}`;
     this.setMetaOpen(false);
     this.renderImage(event);
     this.renderMeta(event);
@@ -570,12 +584,14 @@ export class EventPanel {
     // replaceChildren すると、押し始めた指の下のボタンが差し替わって click が消える
     // （オンラインで演出が終わる瞬間に特に起きやすい）。
     this.choicesEnabled = enabled;
-    const choiceKey = `${choices.length}|${event.id}`;
+    // 取り立て屋の号外は、開いた時点の eventFlags から実額・失う枚数を出す。
+    const richDetails = piperSpecialChoiceDetails(GAME_DATA, event.id, state);
+    const choiceKey = `${choices.length}|${event.id}|${richDetails?.join('\u0001') ?? ''}`;
     if (choiceKey !== this.choiceKey) {
       this.choiceKey = choiceKey;
       this.choicesHost.replaceChildren();
       for (let index = 0; index < choices.length; index++) {
-        this.choicesHost.append(this.choiceButton(choices[index], index));
+        this.choicesHost.append(this.choiceButton(choices[index], index, richDetails?.[index]));
       }
     }
     for (const button of this.choicesHost.querySelectorAll<HTMLButtonElement>('.event-choice')) {
@@ -623,7 +639,8 @@ export class EventPanel {
    * 1 択ぶんの行。効果テキストは途中で切らず、`choiceDetailParts` の全行
    * （効果・リスク）と都市チップをそのまま出す。行は伸び、右カラムがスクロールする。
    */
-  private choiceButton(choice: EventChoice, index: number): HTMLElement {
+  private choiceButton(choice: EventChoice, index: number, detailOverride?: string): HTMLElement {
+    const detail = detailOverride ?? choice.detail;
     const button = h(
       'button',
       {
@@ -632,7 +649,7 @@ export class EventPanel {
           type: 'button',
           disabled: true,
           'data-choice-index': String(index),
-          'aria-label': `${index + 1}: ${choice.label} ${choice.detail}`,
+          'aria-label': `${index + 1}: ${choice.label} ${detail}`,
           style: `--i:${index}`,
         },
         on: {
@@ -644,7 +661,7 @@ export class EventPanel {
         'span',
         { class: 'event-choice-main' },
         h('span', { class: 'event-choice-label', text: displayNumerals(choice.label) }),
-        h('span', { class: 'event-choice-detail' }, ...choiceDetailParts(choice.detail)),
+        h('span', { class: 'event-choice-detail' }, ...choiceDetailParts(detail)),
         ...this.cityTargetChips(choice.effects),
       ),
     );

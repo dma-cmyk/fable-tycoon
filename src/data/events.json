@@ -21887,5 +21887,4119 @@
         "cpuWeight": 0.95
       }
     ]
+  },
+  {
+    "id": "news-overdraft-disapproval",
+    "image": "assets/events/news-overdraft-disapproval.webp",
+    "title": "残高不足の請求書、議会を出て帰ってくる",
+    "kind": "news",
+    "fact": "2024年12月、米消費者金融保護局は、非常に大きな金融機関の当座貸越に適用する規則を最終決定した。議会はこれを覆す決議を可決し、2025年5月9日に法律となったため、規則は効力を持たなかった。",
+    "sources": [
+      {
+        "title": "Public Law 119-10 - U.S. Government Publishing Office",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ10/html/PLAW-119publ10.htm",
+        "date": "2025-05-09"
+      },
+      {
+        "title": "CFPB's Overdraft Rule, IN12513 - Congressional Research Service",
+        "url": "https://www.congress.gov/crs-product/IN12513",
+        "date": "2025"
+      }
+    ],
+    "satireNote": "規則を無効にした決議の話です。すべての銀行の料金が同額になったわけではなく、会話と現金効果は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "残高が尽きた瞬間にだけ売れる不思議な商品。それを止める規則のほうが、議会で先に退場しました。"
+      },
+      {
+        "speaker": "npc:banker_pig",
+        "text": "残高がないほど、当行の商品はよく売れます。お財布が空のお客様ほど上得意ですよ。"
+      },
+      {
+        "speaker": "char:robin_hood",
+        "text": "残高のない相手に請求書を送りつけるのが商品かよ。俺の手数料よりよほどえげつないぜ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "規則は効力を失い、口座を空にする請求書だけが生還しました。今日も銀行には笑顔が並びます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "透明な小口窓口",
+        "detail": "現金-12億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "npc:banker_pig",
+            "text": "弁護士軍団をお連れとは手厳しい。では当行も、手数料の注釈だけ透明な文字にしておきますよ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "手数料を稼ぐ",
+        "detail": "現金+22億。金融の収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 22
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 0.9,
+            "years": 2,
+            "label": "当座貸越の手数料"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:robin_hood",
+            "text": "目先の手数料はたっぷり頂いたぜ。銀行の評判が少々落ちても、今の俺の財布が太りゃいいのさ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "無料相談を出す",
+        "detail": "自分+6億、最下位+18億。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 6
+          },
+          {
+            "op": "cash",
+            "who": "poorest",
+            "amount": 18
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "無料相談の看板に人が集まり、最下位の財布にも少し余裕が戻りました。お土産は有料プランの案内です。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-noncompete-vacatur",
+    "image": "assets/events/news-noncompete-vacatur.webp",
+    "title": "転職の扉を開く規則、入口の鍵が合わず",
+    "kind": "news",
+    "fact": "米連邦取引委員会は2024年、退職後の競業を制限する契約を広範に禁止する規則を公表した。連邦地裁が2024年8月に規則を無効とし、委員会は2025年9月に控訴を取り下げる手続を取り、2026年2月に規則集から削除した。",
+    "sources": [
+      {
+        "title": "Federal Trade Commission Files to Accede to Vacatur of Non-Compete Clause Rule - Federal Trade Commission",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2025/09/federal-trade-commission-files-accede-vacatur-non-compete-clause-rule",
+        "date": "2025-09-05"
+      },
+      {
+        "title": "Revision of the Negative Option Rule, Withdrawal of the CARS Rule, Removal of the Non-Compete Rule - Federal Register",
+        "url": "https://www.govinfo.gov/content/pkg/FR-2026-02-12/html/2026-02866.htm",
+        "date": "2026-02-12"
+      }
+    ],
+    "satireNote": "米国の競業禁止規則が無効になった経緯が元ネタ。競業契約の有効性を一般化せず、架空の工房と効果を描きます。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "転職を縛る契約を禁じる規則は、裁判で無効となり規則集から消えました。職場の鍵だけが残ります。"
+      },
+      {
+        "speaker": "char:wolf",
+        "text": "うちは温かい家族扱いだぞ。だからよその家へ移るなら、まず退去の違約金に署名しな。"
+      },
+      {
+        "speaker": "char:gretel",
+        "text": "甘い家族ごっこは結構よ。それより先に、玄関に頑丈な鍵を掛けた理由を教えてちょうだい。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "自由になったのは規則集の余白だけ。退職届の隣には、まだ競業禁止の印鑑が並んでいます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "出入り自由の工房",
+        "detail": "現金-15億。工業の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.3,
+            "years": 2,
+            "label": "出入り自由の工房"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:gretel",
+            "text": "門を開け放すのにも元手は掛かるけど、逃げ道がある工房のほうが職人はよく働くものよ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "契約を棚卸し",
+        "detail": "現金+13億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:wolf",
+            "text": "古い契約書を棚卸ししたら、家族の定義だけで何ページもだ。おかげで異議申立てのネタが山ほど出たぜ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "独立の準備",
+        "detail": "現金+25億。次の手番1回休み。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 25
+          },
+          {
+            "op": "skip",
+            "who": "self",
+            "turns": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "独立の資金は確保できましたが、山ほどの競業条項をほどいている間に、次の手番はお休みです。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-common-charger-laptops",
+    "image": "assets/events/news-common-charger-laptops.webp",
+    "title": "充電口がそろう、専用ケーブルに退職勧告",
+    "kind": "news",
+    "fact": "欧州連合で、対象の携帯機器の有線充電端子をUSB-Cにそろえる規則が2024年12月28日から適用された。ノートパソコンには2026年4月28日から適用され、対象機器は充電器なしでも購入できる。",
+    "sources": [
+      {
+        "title": "EU common charger rules: Power all your devices with a single charger - European Commission",
+        "url": "https://commission.europa.eu/news-and-media/news/eu-common-charger-rules-power-all-your-devices-single-charger-2024-12-28_en",
+        "date": "2024-12-28"
+      },
+      {
+        "title": "Directive (EU) 2022/2380 - EUR-Lex",
+        "url": "https://eur-lex.europa.eu/eli/dir/2022/2380/oj/eng",
+        "date": "2022"
+      }
+    ],
+    "satireNote": "指定機器の有線充電規格を共通化する話です。専用線の退職金や工房の収益は創作です。",
+    "weight": 5,
+    "months": [
+      4,
+      5,
+      6,
+      12
+    ],
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "差し込み口を揃える規則がパソコンにも広がり、伝統の専用ケーブルが静かに引退の時を迎えました。"
+      },
+      {
+        "speaker": "char:geppetto",
+        "text": "工房じゅうの道具に同じ線が一本で済むぞ。引き出しでとぐろを巻いていた線の山が、急に恥ずかしいな。"
+      },
+      {
+        "speaker": "char:lamp_genie",
+        "text": "では専用端子だった頃の思い出を、別売りの希少品に仕立てましょう。もちろん手数料も頂きますぞ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "本体から充電器を外して売れるようになりました。口が一つに揃っても、箱の中身は別売りのままです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "共通端子を量産",
+        "detail": "現金-15億。工業の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.3,
+            "years": 2,
+            "label": "共通端子の量産"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:geppetto",
+            "text": "型を一つに絞る設備代は張るが、線が一本で済めば工場の回転は見違えるぞ。職人冥利だな。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "売れ残りを整理",
+        "detail": "工業の最安1件を時価×1.08で売却し、現金+7億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "industry",
+            "count": 1,
+            "priceMult": 1.08
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:lamp_genie",
+            "text": "旧式の在庫もまとめて整理し、しっかりお金に換えましたぞ。伝統の差し込み口は骨董品の値が付くのです。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "工具を貸す",
+        "detail": "現金+13億。急行券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express2",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:geppetto",
+            "text": "同じ規格の工具を貸しただけで、お礼やら切符やらどっさり戻ってきたぞ。規格が揃うとはありがたいな。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-eu-data-consent-or-pay",
+    "image": "assets/events/news-eu-data-consent-or-pay.webp",
+    "title": "無料広場、入場料は個人情報",
+    "kind": "news",
+    "fact": "欧州委員会は2025年4月23日、ある大手交流サイトの「広告向けのデータ結合に同意するか、広告なしに料金を払うか」という仕組みがデジタル市場法に違反すると認定し、2億ユーロの制裁金を科した。この決定は2024年3～11月の当初版が対象で、その後に追加された選択肢を一括して判断したものではない。",
+    "sources": [
+      {
+        "title": "Commission finds Apple and Meta in breach of the Digital Markets Act - European Commission",
+        "url": "https://ec.europa.eu/commission/presscorner/detail/en/ip_25_1085",
+        "date": "2025-04-23"
+      },
+      {
+        "title": "Commission decision C/2025/3466 - EUR-Lex",
+        "url": "https://eur-lex.europa.eu/eli/C/2025/3466/oj/eng",
+        "date": "2025"
+      }
+    ],
+    "satireNote": "当局が判断した当初版の仕組みが元ネタ。広場、台詞、配当は架空で、現在のサービス全体への評価ではありません。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "払うか情報を渡すかの二択だった広場に、欧州当局が違反の認定を下しました。無料の裏側が問われます。"
+      },
+      {
+        "speaker": "char:heart_queen",
+        "text": "入場は無料よ。お金を払わないなら、あなたの好みと行き先を置いていきなさいな。"
+      },
+      {
+        "speaker": "char:alice",
+        "text": "じゃあ出るときに、その記録も返してくれる？ 入場料が自分自身なんて、お茶会より不公平よ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "制裁金が科されても、広場の入口では大きな同意ボタンが、今日も笑顔で入場料を受け取ります。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "情報を取らない広場",
+        "detail": "現金-14億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -14
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "持ち出しは大きいけれど、誰にも覗かれない広場なら自分の名前で帰れるわ。まともな会計ね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "広告を軽くする",
+        "detail": "現金+9億。メディアの収益×1.20（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 9
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 1.2,
+            "years": 2,
+            "label": "軽い広告"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:heart_queen",
+            "text": "広告を控えめにしたら、かえって広場の羽振りが良くなったわ。次は王冠の宣伝も載せなさい。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "同意の札を売る",
+        "detail": "50%で+40億、50%で-20億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.5,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 40
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -20
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "同意の署名を集めて売り出す勝負に出ました。大儲けか手痛い反発か、看板の文言次第です。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-eu-ad-auction-referee",
+    "image": "assets/events/news-eu-ad-auction-referee.webp",
+    "title": "広告競売、売り手と審判が同じ机",
+    "kind": "news",
+    "fact": "欧州委員会は2025年9月5日、広告取引の技術市場で大手事業者が自社サービスを優遇したと認定し、29億5000万ユーロの制裁金を科した。事業者は決定に異議を唱え、不服申立ての意向を示した。",
+    "sources": [
+      {
+        "title": "Commission fines Google €2.95 billion over abusive practices in online advertising technology - European Commission",
+        "url": "https://ec.europa.eu/commission/presscorner/detail/en/ip_25_1992",
+        "date": "2025-09-05"
+      },
+      {
+        "title": "Google hit with EU antitrust fine over adtech practices - Reuters",
+        "url": "https://www.reuters.com/legal/litigation/google-hit-with-345-billion-eu-antitrust-fine-over-adtech-practices-2025-09-05/",
+        "date": "2025-09-05"
+      }
+    ],
+    "satireNote": "広告技術に関する欧州委員会の決定が元ネタ。クモの競売や罰金に見立てた現金は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "広告競売で自社優遇と認定され、巨額の制裁金が科されました。事業者は不服を申し立てる構えです。"
+      },
+      {
+        "speaker": "char:anansi",
+        "text": "買い手も売り手も、俺の巣を通れば公平さ。ついでに競売の鐘を鳴らす糸も、俺が握っておくよ。"
+      },
+      {
+        "speaker": "char:emperor_child",
+        "text": "でも、その鐘を鳴らす糸もおじさんが持ってるよね。審判と選手が同じ机じゃ勝負にならないよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "認定をめぐる争いは法廷へ続く見通しです。ただ、競売の鐘だけは今日も同じ机で鳴り響きます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "審判を分ける",
+        "detail": "現金-14億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -14
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:emperor_child",
+            "text": "お金を払ってでも審判の机を分けたんだね。魔法の鏡で照らせば、不公平な糸も隠せないよ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "独立の広告面を買う",
+        "detail": "現金-12億。メディアの収益×1.32（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 1.32,
+            "years": 2,
+            "label": "独立の広告面"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:anansi",
+            "text": "元手を切って独立の枠を買ったのかい。俺の巣を通らない広告が育つとは、商売がうまいねえ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "鐘を握り続ける",
+        "detail": "45%で+48億、55%で-27億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.45,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 48
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -27
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "審判の鐘を握り続ける勝負に出ました。大勝か手痛い制裁か、競売の行方は運任せです。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-spot-bitcoin-wrapper",
+    "image": "assets/events/news-spot-bitcoin-wrapper.webp",
+    "title": "暗号資産、包装を替え証券口座へ",
+    "kind": "news",
+    "fact": "米証券取引委員会は2024年1月、現物ビットコインに連動する複数の上場取引商品について、取引所の上場・取引ルール変更を承認した。承認は商品を上場できるという意味で、委員会がビットコイン自体を支持したわけではない。",
+    "sources": [
+      {
+        "title": "Self-Regulatory Organizations; Proposed Rule Changes Relating to Spot Bitcoin ETPs - Federal Register",
+        "url": "https://www.govinfo.gov/content/pkg/FR-2024-01-17/html/2024-00743.htm",
+        "date": "2024-01-17"
+      },
+      {
+        "title": "Spot Bitcoin ETFs: Approval and Regulatory Issues, IF12573 - Congressional Research Service",
+        "url": "https://www.congress.gov/crs-product/IF12573",
+        "date": "2024"
+      }
+    ],
+    "satireNote": "上場に関する手続が元ネタ。豆の証券・収益・確率は創作で、商品や暗号資産の推奨ではありません。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "暗号資産に連動する上場商品が認められました。中身の値動きは同じまま、包装紙だけが証券口座行きです。"
+      },
+      {
+        "speaker": "char:jack",
+        "text": "中身の豆は昨日と同じだが、今度は立派な証券の袋に詰めたぞ！ これならお墨付きに見えるだろ！"
+      },
+      {
+        "speaker": "char:tortoise",
+        "text": "袋の印刷がどれほど立派でも、中身の豆が大人しく育つ保証にはなりませんよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "当局が認めたのは上場の扉であって、中身の保証ではありません。それでも包装紙には列ができます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "箱ごと買う",
+        "detail": "45%で+50億、55%で-28億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.45,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 50
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -28
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:jack",
+            "text": "立派な箱ごと勝負に出たぜ！ 雲の上まで跳ねるか地面に落ちるか、見てのお楽しみだな！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "陳列棚を貸す",
+        "detail": "金融物件1件につき+5億（持っていなければ0）、別途+5億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "finance",
+            "perProperty": 5
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 5
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:tortoise",
+            "text": "豆の上がり下がりに賭けるより、袋を並べる棚を貸して手間賃を頂くほうが堅実な商売ですよ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "中身を点検",
+        "detail": "現金+10億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "包装紙をはがして中身を確かめる堅実さが買われ、謝礼と頼もしい弁護士団が手に入りました。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-us-stablecoin-reserves",
+    "image": "assets/events/news-us-stablecoin-reserves.webp",
+    "title": "安定を名乗る硬貨、金庫の中身を問われる",
+    "kind": "news",
+    "fact": "米国は2025年7月18日、決済用ステーブルコインの発行者を規制する法律を成立させた。法律は額面に見合う識別可能な準備資産などを求める仕組みを定め、すべての暗号資産や銀行預金に同じ扱いを与えるものではない。",
+    "sources": [
+      {
+        "title": "Public Law 119-27: Guiding and Establishing National Innovation for U.S. Stablecoins Act - Congress.gov",
+        "url": "https://www.congress.gov/119/plaws/publ27/PLAW-119publ27.pdf",
+        "date": "2025-07-18"
+      },
+      {
+        "title": "Stablecoin Regulation and Reserve Requirements, R49351 - Congressional Research Service",
+        "url": "https://www.congress.gov/crs-product/R49351",
+        "date": "2025"
+      }
+    ],
+    "satireNote": "決済用トークンの準備資産ルールが元ネタ。架空の硬貨の中身や利得は創作で、実在発行者の準備不足を示すものではありません。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "安定を名乗る決済用硬貨に、裏付け資産を求める法律ができました。看板と金庫の点検が始まります。"
+      },
+      {
+        "speaker": "char:golden_goose",
+        "text": "帳面には金の卵と書いてあるのに、金庫を開けたら妙に軽いですわね。どこへ行ったのでしょう。"
+      },
+      {
+        "speaker": "char:emperor_child",
+        "text": "安定っていう名前だけ先に印刷したんだね。金庫の中身は、王様の服みたいに透けてるよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "発行者に裏付け資産を課す制度が整いました。肝心の金庫が本当に満タンかは、これからのお楽しみです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "金庫を厚くする",
+        "detail": "現金-15億。金融の収益×1.25（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 1.25,
+            "years": 2,
+            "label": "厚い金庫"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:golden_goose",
+            "text": "金庫を固める元手は掛かりましたが、裏付けが本物なら金融街の信用もぐんと戻りますわ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "残高を公開する",
+        "detail": "現金+9億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 9
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:emperor_child",
+            "text": "金庫の棚を隠さず見せたら、安心料も弁護士の応援も集まったよ。見える数字は強いね。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "金庫の仕事を受託",
+        "detail": "金融物件1件につき+5億（持っていなければ0）、別途+5億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "finance",
+            "perProperty": 5
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 5
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "裏付け資産を預かる金庫番の需要が急増しました。硬貨の中身より、重い扉を貸すほうが儲かります。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-euro-verify-payee",
+    "image": "assets/events/news-euro-verify-payee.webp",
+    "title": "振込は秒で到着、宛名にもようやく照会",
+    "kind": "news",
+    "fact": "ユーロ圏では2025年10月9日、規則の対象となる決済事業者にユーロ即時振込の送金機能と、振込先の氏名・口座番号の照合を提供する義務が加わった。受け取り義務は同年1月に先行し、即時振込に通常振込より高い料金を課すことも制限される。",
+    "sources": [
+      {
+        "title": "Faster and safer instant euro payments become a reality - European Commission",
+        "url": "https://ec.europa.eu/commission/presscorner/api/files/document/print/en/ip_25_2321/IP_25_2321_EN.pdf",
+        "date": "2025-10-09"
+      },
+      {
+        "title": "Regulation (EU) 2024/886 - EUR-Lex",
+        "url": "https://eur-lex.europa.eu/eli/reg/2024/886/oj/eng",
+        "date": "2024"
+      }
+    ],
+    "satireNote": "即時振込と受取人照合の制度が元ネタ。架空の着金速度競争や金額は創作で、照合が全被害を防ぐという話ではありません。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "瞬時に届く振込に加えて、送り先の名前を確かめる照合も義務になりました。速さだけの競争は一段落です。"
+      },
+      {
+        "speaker": "char:white_rabbit",
+        "text": "送金はもう着いたぞ！ 宛名はこれから読むんだ！ 急いでいる時に名前を確かめる暇があるか！"
+      },
+      {
+        "speaker": "char:morgiana",
+        "text": "玄関の印を見てから扉を開けるものよ。送り先も読まずに送るなんて、盗賊に鍵を配るようなもの。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "お金が飛ぶ速さはそのままです。ようやく、どこへ飛ぶかを読み上げる手間が追いつきました。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "名札も読む",
+        "detail": "現金+8億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:morgiana",
+            "text": "送り先の名札を照合しておいて正解だったわ。わずかな謝礼に、抜かりない弁護士まで味方よ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "窓口を速くする",
+        "detail": "現金-12億。金融の収益×1.25（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 1.25,
+            "years": 2,
+            "label": "高速の窓口"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "設備費は痛いが、速さと確認を両立させたら窓口が大繁盛だ！ これで一瞬も無駄にしないぞ！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "先に現金を受ける",
+        "detail": "現金+20億。物流の収益×0.93（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 20
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 0.93,
+            "years": 2,
+            "label": "現金受け取りの優先"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "前払いで現金はすぐ手に入りましたが、名札待ちの荷物が滞って物流の回転が鈍ったようです。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-border-carbon-paperwork",
+    "image": "assets/events/news-border-carbon-paperwork.webp",
+    "title": "輸入の鉄に排出量の申告、煙にも送り状",
+    "kind": "news",
+    "fact": "欧州連合の炭素国境調整制度は2026年1月1日から本格段階に入った。鉄鋼など対象品の輸入者には製造時の排出量の申告や証書提出の義務が生じ、2026年分の証書の販売開始は2027年2月1日とされている。",
+    "sources": [
+      {
+        "title": "CBAM definitive regime - European Commission",
+        "url": "https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/cbam-definitive-regime_en",
+        "date": "2026"
+      },
+      {
+        "title": "CBAM Questions and Answers - European Commission",
+        "url": "https://taxation-customs.ec.europa.eu/document/download/013fa763-5dce-4726-a204-69fec04d5ce2_en?filename=CBAM_Questions%20and%20Answers.pdf",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "対象輸入品の排出量を扱う制度が元ネタ。煙の荷札、炉の売却、費用は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "輸入品の製造時に出た排出量の申告が本格化しました。税関の机には、鉄の重さと煙の請求書が並びます。"
+      },
+      {
+        "speaker": "char:sinbad",
+        "text": "鉄は船倉に積んだが、煙は海の向こうの工場に置いてきたぞ。煙にも関税が掛かるとは初耳だな。"
+      },
+      {
+        "speaker": "char:kappa",
+        "text": "その置いてきた煙にも、税関はきっちり荷札を付けるんだとよ。書類の重さで船が沈みそうだぜ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "空に消えた煙が、国境でようやく書類になりました。通関の窓口だけは、新しい商機に大忙しです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "測る工場に投資",
+        "detail": "現金-18億。工業の収益×1.32（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -18
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.32,
+            "years": 2,
+            "label": "排出量の測定"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:sinbad",
+            "text": "計測設備の元手は張ったが、煙の少ない工場ほど関税の波を追い風にして稼げる時代になるぞ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "書類を受託",
+        "detail": "現金+10億。物流物件1件につき+4億（持っていなければ0）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "shipping",
+            "perProperty": 4
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:kappa",
+            "text": "ややこしい排出の書類を代行したら、手間賃がざくざくだぜ。荷物は通らなくても紙が儲かるな。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "古い炉を整理",
+        "detail": "工業の最安1件を時価×1.05で売却し、現金+5億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "industry",
+            "count": 1,
+            "priceMult": 1.05
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 5
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "煙の多い旧式設備を整理して身軽になりました。もっとも、買い手の帳簿ではまだ現役のようです。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-phone-repair-score",
+    "image": "assets/events/news-phone-repair-score.webp",
+    "title": "修理しやすさを採点、ネジ一本も営業資料に",
+    "kind": "news",
+    "fact": "欧州連合では2025年6月20日から、対象のスマートフォンなどに耐久性や修理可能性を高める新しい要件が適用された。対象製品のエネルギーラベルには、修理しやすさのA～Eの評価も表示される。",
+    "sources": [
+      {
+        "title": "New EU rules for durable, energy-efficient and repairable smartphones and tablets start applying - European Commission",
+        "url": "https://single-market-economy.ec.europa.eu/news/new-eu-rules-durable-energy-efficient-and-repairable-smartphones-and-tablets-start-applying-2025-06-20_en",
+        "date": "2025-06-20"
+      },
+      {
+        "title": "Commission Regulation (EU) 2023/1670, consolidated text - EUR-Lex",
+        "url": "https://eur-lex.europa.eu/legal-content/EN/TXT?uri=CELEX:02023R1670-20250620",
+        "date": "2025-06-20"
+      }
+    ],
+    "satireNote": "対象機器の耐久性・修理要件とラベルが元ネタ。工房、営業会議、売却効果は創作です。",
+    "weight": 5,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "携帯端末の修理しやすさが点数で示される規則が始まりました。直せるかどうかも、売り文句の時代です。"
+      },
+      {
+        "speaker": "char:geppetto",
+        "text": "直すのは簡単だぞ。裏の板を外すだけだ。もっとも、その蓋を外す許可が下りんのだがな。"
+      },
+      {
+        "speaker": "char:evil_queen",
+        "text": "そのネジが買い替えの売上を留めているのよ。簡単に開けられたら、新型の輝きが曇るじゃないの。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "ラベルに修理の成績が付いても、メーカーはまず点数をよく見せる営業会議から始めます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "修理工房を開く",
+        "detail": "現金+6億。工業の収益×1.22（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 6
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.22,
+            "years": 2,
+            "label": "修理工房"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:geppetto",
+            "text": "裏蓋を開けられるようになった途端、修理の注文が殺到だ。直し甲斐のある商売になったぞ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "部品を備蓄",
+        "detail": "現金-12億。補助金カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "subsidy",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:evil_queen",
+            "text": "交換用の部品を買い込むなんて高くついたわ。でも、不思議な補助金が転がり込んだから許すわよ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "買い替え専門を縮小",
+        "detail": "ITの最安1件を時価×1.05で売却し、現金+8億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "tech",
+            "count": 1,
+            "priceMult": 1.05
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "新品買い替え専門の窓口を縮めて資金を作りました。看板だけは修理対応に掛け替えです。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-ai-output-label-eu",
+    "image": "assets/events/news-ai-output-label-eu.webp",
+    "title": "合成映像に札、鏡の発言にも出どころ",
+    "kind": "news",
+    "fact": "欧州連合では2026年8月2日、人工知能法の透明性に関する規定が適用された。一定の生成物を機械で識別できるようにする提供者側の義務と、ディープフェイクなどを利用する側が明示する義務があり、対象外や例外も定められている。",
+    "sources": [
+      {
+        "title": "Safer and more transparent AI - European Commission",
+        "url": "https://commission.europa.eu/news-and-media/news/safer-and-more-transparent-ai-2026-08-02_en",
+        "date": "2026-08-02"
+      },
+      {
+        "title": "AI Act, Article 50: Transparency obligations - EU AI Act Service Desk",
+        "url": "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50",
+        "date": "2024"
+      },
+      {
+        "title": "Transparency obligations under Article 50 of the AI Act - European Commission",
+        "url": "https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "一定のAI生成物の識別・明示規則が元ネタ。鏡の広報、会話、数値は創作で、全生成物が一律対象ではありません。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "人工知能の生成物に、作った印と明示を求める規定が動き出しました。魔法の鏡にも出典欄が付きます。"
+      },
+      {
+        "speaker": "char:evil_queen",
+        "text": "鏡よ、私の美しさは天然と書いておいて。合成の注記は、額縁の裏に極小の字で隠すのよ。"
+      },
+      {
+        "speaker": "char:pinocchio",
+        "text": "誰が作ったかの名札なら、僕の鼻にも貼っておくよ。嘘で伸びたら、注記の字も広がるんだ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "透明性の名札は義務になりました。ただ、例外の抜け道を探す仕事も同じくらい盛況です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "印を大きくする",
+        "detail": "現金+10億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:pinocchio",
+            "text": "生成物の印を大きく書いたら信用が上がって、報酬も魔法の鏡の切り札も付いてきたよ。正直が一番さ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "検査の道具を貸す",
+        "detail": "現金-18億。ITの収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -18
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.28,
+            "years": 2,
+            "label": "検査の道具"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:evil_queen",
+            "text": "真偽を見抜く道具に大金を払ったわ。どうせなら、他人の評判を落とす検査で元を取るわよ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "古い広告を下ろす",
+        "detail": "現金+18億。メディアの収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 18
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 0.9,
+            "years": 2,
+            "label": "広告の取り下げ"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "出どころ不明の広告を取り下げて身辺整理を済ませました。メディアの枠は少し寂しくなりました。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-grocery-merger-halted",
+    "image": "assets/events/news-grocery-merger-halted.webp",
+    "title": "食品の大合併止まる、レジは二社のまま",
+    "kind": "news",
+    "fact": "2024年12月10日、米連邦地裁は大手食品スーパー同士の合併を止める仮差止めを認めた。同月、買われる側の企業は合併契約を解除する通知を出したと報告した。",
+    "sources": [
+      {
+        "title": "Statement on FTC Victory Securing Halt to Kroger, Albertsons Grocery Merger - Federal Trade Commission",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2024/12/statement-ftc-victory-securing-halt-kroger-albertsons-grocery-merger",
+        "date": "2024-12-10"
+      },
+      {
+        "title": "Albertsons Companies, Inc., Form 8-K - U.S. Securities and Exchange Commission",
+        "url": "https://www.sec.gov/Archives/edgar/data/1646972/000164697224000231/aci-20241210.htm",
+        "date": "2024-12-10"
+      },
+      {
+        "title": "Albertsons sues Kroger for failing to win approval of their proposed supermarket merger - AP News",
+        "url": "https://apnews.com/article/kroger-albertsons-79e366723d7287b2df71d96730fba76e",
+        "date": "2024-12-11"
+      }
+    ],
+    "satireNote": "仮差止めと当事者の契約解除通知が元ネタ。架空の店と持ち主の台詞・利得は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "大手食品スーパー同士の合併が裁判所の判断で止まりました。経営陣はそれでも競争が増えると主張したのです。"
+      },
+      {
+        "speaker": "char:puss",
+        "text": "店は二軒そのまま残りますよ。ええ、持ち主が僕ひとりにまとまるだけで、立派な競争でしょう。"
+      },
+      {
+        "speaker": "char:red_hood",
+        "text": "看板が二つあっても行き着く財布が同じなら、森の店をぐるぐる回されるだけ。競争とは呼ばないわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "買収契約は白紙に戻り、レジは二社のまま残りました。合併計画の広告費だけが、無駄に立派です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "独立の売り場を応援",
+        "detail": "現金-16億。食品の収益×1.32（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -16
+          },
+          {
+            "op": "industry_mod",
+            "industry": "food",
+            "mult": 1.32,
+            "years": 2,
+            "label": "独立の売り場"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:red_hood",
+            "text": "投資は痛かったけれど、地元の店に客足が戻ったわ。やっぱり売り場は競争してこそ賑わうのよ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "買収書類を取り下げ",
+        "detail": "現金+12億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:puss",
+            "text": "合併は取り下げたけれど、仲介の報酬と異議申立ての切り札は頂戴したよ。商談に損はないのさ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "看板を売却",
+        "detail": "食品の最安1件を時価×1.10で売却し、現金+8億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "food",
+            "count": 1,
+            "priceMult": 1.1
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "店の看板を整理して手元資金を増やしました。結局のところ、一番高く売れたのは看板の名前です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-exchange-twenty-three-hours",
+    "image": "assets/events/news-exchange-twenty-three-hours.webp",
+    "title": "取引所、眠る時間を一時間だけ確保へ",
+    "kind": "news",
+    "fact": "米証券取引委員会は2026年4月10日、米取引所の一つが株式の取引時間を週5日、1日23時間に延ばす規則変更を承認した。取引所は12月6日の開始を案内しており、承認と実際の運用開始は別である。",
+    "sources": [
+      {
+        "title": "Self-Regulatory Organizations; Nasdaq; Order Granting Accelerated Approval to Extend Trading Hours to 23 Hours a Day - Federal Register",
+        "url": "https://www.govinfo.gov/content/pkg/FR-2026-04-15/html/2026-07259.htm",
+        "date": "2026-04-15"
+      },
+      {
+        "title": "23/5 Trading - Nasdaq",
+        "url": "https://www.nasdaq.com/23-5-trading",
+        "date": "2026-12-06"
+      }
+    ],
+    "satireNote": "時間延長の承認と取引所の案内が元ネタ。睡眠の先物、台詞、効果は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "平日はほぼ一日じゅう株が動く取引所の延長案が承認されました。市場の休憩は、わずか一時間です。"
+      },
+      {
+        "speaker": "char:white_rabbit",
+        "text": "夜中も取引だ！ 取引所にも一時間あれば十分休めるぞ！ これで一秒も相場を逃さずに済む！"
+      },
+      {
+        "speaker": "char:mad_hatter",
+        "text": "ならその貴重な一時間で、睡眠の先物取引も開こうよ。誰も眠らないなら相場も止まらないさ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "承認されたのは計算機が休まない仕組みです。昼も夜も、稼働率の数字だけがよく働きます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "夜の窓口を開く",
+        "detail": "現金-15億。金融の収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 1.28,
+            "years": 2,
+            "label": "夜の窓口"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "開店の資金は掛かったが、真夜中の注文まで拾えて大繁盛だ！ 時計の針が追いつかないぞ！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "昼だけ扱う",
+        "detail": "現金+13億。急行券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express2",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mad_hatter",
+            "text": "お茶会の時間だけで済ませたら、かえって手数料と急行券まで貯まったよ。急がないのも商売さ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "夜番手当を先払い",
+        "detail": "現金+30億。次の手番1回休み。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 30
+          },
+          {
+            "op": "skip",
+            "who": "self",
+            "turns": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "前金の手当で懐は潤いましたが、時計がひと回りするまで当番はお休み。市場だけは回り続けます。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-korea-short-selling-reopens",
+    "image": "assets/events/news-korea-short-selling-reopens.webp",
+    "title": "株を借りて売る取引再開、貸出帳も電子化",
+    "kind": "news",
+    "fact": "韓国の金融当局は2025年3月31日から国内株式の空売りを全面再開した。再開に合わせ、不正な空売りを検知するための電子的な監視や、機関投資家側の管理の仕組みを整えた。",
+    "sources": [
+      {
+        "title": "Stock Short Selling to be Fully Reinstated from March 31 - Financial Services Commission",
+        "url": "https://www.fsc.go.kr/eng/pr010101/84220",
+        "date": "2025-03-24"
+      },
+      {
+        "title": "Stock short selling amounts to over 1.7 tln won on 1st day of resumption - Yonhap News Agency",
+        "url": "https://en.yna.co.kr/view/AEN20250331009800320",
+        "date": "2025-03-31"
+      }
+    ],
+    "satireNote": "市場の再開と監視体制が元ネタ。具体的な取引方法や投資の勧めではなく、貸出帳と賭けの効果は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "株を借りて売る取引が全面再開し、電子の監視帳も動き出しました。まず「借りた数」だけは正確です。"
+      },
+      {
+        "speaker": "char:cheshire",
+        "text": "株がどこへ消えても、電子の貸出帳には僕の笑顔だけが残るね。記録上はちゃんと存在するのさ。"
+      },
+      {
+        "speaker": "char:morgiana",
+        "text": "笑顔じゃなくて、返却済みの印を見せてちょうだい。裏付けのない記録は、盗賊の合言葉と同じよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "監視の網は細かくなりました。それでも市場がまず得意なのは、取引を止めずに帳面を埋めることです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "帳簿を照合",
+        "detail": "現金-14億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -14
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:morgiana",
+            "text": "照合の費用は掛かったけれど、怪しい貸借を洗い出して鉄壁の弁護士団まで味方に付けたわ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "貸出窓口",
+        "detail": "金融物件1件につき+5億（持っていなければ0）、別途+7億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "finance",
+            "perProperty": 5
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:cheshire",
+            "text": "株を貸す窓口を開いたら、売り手も監視役もお客さんだよ。僕は笑顔で手数料を受け取るだけさ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "逆張りを試す",
+        "detail": "45%で+46億、55%で-25億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.45,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 46
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -25
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "監視が厳しい相場であえて逆張りに踏み出しました。大勝か手痛い損切りか、盤面の気まぐれ次第です。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-brazil-betting-licences",
+    "image": "assets/events/news-brazil-betting-licences.webp",
+    "title": "賭けの看板に免許、胴元がまず入場料",
+    "kind": "news",
+    "fact": "ブラジルは2025年1月1日から定額配当型の賭け事について、全国営業に財務省側の許可を求める市場制度を本格運用した。開始時には14社の正式許可と52社の暫定許可が公表され、事業者には技術・財務上の要件などが課された。",
+    "sources": [
+      {
+        "title": "Governo divulga lista de 66 empresas de apostas on-line autorizadas a funcionar no Brasil - Agência Gov",
+        "url": "https://agenciagov.ebc.com.br/noticias/202412/mercado-de-apostas-de-quota-fixa-comeca-a-funcionar-plenamente-regulado-no-brasil-a-partir-desta-quarta-1o-1",
+        "date": "2024-12-31"
+      },
+      {
+        "title": "Governo divulga lista de bets autorizadas a atuar no Brasil - G1",
+        "url": "https://g1.globo.com/politica/noticia/2024/12/31/governo-divulga-lista-bets-autorizadas-a-atuar-no-brasil.ghtml",
+        "date": "2024-12-31"
+      }
+    ],
+    "satireNote": "胴元に対する許可・監督制度が元ネタ。会場と金額は架空で、実際の賭け事を勧めるものではありません。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "賭け事の営業に国の許可が必須となり、これまで取る側だった胴元が、初めて席料を払う番になりました。"
+      },
+      {
+        "speaker": "char:saci",
+        "text": "賭け場の看板を掲げる前に、まず胴元の財布が開いたぜ！ お上の許可証は高い入場料だな！"
+      },
+      {
+        "speaker": "char:pedrinho",
+        "text": "サシ、許可証より先に申請書をつむじ風で飛ばすなよ。今度ばかりは財務省の目が光ってるんだ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "正式と暫定の許可証が並び、無免許の看板は退場へ。お上の窓口だけは、胴元より堅実に稼ぎます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "検査の帳面を売る",
+        "detail": "現金+12億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:pedrinho",
+            "text": "検査の記録を綺麗に揃えたら、案内の謝礼と魔法の鏡の切り札まで渡されたよ。手堅い仕事だな。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "設備の安全に投資",
+        "detail": "現金-18億。ITの収益×1.26（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -18
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.26,
+            "years": 2,
+            "label": "設備の安全"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:saci",
+            "text": "監視システムに大金を突っ込んだら、仕組みを作るアイティー業がボロ儲けだぜ！ 風より速いな！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "貸会場に転業",
+        "detail": "現金+13億。サンパウロの好況（物件価格・収益 ×1.10、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "city_mod",
+            "city": "sao-paulo",
+            "mult": 1.1,
+            "years": 2,
+            "label": "貸会場の需要",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "胴元をやめて貸会場に転業したら、サンパウロの街まで活気づきました。胴元の次はお上の大家業です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-van-classification-settlement",
+    "image": "assets/events/news-van-classification-settlement.webp",
+    "title": "輸入車の肩書きで関税差、メーカーが民事和解",
+    "kind": "news",
+    "fact": "2024年3月11日、米司法省は、輸入車の分類や申告価格をめぐる民事上の請求について、あるメーカーと3億6500万ドルで和解したと発表した。車両の用途区分によって適用される関税率が異なることが争点だった。",
+    "sources": [
+      {
+        "title": "Ford Motor Company Agrees to Pay $365M to Settle Customs Civil Penalty Claims Relating to Misclassified and Under-Valued Vehicles - U.S. Department of Justice",
+        "url": "https://www.justice.gov/archives/opa/pr/ford-motor-company-agrees-pay-365m-settle-customs-civil-penalty-claims-relating",
+        "date": "2024-03-11"
+      },
+      {
+        "title": "Settlement Agreement, United States v. Ford Motor Company - U.S. Department of Justice",
+        "url": "https://content.govdelivery.com/attachments/USDOJOPA/2024/03/11/file_attachments/2810412/3-8-24%20FINAL%20Fully%20Executed%20Agreed%20Ford%20Settlement%20Agreement_Redacted%202PM.pdf",
+        "date": "2024-03-08"
+      }
+    ],
+    "satireNote": "分類をめぐる民事和解が元ネタ。狐の肩書き、台詞、金額は創作で、刑事上の認定を意味しません。",
+    "weight": 4,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "輸入車の用途区分をめぐる民事請求で和解が成立しました。荷台の形より書類の肩書きが重い関税です。"
+      },
+      {
+        "speaker": "char:tiger_fox",
+        "text": "中身は同じ荷車でも、申請書の肩書きを書き換えるだけで関税の見積もりがぐっと軽くなるのさ！"
+      },
+      {
+        "speaker": "char:tiger_fox_tiger",
+        "text": "地面に残る足跡は、書類の肩書きなど読まんぞ。重い荷車を引いておいて、何を言っておる。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "民事の和解は巨額で決着しました。それでも、区分名ひとつで値段が変わる関税表は残ったままです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "正しい区分を点検",
+        "detail": "現金+10億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:tiger_fox",
+            "text": "真面目に区分を点検したら和解の褒美と弁護士が付いたよ。ボクって模範的な優等生だね！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "検査場に投資",
+        "detail": "現金-17億。物流の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -17
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.3,
+            "years": 2,
+            "label": "検査場"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:tiger_fox_tiger",
+            "text": "検査場の投資は重かったが、これで正当な荷車だけを通せる。本物の物流が育つというものだ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "旧車両を処分",
+        "detail": "物流の最安1件を時価×1.10で売却し、現金+8億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "shipping",
+            "count": 1,
+            "priceMult": 1.1
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "古い車両の枠を整理して現金を手元に戻しました。書類の肩書きより、確かな現金が一番です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-denmark-letter-exit",
+    "image": "assets/events/news-denmark-letter-exit.webp",
+    "title": "手紙の便から大手撤退、箱は明日も運びます",
+    "kind": "news",
+    "fact": "デンマークでは制度改正を受け、従来の大手郵便事業者が2025年12月30日に最後の手紙を配達し、2026年から小包事業に集中した。デンマークの手紙配達そのものが消えたわけではなく、別の民間事業者が全国の手紙を扱う。",
+    "sources": [
+      {
+        "title": "PostNord to discontinue handling mail in Denmark in 2026 – focusing exclusively on parcels - PostNord",
+        "url": "https://group.postnord.com/news-media/2025/postnord-to-discontinue-handling-mail-in-denmark-in-2026--focusing-exclusively-on-parcels",
+        "date": "2025"
+      },
+      {
+        "title": "Denmark's postal reform: letters, legislation and lessons learned - Universal Postal Union",
+        "url": "https://www.upu.int/en/news/2026/august/denmarks-postal-reform-letters-legislation-and-lessons-learned",
+        "date": "2026-08-28"
+      }
+    ],
+    "satireNote": "一社の手紙事業撤退と制度転換が元ネタ。箱の冗談は創作で、デンマークの郵便全体が終了したという意味ではありません。",
+    "weight": 4,
+    "months": [
+      12,
+      1,
+      2
+    ],
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "従来の郵便大手が手紙配達を終えて小包に専念します。手紙が消えたのではなく、箱の運賃が勝ったのです。"
+      },
+      {
+        "speaker": "char:red_hood",
+        "text": "大手の手紙便はおしまい。これからは小包の箱しか運ばないんですって。手紙は別の会社にお任せよ。"
+      },
+      {
+        "speaker": "char:cheshire",
+        "text": "それなら僕の手紙は、立派な小包の箱に詰めて出そう。中身が紙切れでも、運賃は箱並みだね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "手紙の宛先は別の業者が引き継ぎました。大手郵便は今日も、箱の重さだけに笑顔で返事をします。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "小包に集中",
+        "detail": "現金-14億。物流の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -14
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.3,
+            "years": 2,
+            "label": "小包への集中"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:cheshire",
+            "text": "手紙を削って小包へ投資したら、荷台の稼ぎがぐっと跳ねたよ。箱の料金だけ消えずに残るのさ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "手紙の別便を手配",
+        "detail": "現金+10億。急行券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express2",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:red_hood",
+            "text": "手紙を運ぶ別便を手配したら、配達料と急行券まで付いてきたわ。私の籠なら封筒も大歓迎よ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "古い窓口を貸す",
+        "detail": "現金+14億。コペンハーゲンの好況（物件価格・収益 ×1.10、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 14
+          },
+          {
+            "op": "city_mod",
+            "city": "copenhagen",
+            "mult": 1.1,
+            "years": 2,
+            "label": "古い郵便窓口",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "空いた郵便窓口を貸し出すと、コペンハーゲンの街に新たな商機が芽生えました。箱は好調です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-longitude-prize-timekeepers",
+    "image": "assets/events/hist-longitude-prize-timekeepers.webp",
+    "title": "経度の懸賞、時計は進み審査は進まず",
+    "kind": "history",
+    "fact": "英国の1714年の経度法は、船が海上で経度を正確に求める方法に賞金を用意した。ある時計職人は複数世代の船用時計を作り、試験・審査を経て複数回にわたり報酬を受け取った。",
+    "sources": [
+      {
+        "title": "Longitude found - the story of Harrison's timekeepers - Royal Museums Greenwich",
+        "url": "https://www.rmg.co.uk/stories/time/harrisons-clocks-longitude-problem",
+        "date": "2024"
+      },
+      {
+        "title": "Finding latitude in longitude: Parliamentary funding of early modern science and technology - The History of Parliament",
+        "url": "https://historyofparliament.com/2014/07/03/finding-latitude-in-longitude-parliamentary-funding-of-early-modern-science-and-technology/",
+        "date": "2014-07-03"
+      }
+    ],
+    "satireNote": "経度懸賞と船用時計の試験が史実。委員会の台詞、日当、効果は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "海の上の時計は誤差数秒まで進みました。一方、賞金を出す委員会の時計だけは別の暦で動いていました。"
+      },
+      {
+        "speaker": "char:white_rabbit",
+        "text": "航海の時計はぴたりと合ったぞ！ ところが審査会の日程がまだ決まらないんだ！ 急いでくれ！"
+      },
+      {
+        "speaker": "char:otohime",
+        "text": "ではその見事な時計を、委員会に貸して差し上げましょう。会議の遅れも正確に測れますわね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "職人は何度も試験をくぐり、小出しの報酬を手にしました。秒を刻む発明より遅いのは、審査の針です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "時計職人に先払い",
+        "detail": "現金-14億。物流の収益×1.29（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -14
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.29,
+            "years": 2,
+            "label": "船用時計の先払い"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:otohime",
+            "text": "先払いの元手は掛かりましたけれど、海の航路は見違えるほど栄えましたわ。確かな腕への投資ね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "実験航海を手配",
+        "detail": "現金+7億。ペガサス便カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "pegasus",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "実験航海の手配で報酬もペガサス便の切り札も手に入ったぞ！ 委員会より先に空まで飛んでやる！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "審査を請け負う",
+        "detail": "現金+24億。次の手番1回休み。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 24
+          },
+          {
+            "op": "skip",
+            "who": "self",
+            "turns": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "長引く審査会の座長を請け負い、たっぷり日当を稼ぎました。ただし会議が長引き一回休みです。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "hist-penny-post-paid-upfront",
+    "image": "assets/events/hist-penny-post-paid-upfront.webp",
+    "title": "郵便代を先払い、受取人への付け払いが後退",
+    "kind": "history",
+    "fact": "英国で1840年に均一の廉価な郵便料金が導入され、同年に先払いを示すペニー・ブラック切手が発行された。従来は距離などで料金が変わり、受取人が支払う方法も一般的だった。",
+    "sources": [
+      {
+        "title": "The World's First Postage Stamps - Smithsonian National Postal Museum",
+        "url": "https://postalmuseum.si.edu/exhibition/the-queen%E2%80%99s-own-postal-reforms-that-transformed-the-mail/the-worlds-first-postage-stamps",
+        "date": "2020"
+      },
+      {
+        "title": "Uniform penny postage - The Postal Museum",
+        "url": "https://www.postalmuseum.org/collections/highlights/philatelic-collection/british-postal-markings/uniform-penny-postage",
+        "date": "2024"
+      }
+    ],
+    "satireNote": "均一料金と前払い切手が史実。料金説明料と森の郵便の利得は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "距離ごとの複雑な料金表と受取人払いが改まり、小さな切手を先に貼る均一料金の郵便が始まりました。"
+      },
+      {
+        "speaker": "char:red_hood",
+        "text": "切手を貼っておけば、受け取る人から運賃を取らないの。ただの挨拶に、長い料金表は要らないわ。"
+      },
+      {
+        "speaker": "char:troll",
+        "text": "ちぇっ、均一料金なんて味気ねえな。それじゃあ複雑な料金を説明する手数料は、どこに貼るんだ？"
+      },
+      {
+        "speaker": "narrator",
+        "text": "わかりやすい料金は手紙の数を一気に増やしました。仕事が減ったのは、複雑な計算係だけです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "均一料金の配達",
+        "detail": "現金+10億。物流の収益×1.17（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.17,
+            "years": 2,
+            "label": "均一料金の配達"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:red_hood",
+            "text": "どこへ送っても同じ料金なら、手紙も荷物もどんどん増えるわ。配達料もしっかり黒字よ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "切手を刷る",
+        "detail": "工業物件1件につき+4億（持っていなければ0）、別途+7億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "industry",
+            "perProperty": 4
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:troll",
+            "text": "どうせ刷るなら切手印刷で儲けてやるぜ。橋の下からでも、小さな紙切れに値段は付けられるんだ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "遠方の便を使う",
+        "detail": "現金+6億。超特急券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 6
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express3",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "一律料金の波に乗って遠方への特急便を確保しました。遠い街ほど、前払いの切手がお得です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-buttonwood-commissions",
+    "image": "assets/events/hist-buttonwood-commissions.webp",
+    "title": "市場が木の下で発足、手数料だけ早く決まる",
+    "kind": "history",
+    "fact": "1792年5月17日、ニューヨークの仲買人24人が取引のルールと手数料を定める協定に署名した。ニューヨーク証券取引所はこの協定を起点と位置づけている。",
+    "sources": [
+      {
+        "title": "The History of NYSE - New York Stock Exchange",
+        "url": "https://www.nyse.com/history-of-nyse",
+        "date": "2026"
+      },
+      {
+        "title": "Protecting the Members and the Market - SEC Historical Society",
+        "url": "https://www.sechistorical.org/museum/galleries/sro/sro02b.php",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "取引協定と手数料の取り決めが史実。木陰の賃貸や帽子屋の市場は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "まだ建物もない青空の下、仲買人たちが結んだ最初の約束は、仲間内で守る手数料の下限でした。"
+      },
+      {
+        "speaker": "char:mad_hatter",
+        "text": "屋根も壁も来年でいいさ。でも仲介手数料の相場だけは、今日この木の下で決めてしまおうよ。"
+      },
+      {
+        "speaker": "char:thumbelina",
+        "text": "青空の下の木陰にまで、立派な席料が要るなんて。私の背丈なら葉っぱの裏で十分ですわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "立派な議場が建つよりずっと前に、座る場所の値段だけはきっちり書面に残されたのでした。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "共同の立会場",
+        "detail": "現金-14億。金融の収益×1.25（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -14
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 1.25,
+            "years": 2,
+            "label": "共同の立会場"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mad_hatter",
+            "text": "屋根代を奮発して共同の立会場を作ったら、金融街が景気よく回り始めたよ！ お茶代も稼げるさ！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "木陰を貸す",
+        "detail": "現金+13億。インサイダー情報カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "insider",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:thumbelina",
+            "text": "木の根元の木陰を貸しただけで、席料に加えて内緒の相場情報まで聞き出せたわ。お得な場所ね。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "相場の板を見せる",
+        "detail": "現金+10億。メディアの収益×1.18（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 1.18,
+            "years": 2,
+            "label": "相場の板"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "木の下で叫ぶ声を板に書き出したら、相場の速報まで売れるようになりました。噂も立派な商品ですね。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-first-supermarket-barcode",
+    "image": "assets/events/hist-first-supermarket-barcode.webp",
+    "title": "レジが線を読む、ガム一袋が新規格の初仕事",
+    "kind": "history",
+    "fact": "米国の小売業界は1973年に共通の商品コードを採用した。1974年6月26日、オハイオ州のスーパーでレジ用読み取り装置が使われ、ガムが最初の購入品として記録された。",
+    "sources": [
+      {
+        "title": "GS1 Historical Timeline - GS1",
+        "url": "https://support.gs1.org/support/solutions/articles/43000734073-gs1-historical-timeline",
+        "date": "2025-07-08"
+      },
+      {
+        "title": "How the barcode changed the world - Smithsonian Magazine",
+        "url": "https://www.smithsonianmag.com/innovation/how-barcode-changed-world-180975335/",
+        "date": "2020"
+      }
+    ],
+    "satireNote": "共通コードとガムの読み取りが史実。線で味が変わるわけではなく、料金や効果は創作です。",
+    "weight": 5,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "流通の歴史を変えた共通コードの初仕事は、高級品ではなく、レジを通った小さなガムひとつでした。"
+      },
+      {
+        "speaker": "char:candy_witch",
+        "text": "砂糖の配合より先に、包装のしま模様を揃えてちょうだい。この線が読めないと、家でも売れないわ。"
+      },
+      {
+        "speaker": "char:gretel",
+        "text": "どうりで今日のガムは、味より先に数字がよく出るわ。大げさな流通革命の主役が、ガムひとつなのね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "小さなガムを鳴らした電子音は、その後あらゆる商品の値札に、同じしま模様を刻み込みました。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "読み取りレジ導入",
+        "detail": "現金-13億。食品の収益×1.27（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "food",
+            "mult": 1.27,
+            "years": 2,
+            "label": "読み取りレジ"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:candy_witch",
+            "text": "新しいレジの設備代は高くついたけれど、これで砂糖菓子が飛ぶように売れるわ。うふふ、痛快ね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "ラベルを刷る",
+        "detail": "工業物件1件につき+4億（持っていなければ0）、別途+8億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "industry",
+            "perProperty": 4
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:gretel",
+            "text": "お菓子の味を変えるより、白い紙に黒い線を刷って配るほうがずっと堅実に稼げるなんて皮肉ね。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "手書きの値札も残す",
+        "detail": "現金+12億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "手書きの値札を並べておく堅実さが評価され、思わぬ収入と弁護士団の後ろ盾まで得られました。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-nz-inflation-target",
+    "image": "assets/events/hist-nz-inflation-target.webp",
+    "title": "中央銀行が物価に目標、採点範囲は契約書へ",
+    "kind": "history",
+    "fact": "ニュージーランドで1990年3月、財務相と中央銀行総裁の間で最初の政策目標協定が交わされた。協定は1992年12月までに達成すべき物価上昇率の範囲を0～2%とし、後の協定では範囲や期間が見直された。",
+    "sources": [
+      {
+        "title": "History of the Remit and policy targets agreement - Reserve Bank of New Zealand",
+        "url": "https://www.rbnz.govt.nz/monetary-policy/history-of-policy-targets-agreements",
+        "date": "2024"
+      },
+      {
+        "title": "Policy Targets Agreements - Reserve Bank of New Zealand",
+        "url": "https://www.rbnz.govt.nz/-/media/project/sites/rbnz/files/monetary-policy/about-monetary-policy/policy-targets-agreements.pdf",
+        "date": "1990-03-02"
+      }
+    ],
+    "satireNote": "物価目標を協定にしたのは史実。採点表、架空の中央銀行と投資効果は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "物価の上昇率に目標を掲げる協定が結ばれました。数字を守るには、まず採点範囲の契約書が必要です。"
+      },
+      {
+        "speaker": "npc:owl_anchor",
+        "text": "中央銀行に物価の数値目標が設定されました。関係筋によると、成績表の枠が先に刷られた模様です。"
+      },
+      {
+        "speaker": "char:alice",
+        "text": "じゃあ誰が、合格点の幅を変えるのかしら。出題と採点を同じ会議で決めたら、いつも満点よ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "目標の範囲はその後の協定で見直されました。数字に厳しい会議ほど、定規の目盛りもよく調整します。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "数字を毎月公表",
+        "detail": "現金+10億。金融の収益×1.18（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 1.18,
+            "years": 2,
+            "label": "毎月の公表"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "npc:owl_anchor",
+            "text": "毎月の定期公表に市場は好感を示し、解説料も入りました。数字の透明性はよく売れる見出しです。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "値札をそろえ直す",
+        "detail": "現金-13億。食品の収益×1.29（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "food",
+            "mult": 1.29,
+            "years": 2,
+            "label": "値札のそろえ直し"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "値札の張り替え費用は痛かったけれど、落ち着いた値段にお客さんも戻って店の稼ぎが伸びたわ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "説明の窓口を開設",
+        "detail": "現金+8億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "目標と現実の差を説明する窓口が繁盛し、相談料と魔法の鏡の異議申立てまで手に入りました。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-bell-divestiture-dialtone",
+    "image": "assets/events/hist-bell-divestiture-dialtone.webp",
+    "title": "電話会社が分割、隣の地域に別の請求書",
+    "kind": "history",
+    "fact": "米国の電話大手は反トラスト訴訟で1982年に政府と和解し、1984年1月1日に地域電話事業を分離した。従来の地域電話事業は七つの地域持株会社にまとめられ、旧親会社は長距離事業などを残した。",
+    "sources": [
+      {
+        "title": "The Breakup of Ma Bell - Federal Judicial Center",
+        "url": "https://www.fjc.gov/history/spotlight-judicial-history/breakup-ma-bell",
+        "date": "2026"
+      },
+      {
+        "title": "AT&T Divestiture: Was It Necessary? Was It Successful? - U.S. Department of Justice",
+        "url": "https://www.justice.gov/archives/atr/att-divestiture-was-it-necessary-was-it-success",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "電話事業の和解と地域会社への分離は史実。請求書の増減や魔人の通話料金は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "巨大な電話会社が和解によって分割されました。独占が小さくなると、請求書の数が増える仕組みです。"
+      },
+      {
+        "speaker": "char:lamp_genie",
+        "text": "願いはひとつでも、地域ごとの窓口は七つに増えました。どの窓口も手数料は別料金でございますよ。"
+      },
+      {
+        "speaker": "char:alice",
+        "text": "次は、どの会社へ掛け直せばいいかを聞く電話が必要ね。受話器を置くたびに請求書が増えるわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "電話線は七つの会社へ引き継がれました。一本だった線が分かれると、書類の束はよく太ります。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "地方の線を整備",
+        "detail": "現金-17億。ITの収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -17
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.3,
+            "years": 2,
+            "label": "地方の線"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:lamp_genie",
+            "text": "設備投資はかさみましたが、回線を整えれば情報の商売が勢いづきますぞ。長い目で見れば黒字です。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "連絡窓口を共通化",
+        "detail": "現金+11億。急行券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 11
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express2",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "バラバラの窓口をひとつに案内しただけで感謝され、謝礼と急行券まで届いたわ。整理は大事ね。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "旧設備を売却",
+        "detail": "ITの最安1件を時価×1.10で売却し、現金+6億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "tech",
+            "count": 1,
+            "priceMult": 1.1
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 6
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "旧式の電話設備を片付けて手元資金を厚くしました。線をつなぎ替えるのも、大事な棚卸しです。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-silver-thursday-margin",
+    "image": "assets/events/hist-silver-thursday-margin.webp",
+    "title": "銀の買い占め失速、値札は重く資金は軽く",
+    "kind": "history",
+    "fact": "1970年代末から1980年初め、現物銀と銀先物を大きく買い進める動きで価格が急上昇した。取引所による規則変更や追加資金の要求が重なり、1980年3月27日に価格が急落した。",
+    "sources": [
+      {
+        "title": "SEC Silver Crisis Report - SEC Historical Society",
+        "url": "https://sechistorical.org/wp-content/uploads/1982_1001_SECSilverCrisis_01.pdf",
+        "date": "1982-10-01"
+      },
+      {
+        "title": "Who Guards Whom at the Commodity Exchange? - Fortune",
+        "url": "https://fortune.com/article/who-guards-whom-at-the-commodity-exchange-fortune-classics-1980/",
+        "date": "1980"
+      }
+    ],
+    "satireNote": "銀相場の急騰・資金要求・急落が元ネタ。価格や投機結果はゲーム用で、取引を勧めるものではありません。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "買い占めで跳ね上がった銀相場を止めたのは、取引所が突きつけた追加の現金を積めという規則でした。"
+      },
+      {
+        "speaker": "char:dwarf",
+        "text": "僕の銀山より、取引所が追加で積めと言ってきた現金の山のほうが大きいよ！ 話が違うじゃないか！"
+      },
+      {
+        "speaker": "char:giant",
+        "text": "倉庫には銀が山ほど積んであるんだ。だが値札を背負う俺の財布だけが、急に小さく見えやがるぞ！"
+      },
+      {
+        "speaker": "narrator",
+        "text": "相場を握ったつもりの大口ほど、ルール変更の一行に足元を掬われます。重いのは銀より追証でした。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "銀相場に残る",
+        "detail": "40%で+55億、60%で-30億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.4,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 55
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -30
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:dwarf",
+            "text": "つるはしを握って相場に残る賭けに出たぞ！ 大鉱脈に化けるか、追証で埋まるかの大勝負だ！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "倉庫を貸す",
+        "detail": "物流物件1件につき+4億（持っていなければ0）、別途+7億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "shipping",
+            "perProperty": 4
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:giant",
+            "text": "相場を張るより、山のような銀をしまう倉庫を貸すほうがよっぽど気楽で儲かるじゃねえか！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "資源権益を整理",
+        "detail": "資源の最安1件を時価×1.08で売却し、現金+7億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "energy",
+            "count": 1,
+            "priceMult": 1.08
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "抱え込んだ資源の持ち分を整理して現金を取り戻しました。嵐の前に荷を下ろすのも判断です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-sterling-erm-exit",
+    "image": "assets/events/hist-sterling-erm-exit.webp",
+    "title": "通貨防衛を中止、相場だけ会議を欠席",
+    "kind": "history",
+    "fact": "英国は1992年9月16日、大量のポンド買い支えを行った後、欧州為替相場メカニズムへの参加を停止した。同日には政策金利の引き上げが一度実施され、さらに引き上げる発表もあったが、後者は発効しなかった。",
+    "sources": [
+      {
+        "title": "Operation of monetary policy, Quarterly Bulletin 1992 Q4 - Bank of England",
+        "url": "https://www.bankofengland.co.uk/quarterly-bulletin/1992/q4/operation-of-monetary-policy",
+        "date": "1992-12-01"
+      },
+      {
+        "title": "1992: UK crashes out of ERM - BBC On This Day",
+        "url": "http://news.bbc.co.uk/onthisday/hi/dates/stories/september/16/newsid_2519000/2519013.stm",
+        "date": "1992-09-16"
+      }
+    ],
+    "satireNote": "通貨防衛の中止と当日の金利対応が史実。王命と相場の線、配当は架空です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "months": [
+      9,
+      10,
+      11
+    ],
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "会見で通貨の防衛線を宣言し、金利まで動かそうとしましたが、相場だけは会議の言うことを聞きませんでした。"
+      },
+      {
+        "speaker": "char:naked_emperor",
+        "text": "よいか、為替はこの線より下へは下がらん！ 私がそう命令したのだから、相場も従うはずだぞ！"
+      },
+      {
+        "speaker": "npc:owl_anchor",
+        "text": "速報です。先ほど引いた防衛線のほうから、陛下と会議室を残して静かに離れていった模様です。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "追加の利上げ予告はその日のうちに引っ込められ、参加停止へ。号令より早く、相場が先に出口を通りました。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "防衛を続ける",
+        "detail": "45%で+48億、55%で-30億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.45,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 48
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -30
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:naked_emperor",
+            "text": "見えない威信を懸けて防衛続行だ！ 相場が言うことを聞くか、国庫が冷え切るかの大博打だぞ！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "会見を切り上げる",
+        "detail": "現金+15億。金融の収益×0.91（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 0.91,
+            "years": 2,
+            "label": "会見の切り上げ"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "npc:owl_anchor",
+            "text": "防衛中止の会見を切り上げ、手元資金は守りました。ただ、金融市場の信用はしばらく冷え込みます。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "輸出の注文を受ける",
+        "detail": "現金-12億。工業の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.3,
+            "years": 2,
+            "label": "輸出の注文"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "手元の資金を投じて輸出向けの工場を回しました。通貨が下がるほど、輸出の注文書だけは元気です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-barings-control-failure",
+    "image": "assets/events/hist-barings-control-failure.webp",
+    "title": "取引係が監査も兼務、承認欄に同じ印",
+    "kind": "history",
+    "fact": "1995年、英国の老舗銀行がシンガポール拠点での無断取引と隠されていた損失によって破綻した。英監督当局の調査は、取引と事務処理の職務分離が欠け、経営管理にも重大な問題があったと指摘した。",
+    "sources": [
+      {
+        "title": "Report into the collapse of Barings Bank - GOV.UK",
+        "url": "https://www.gov.uk/government/publications/report-into-the-collapse-of-barings-bank",
+        "date": "1995-07-18"
+      },
+      {
+        "title": "Report of the Board of Banking Supervision inquiry into the collapse of Barings - GOV.UK",
+        "url": "https://assets.publishing.service.gov.uk/media/5a7ca783ed915d6969f46688/0673.pdf",
+        "date": "1995-07-18"
+      }
+    ],
+    "satireNote": "銀行破綻と調査の職務分離の指摘が元ネタ。役員の会話・金銭効果は創作で、実在個人を演じるものではありません。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "注文を出す係と帳簿を確かめる係を同じ机に置いた老舗銀行で、巨額の隠れた損失が膨らみ破綻しました。"
+      },
+      {
+        "speaker": "npc:banker_pig",
+        "text": "取引した私が自分で承認印を押したのですから、確認は完璧です。管理費も半分で済みますよ。"
+      },
+      {
+        "speaker": "char:alice",
+        "text": "ふたり分の席をひとつにまとめて、疑う役目だけ切り捨てたのね。そりゃあ帳簿も綺麗に揃うわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "調査は職務分離の欠如と管理の問題を指摘しました。経費削減で真っ先に消したのは、確認の目でした。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "照合席を分ける",
+        "detail": "現金-13億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "確認の机を別に設けるだけでお金は掛かったけれど、頼もしい弁護団まで付いて安心を買えたわね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "外部監査を受ける",
+        "detail": "現金+11億。金融の収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 11
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 0.9,
+            "years": 2,
+            "label": "外部監査"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "npc:banker_pig",
+            "text": "監査を呼んで一応の整理金は入りましたが、余計な穴が見つかって金融の稼ぎは鈍りましたな。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "調査の資料を揃える",
+        "detail": "現金+27億。次の手番1回休み。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 27
+          },
+          {
+            "op": "skip",
+            "who": "self",
+            "turns": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "厚い調査資料をまとめて報酬は得ましたが、確認作業に追われて次の手番はお休みになりました。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "hist-orange-county-leverage",
+    "image": "assets/events/hist-orange-county-leverage.webp",
+    "title": "自治体の余り金を運用、余ったのはリスク",
+    "kind": "history",
+    "fact": "米カリフォルニア州オレンジ郡では、郡が運営する資金プールが借入を利用して投資を拡大していた。金利上昇などにより約20億ドルの損失が生じ、郡と資金プールは1994年12月に連邦破産法第9章による手続を申し立てた。",
+    "sources": [
+      {
+        "title": "The Orange County Bankruptcy: Background Paper - SEC Historical Society",
+        "url": "https://sechistorical.org/wp-content/uploads/1994_1219_BackgroundOrange.pdf",
+        "date": "1994-12-19"
+      },
+      {
+        "title": "Orange County: Treasurer's Investment Strategy Was Excessively Risky and Violated the Public Trust - California State Auditor",
+        "url": "https://www.auditor.ca.gov/reports/summary/94026.3",
+        "date": "1995-03"
+      }
+    ],
+    "satireNote": "資金プールの損失と自治体の申立ては史実。女王の予算書、確率、効果は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "自治体の余剰資金を借入で膨らませて運用した先で金利が上がり、破産手続へ至る事態が起きました。"
+      },
+      {
+        "speaker": "char:heart_queen",
+        "text": "高い利回りの数字だけ太字で刷りなさい。借りたお金の危険は、別紙のいちばん隅に書けばいいわ。"
+      },
+      {
+        "speaker": "char:alice",
+        "text": "でも女王様、その別紙の脚注のほうが、予算書の本編よりずっと重くて分厚くなっているわよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "都合のよい数字だけを予算に載せ、危険を別紙へ追いやった帳簿は、金利ひと振りで破綻しました。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "安全な残高を残す",
+        "detail": "現金+12億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "派手な借入をやめて現金を手元に残したら、堅実な余裕と頼れる弁護士団まで付いてきたわね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "収支を公開",
+        "detail": "現金+16億。金融の収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 16
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 0.9,
+            "years": 2,
+            "label": "収支の公開"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:heart_queen",
+            "text": "別紙を隠さず公開したおかげで手元のお金は増えたけれど、金融の稼ぎが縮むなんて不敬だわ！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "短期の成績に賭ける",
+        "detail": "40%で+50億、60%で-29億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.4,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 50
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -29
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "借りたお金で今期の成績に勝負を懸けました。大当たりか大穴か、金利の風に命運を預けます。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "hist-enron-off-book-room",
+    "image": "assets/events/hist-enron-off-book-room.webp",
+    "title": "帳簿の外に別室、会社の赤字まで引っ越し",
+    "kind": "history",
+    "fact": "米国のエネルギー大手エンロンは会計処理をめぐる問題が明るみに出た後、2001年12月2日に破産手続を申し立てた。この事件は特別目的事業体などを使った取引と、財務情報の開示のあり方を見直す契機の一つになった。",
+    "sources": [
+      {
+        "title": "Enron - Federal Bureau of Investigation",
+        "url": "https://www.fbi.gov/history/famous-cases/enron",
+        "date": "2026"
+      },
+      {
+        "title": "Financial Oversight of Enron: The SEC and Private-Sector Watchdogs - U.S. Government Publishing Office",
+        "url": "https://www.govinfo.gov/content/pkg/CPRT-107SPRT82147/html/CPRT-107SPRT82147.htm",
+        "date": "2002"
+      }
+    ],
+    "satireNote": "会計開示の問題と破綻が史実。赤字を部屋に移す描写や金銭効果は比喩・創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "特別目的の別枠へ赤字を移して見せかけた大手エネルギー会社は、開示の波の中で破産手続に入りました。"
+      },
+      {
+        "speaker": "char:naked_emperor",
+        "text": "見苦しい赤字は全部、帳簿の外の別室に閉じ込めたぞ！ おもての決算書は眩しいほどの黒字だな！"
+      },
+      {
+        "speaker": "char:emperor_child",
+        "text": "でも王様、その見えない別室を借りるための部屋代と保証が、別の欄からはみ出してるよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "壁を一枚立てて消したつもりの数字は、ただ引っ越しただけでした。隠した部屋ほど、高くつきます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "部屋ごと開示",
+        "detail": "現金+10億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:emperor_child",
+            "text": "秘密の別室をぜんぶ開示したら、ちゃんと相談料が入って弁護士さんまで味方になったよ！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "本業だけに戻る",
+        "detail": "資源の最安1件を時価×1.07で売却し、現金+9億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "energy",
+            "count": 1,
+            "priceMult": 1.07
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 9
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:naked_emperor",
+            "text": "余計な別室も手頃な設備も整理して、目に見える本業と現金に戻ったぞ。やはり素直が一番だな！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "監査の手間を計上",
+        "detail": "現金+21億。資源の収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 21
+          },
+          {
+            "op": "industry_mod",
+            "industry": "energy",
+            "mult": 0.9,
+            "years": 2,
+            "label": "監査の手間"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "監査の手間を正直に計上して現金は得ましたが、エネルギー部門の収益には重しが掛かりました。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "hist-britain-decimal-day",
+    "image": "assets/events/hist-britain-decimal-day.webp",
+    "title": "小銭が十進法に、レジがようやく指で足せる",
+    "kind": "history",
+    "fact": "英国では1971年2月15日、ポンドを100ペンスに分ける十進法への移行日を迎えた。それまでは1ポンドが20シリング、1シリングが12ペンスという方式だった。",
+    "sources": [
+      {
+        "title": "The Royal Mint and Decimalisation - The Royal Mint",
+        "url": "https://www.royalmint.com/collect/decimalisation/the-story-of-decimalisation",
+        "date": "2026"
+      },
+      {
+        "title": "Decimal Day: The day Britain's coins changed - BBC",
+        "url": "https://www.bbc.co.uk/articles/c7224g3gjm6o",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "英国の貨幣単位の変更が史実。値上げした換算表・展示収益・効果は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "複雑なシリングやペンスの古い小銭が、きりのいい十進法へ移行しました。暗算の壁がひとつ消えます。"
+      },
+      {
+        "speaker": "char:mad_hatter",
+        "text": "計算が簡単になったね！ それなら記念に、昨日まで使っていた難解な換算表を値上げして売ろうよ！"
+      },
+      {
+        "speaker": "char:issun",
+        "text": "いらなくなった紙切れから高く売る気かい？ 便利になるほど困るのは、換算屋だけなんだね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "小銭は指で数えられるようになりました。もっとも、切り上げのついでに値段を直す店もあったようです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "値札を貼り替える",
+        "detail": "現金+8億。食品の収益×1.20（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "industry_mod",
+            "industry": "food",
+            "mult": 1.2,
+            "years": 2,
+            "label": "値札の貼り替え"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mad_hatter",
+            "text": "新しい値札へ貼り替えたら計算も会計もすっきりして、お菓子の売れ行きまで伸びたよ！ 痛快さ！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "古い硬貨を展示",
+        "detail": "現金+13億。観光の収益×1.15（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tourism",
+            "mult": 1.15,
+            "years": 2,
+            "label": "古い硬貨の展示"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:issun",
+            "text": "昔の小銭を並べた展示が観光客に大ウケだ。役目を終えた硬貨ほど、見世物として稼ぐもんだね。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "帳簿を変換",
+        "detail": "現金-12億。金の卵カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "golden_egg",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "帳簿の書き換えに費用は掛かりましたが、古い桁を整理した棚から、見事な金の卵が見つかりました。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-euro-ledgers-before-notes",
+    "image": "assets/events/hist-euro-ledgers-before-notes.webp",
+    "title": "統一通貨、帳簿を先に通り財布に三年遅れ",
+    "kind": "history",
+    "fact": "ユーロは1999年1月に導入され、当初は会計・電子的な決済などで使われた。紙幣と硬貨は2002年1月1日に12か国で導入された。",
+    "sources": [
+      {
+        "title": "Initial changeover (2002) - European Central Bank",
+        "url": "https://www.ecb.europa.eu/euro/changeover/2002",
+        "date": "2022"
+      },
+      {
+        "title": "Euro – history and purpose - European Union",
+        "url": "https://european-union.europa.eu/institutions-law-budget/euro/history-and-purpose_en",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "会計上の導入と現金導入の年差が史実。財布への配達や利得は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "統一通貨はまず帳簿と電子決済で動き出し、お札と硬貨が財布に届くまでには、さらに間がありました。"
+      },
+      {
+        "speaker": "npc:banker_pig",
+        "text": "帳簿の上ではもう新しい統一通貨ですよ。実物のお札と硬貨は、どうか数年お待ちくださいませ。"
+      },
+      {
+        "speaker": "char:alice",
+        "text": "それなら今お財布から出すのは、昔の紙幣なの、それとも帳簿だけの新しいお金なの？"
+      },
+      {
+        "speaker": "narrator",
+        "text": "数字だけが先に国境を越え、硬貨の袋が後から追いかけました。いつも一番身軽なのは、帳簿です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "両方の値札を出す",
+        "detail": "現金-12億。観光の収益×1.27（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tourism",
+            "mult": 1.27,
+            "years": 2,
+            "label": "二つの値札"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "値札の印刷代は掛かったけれど、旅の人も迷わず買い物ができて観光の稼ぎがぐんと増えたわね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "両替窓口を貸す",
+        "detail": "金融物件1件につき+4億（持っていなければ0）、別途+8億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "finance",
+            "perProperty": 4
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "npc:banker_pig",
+            "text": "通貨が切り替わる隙間こそ稼ぎ時ですな。両替窓口を貸し出して、きっちり手数料を頂戴しました。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "現金輸送を請け負う",
+        "detail": "現金+8億。超特急券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express3",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "重たい新紙幣の輸送を請け負い、運賃と超特急券を手に入れました。実物の現金は足が速いです。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-aol-media-bundle",
+    "image": "assets/events/hist-aol-media-bundle.webp",
+    "title": "ネットと映画が合併、視聴者より先に回線を囲う",
+    "kind": "history",
+    "fact": "米国のネット接続大手とメディア大手の合併には、2000年12月に米連邦取引委員会が条件を付けた。競合するネット接続業者にもケーブル網を開放することなどが求められ、合併は2001年1月に完了した。",
+    "sources": [
+      {
+        "title": "FTC Approves AOL/Time Warner Merger with Conditions - Federal Trade Commission",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2000/12/ftc-approves-aoltime-warner-merger-conditions",
+        "date": "2000-12-14"
+      },
+      {
+        "title": "Timeline of the AOL-Time Warner merger - BBC News",
+        "url": "https://news.bbc.co.uk/2/hi/business/1113599.stm",
+        "date": "2001-01-11"
+      }
+    ],
+    "satireNote": "合併の条件と完了時期が史実。映画館への道や式典の利益は創作です。",
+    "weight": 4,
+    "minYear": 2,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "ネット接続大手とメディア大手の合併は、ライバルにもケーブル網を開放する条件付きで認められました。"
+      },
+      {
+        "speaker": "char:puss",
+        "text": "映画が当たるかどうかより、劇場へ続く回線の門を僕が押さえるのが肝心なのさ。通りたければ契約だ。"
+      },
+      {
+        "speaker": "char:mermaid",
+        "text": "ほかの歌い手にもその道を開放してちょうだい。道を一本占領されたら、海の歌も陸へ届かないわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "合併は成立し、競争のために回線が開かれました。作品より先に通路を取り合うのが、情報時代の商売です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "回線を共用",
+        "detail": "現金-15億。ITの収益×1.27（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.27,
+            "years": 2,
+            "label": "回線の共用"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mermaid",
+            "text": "回線を共用する費用は掛かったけれど、いろんな歌が海を越えて届いて、通信の商売も活気づいたわ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "小さな劇場を支援",
+        "detail": "メディア物件1件につき+5億（持っていなければ0）、別途+7億。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "media",
+            "perProperty": 5
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:puss",
+            "text": "小さな劇場を支援したら、僕のもとにもしっかり紹介料が転がり込んだよ。仲介の猫に抜かりなしさ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "合併の式典を売る",
+        "detail": "現金+19億。メディアの収益×0.91（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 19
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 0.91,
+            "years": 2,
+            "label": "合併の式典"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "派手な合併祝賀会の興行で現金は稼ぎましたが、肝心の中身が伴わずメディアの稼ぎは冷めました。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-iridium-early-bankruptcy",
+    "image": "assets/events/hist-iridium-early-bankruptcy.webp",
+    "title": "衛星電話、空一面を覆い地上の財布に届かず",
+    "kind": "history",
+    "fact": "低軌道衛星を使った民間の電話サービスが1998年に始まったが、当初の運営会社は1999年8月に米連邦破産法の適用を申請した。高い端末・通話料金や地上携帯網との競争が背景にあり、衛星網は別の運営のもとで使われ続けた。",
+    "sources": [
+      {
+        "title": "The rise and fall and rise of Iridium - Smithsonian Magazine",
+        "url": "https://www.smithsonianmag.com/air-space-magazine/the-rise-and-fall-and-rise-of-iridium-5615034",
+        "date": "2015"
+      },
+      {
+        "title": "For Iridium, a Quick Trip Back to Earth - The New York Times",
+        "url": "https://www.nytimes.com/1999/08/14/business/for-iridium-a-quick-trip-back-to-earth.html",
+        "date": "1999-08-14"
+      }
+    ],
+    "satireNote": "初期運営会社の破綻と衛星網の継続が元ネタ。月からの通話・料金・投資効果は創作です。",
+    "weight": 5,
+    "realms": [
+      "space"
+    ],
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "空を衛星で覆い尽くす夢の電話網は、高すぎる通話料と地上の携帯網の前に、早くも資金が尽きました。"
+      },
+      {
+        "speaker": "char:kaguya",
+        "text": "お月様からでも繋がるのは立派ね。でも端末のお値段を見て驚いたわ。そちらのお財布で払ってちょうだい。"
+      },
+      {
+        "speaker": "char:white_rabbit",
+        "text": "挨拶の途中で早く電話を切るんだ！ 秒単位で料金表が跳ね上がるぞ！ 衛星より懐が飛んでいく！"
+      },
+      {
+        "speaker": "narrator",
+        "text": "当初の会社は破産を申請し、空に残った衛星だけは別の運営のもとで動き続けました。夢の請求書は重めです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "設備を共用する",
+        "detail": "現金-16億。ITの収益×1.29（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -16
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.29,
+            "years": 2,
+            "label": "設備の共用"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "設備の共用費は痛かったが、空の網を分け合えば通信の稼ぎがぐんと跳ねるぞ！ さあ急いで繋ごう！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "契約を整理",
+        "detail": "ITの最安1件を時価×1.10で売却し、現金+7億（持っていなければ売却なし）。",
+        "effects": [
+          {
+            "op": "sell",
+            "who": "self",
+            "industry": "tech",
+            "count": 1,
+            "priceMult": 1.1
+          },
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:kaguya",
+            "text": "重荷だった宇宙の契約をさっぱり整理して、手元のお金を守りましたわ。高嶺の電話には見切りが必要ね。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "宇宙港に窓口",
+        "detail": "現金-10億。現在地の都市の好況（物件価格・収益 ×1.14、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -10
+          },
+          {
+            "op": "city_mod",
+            "city": "here",
+            "mult": 1.14,
+            "years": 2,
+            "label": "宇宙港の窓口",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "元手を投じて宇宙港の窓口を構えると、この街一帯に景気の風が吹き始めました。見物客も上客です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-betamax-time-shifting",
+    "image": "assets/events/hist-betamax-time-shifting.webp",
+    "title": "放送をあとで見る録画、法廷で待つ時代へ",
+    "kind": "history",
+    "fact": "1984年、米連邦最高裁は、視聴できる放送を家庭で録画して後で見る行為について、公正利用に当たり得ると判断した。判決は録画機器に相当な非侵害用途があり、その販売だけでメーカーの寄与侵害責任は生じないとした。",
+    "sources": [
+      {
+        "title": "Sony Corp. of America v. Universal City Studios, Inc., 464 U.S. 417 - U.S. Copyright Office",
+        "url": "https://www.copyright.gov/fair-use/summaries/sonycorp-universal-1984.pdf",
+        "date": "1984"
+      },
+      {
+        "title": "Sony Corp. of America v. Universal City Studios, Inc. - Cornell Legal Information Institute",
+        "url": "https://www.law.cornell.edu/supremecourt/text/464/417",
+        "date": "1984"
+      }
+    ],
+    "satireNote": "特定の家庭内録画を扱う米国判決が史実。番組や魔女の契約、効果は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "家庭で番組を録画してあとで見る行為を、最高裁が公正利用になり得ると認め、機械の命運が定まりました。"
+      },
+      {
+        "speaker": "char:mermaid",
+        "text": "私の歌は私のもの。けれど、それをいつ聴くかというお客さんの時計まで、私のものにはできないわ。"
+      },
+      {
+        "speaker": "char:sea_witch",
+        "text": "ふん、なら「あとで見る時間」にも通行料を掛けられないか、契約書の但し書きを隅まで読むとしよう。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "機器そのものの販売責任は問われませんでした。放送時間の独占という夢だけが、法廷で巻き戻されました。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "録画機を売る",
+        "detail": "現金-13億。工業の収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.28,
+            "years": 2,
+            "label": "録画機"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mermaid",
+            "text": "工場への投資は痛かったけれど、お墨付きを得た録画機がよく売れて、製造業はしばらく安泰ね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "正規の再放送を組む",
+        "detail": "現金+10億。メディアの収益×1.18（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 1.18,
+            "years": 2,
+            "label": "正規の再放送"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:sea_witch",
+            "text": "見逃しに甘えず正規の再放送を組んだら、番組の稼ぎまで上向いたわ。客の時計も商売になるものだ。"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "契約書を確認する",
+        "detail": "現金+8億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "細かな利用条件を洗い直したことで謝礼と異議申立てのカードを得ました。抜かりない法務は裏切りません。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-japan-jnr-split",
+    "image": "assets/events/hist-japan-jnr-split.webp",
+    "title": "ひとつの鉄道を分割、線路より先に組織図を引く",
+    "kind": "history",
+    "fact": "日本では1987年4月1日、日本国有鉄道の事業が六つの旅客会社と一つの貨物会社などへ再編された。分割民営化にあたり、旧国鉄の債務等の処理は承継事業と別の仕組みに引き継がれた。",
+    "sources": [
+      {
+        "title": "Chapter 2: Birth of New Railways - Ministry of Land, Infrastructure, Transport and Tourism",
+        "url": "https://www.mlit.go.jp/english/white-paper/unyu-whitepaper/1987/1987010201-12.html",
+        "date": "1987"
+      },
+      {
+        "title": "JNR Divestiture and Debt Handling - World Bank",
+        "url": "https://documents1.worldbank.org/curated/en/256221468752350809/pdf/multi-page.pdf",
+        "date": "1999"
+      }
+    ],
+    "satireNote": "国鉄の再編・事業の分離は史実。帳簿の乗り換え・立地効果・金額は創作です。",
+    "weight": 5,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "ひとつの鉄道網が旅客六社と貨物一社に分かれ、債務は別枠へ。線路より先に、会社境界線が引かれました。"
+      },
+      {
+        "speaker": "char:kappa_horsekeeper",
+        "text": "馬の背の荷はそのまま真っすぐ運ぶぞ。ただし帳面だけは、川の境目で別会社の馬に乗り換えだ。"
+      },
+      {
+        "speaker": "char:white_rabbit",
+        "text": "急いでくれ！ 会社が分かれた境目で、帳面の乗り継ぎが間に合わないぞ！ 列車はもう通過したんだ！"
+      },
+      {
+        "speaker": "narrator",
+        "text": "鉄のレールは一本のまま繋がっています。境目のたびに書類が増えるのは、組織図のほうでした。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "貨物をつなぐ",
+        "detail": "現金-15億。物流の収益×1.31（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.31,
+            "years": 2,
+            "label": "貨物の連結"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:kappa_horsekeeper",
+            "text": "乗り継ぎ設備にお金は掛かったが、会社をまたいで荷を通せば、物流の稼ぎがぐんと太くなるぞ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "乗継案内を整える",
+        "detail": "現金+11億。超特急券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 11
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express3",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "境界線の時刻表を揃えたら謝礼と超特急券まで貰えたぞ！ これで乗り遅れの言い訳もできんな！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "駅の窓口を併設",
+        "detail": "現金-10億。大阪の好況（物件価格・収益 ×1.12、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -10
+          },
+          {
+            "op": "city_mod",
+            "city": "osaka",
+            "mult": 1.12,
+            "years": 2,
+            "label": "駅の窓口",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "共同の窓口を構えた投資が実を結び、大阪の駅前に活気が広がりました。乗り換え客も上客です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-singapore-road-pricing",
+    "image": "assets/events/hist-singapore-road-pricing.webp",
+    "title": "渋滞の時間帯に値札、道は無料の顔のまま",
+    "kind": "history",
+    "fact": "シンガポールは中心部への流入を調整する課金制度を、1998年に電子式の道路課金へ移行した。地点や時間帯などに応じた料金で、混雑する場所への車の集中を調整する制度だった。",
+    "sources": [
+      {
+        "title": "Electronic Road Pricing (ERP) - Ministry of Transport, Singapore",
+        "url": "https://www.mot.gov.sg/what-we-do/motoring-road-network-and-infrastructure/electronic-road-pricing",
+        "date": "2026"
+      },
+      {
+        "title": "Case Study: Electronic Road Pricing - Development Asia",
+        "url": "https://development.asia/case-study/case-electronic-road-pricing",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "電子式の渋滞課金への切替が史実。時計の渡し賃、案内の報酬、都市効果は創作です。",
+    "weight": 4,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "電子式の道路課金が始まり、混む場所と混む時間帯にだけ見えない関所が立つ仕組みへ変わりました。"
+      },
+      {
+        "speaker": "char:troll",
+        "text": "渡れるかどうかじゃない、何時に渡るかが商品だぜ。混む朝は高く、すいた昼は安くしてやらあ。"
+      },
+      {
+        "speaker": "char:billy_goat_big",
+        "text": "道は無料のまま、時計の針に渡し賃を掛けるとはな。そのうち時計にも角で橋賃を取らせるつもりか。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "先着順の渋滞は、何時に走るかを選ぶ計算競争へ。橋の下の関所も、ついに時計を読み始めました。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "相乗り便を増やす",
+        "detail": "現金-13億。物流の収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.28,
+            "years": 2,
+            "label": "相乗り便"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:billy_goat_big",
+            "text": "車の仕立て代は掛かったが、荷物をまとめて橋を渡れば、物流の儲けはしっかり太くなるぞ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "道の案内を売る",
+        "detail": "現金+11億。急行券カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 11
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express2",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:troll",
+            "text": "時間帯の案内板を売っただけで小銭と急行券が転がり込んだぜ。混雑まで商売のタネになるな！"
+          }
+        ],
+        "cpuWeight": 1.0
+      },
+      {
+        "label": "案内所へ投資",
+        "detail": "現金-10億。シンガポールの好況（物件価格・収益 ×1.13、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -10
+          },
+          {
+            "op": "city_mod",
+            "city": "singapore",
+            "mult": 1.13,
+            "years": 2,
+            "label": "案内所",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "元手を投じて案内所を開くと、シンガポールの街に好況が広がりました。時計を読む客が街を回します。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
   }
 ]

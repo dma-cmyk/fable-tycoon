@@ -86,8 +86,8 @@ describe('scenario definitions', () => {
   it('are statically valid against the current board and cards', () => {
     for (const def of SCENARIOS) {
       expect(scenarioDefinitionIssues(def, GAME_DATA)).toEqual([]);
-      // 記事プールの追加（177f）で固定手順の乱数が変わった号は seed を取り直し、版を上げた。
-      const revisions = { 'port-ledger': 2, 'debt-escape': 1, 'ai-boom': 2 } as const;
+      // 記事プールの追加（177f・177k）で固定手順の乱数が変わった号は seed を取り直し、版を上げた。
+      const revisions = { 'port-ledger': 3, 'debt-escape': 2, 'ai-boom': 4 } as const;
       expect(def.revision).toBe(revisions[def.id]);
       expect(def.roster[0].isCpu).toBe(false);
       expect(def.roster.slice(1).every((entry) => entry.cpuLevel === 2)).toBe(true);

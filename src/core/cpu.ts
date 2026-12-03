@@ -26,6 +26,7 @@ import { settlementsRemaining } from './years';
 import { cpuSkillAction } from './skills';
 import { PIPER_CONFISCATE_EVENT_ID, PIPER_DEAL_EVENT_ID } from './piperLines';
 import { piperConfiscateCpuChoice } from './piper';
+import { piperSpecialCpuChoice, isPiperSpecialEventId } from './piperSpecials';
 import { piperDealCpuChoice, piperMoveBias } from './piperCpu';
 import { errandMoveBias } from './errand';
 import {
@@ -47,33 +48,9 @@ import {
   wolfMonopolyLevyTargets,
 } from './cardRules';
 import { destinationBonus } from './economy';
+import { cardCpuValue } from './cardValue';
 
-const CARD_VALUE: Readonly<Record<string, number>> = {
-  shield: 100,
-  golden_egg: 85,
-  subsidy: 75,
-  bailout: 70,
-  piper_pass: 65,
-  tariff: 60,
-  takeover: 55,
-  stop: 50,
-  express3: 45,
-  pegasus: 40,
-  rocket: 80,
-  express2: 35,
-  carpet: 30,
-  insider: 20,
-  underdog: 90,
-  // report 156 §3 note 1: 新札の捨て値（既存 CARD_VALUE と同じ尺度）
-  red_hood_insurance: 65,
-  mirror_objection: 80,
-  pumpkin_relief: 45,
-  straw_liquidation: 40,
-  wolf_monopoly_levy: 55,
-  dwarf_branch_tour: 55,
-  rabbit_deadline: 35,
-  piper_settlement: 60,
-};
+
 
 export function cpuDecide(data: GameData, state: GameState): Action {
   if (state.phase.t === 'game_over') return { t: 'ack' };
@@ -94,6 +71,9 @@ export function cpuDecide(data: GameData, state: GameState): Action {
       return chooseShop(data, state, player);
     case 'event': {
       const eventId = state.phase.eventId;
+      if (isPiperSpecialEventId(eventId)) {
+        return { t: 'choose', index: piperSpecialCpuChoice(data, state, player, eventId) };
+      }
       if (eventId === PIPER_DEAL_EVENT_ID) {
         return { t: 'choose', index: piperDealCpuChoice(data, state, player) };
       }
@@ -741,9 +721,9 @@ function chooseCardTarget(
 
 function chooseDiscard(player: PlayerState): string {
   let worst = player.cards[0];
-  let worstValue = CARD_VALUE[worst] ?? 50;
+  let worstValue = cardCpuValue(worst);
   for (const cardId of player.cards.slice(1)) {
-    const value = CARD_VALUE[cardId] ?? 50;
+    const value = cardCpuValue(cardId);
     if (value < worstValue) {
       worst = cardId;
       worstValue = value;

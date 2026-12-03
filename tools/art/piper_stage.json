@@ -84,6 +84,54 @@
    "prompt": "夜の家の玄関先。笛吹きが金貨の袋と家の鍵をそっと置いて、いたずらっぽくウインクしながら立ち去ろうとしている。扉の窓から住人が目を丸くして見ている。金色のキラキラと月明かり。",
    "output": "public/assets/events/piper-gift.webp",
    "generator": "codex"
+  },
+  {
+   "eventId": "piper-wristband-return",
+   "sheet": "piper_03",
+   "slot": 1,
+   "status": "done",
+   "prompt": "夜の市場の露店。黒ずくめの服の笛吹きが、真鍮の腕輪を糸で吊って客の目の前にぶら下げ、にやにやしている。足元には返品用の大きな木箱が置かれ、無地の請求紙が箱から溢れて積み上がっている。赤い鉢巻きの一寸法師が、腰の針の刀に手を置いて箱を指さし、呆れた顔で肩をすくめている。提灯の燈、濡れた石畳、木の棚。",
+   "refs": [
+    "public/assets/chars/issun.webp"
+   ],
+   "output": "public/assets/events/piper-wristband-return.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-archive-fee",
+   "sheet": "piper_03",
+   "slot": 2,
+   "status": "done",
+   "prompt": "紙のカードを並べる収納棚のある事務所。赤と黄の道化服の笛吹きが棚の前に立ち、無地の保管料の札を掲げて笑っている。棚の奥には係員用の紙くず籠があり、無地のカードが山と捨てられている。赤いスカーフのモルジアナが棚の陰から籠を覗き込み、眉を上げている。木の机、羽根ペン、蝋燭の明かり。",
+   "refs": [
+    "public/assets/chars/morgiana.webp"
+   ],
+   "output": "public/assets/events/piper-archive-fee.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-gala",
+   "sheet": "piper_03",
+   "slot": 3,
+   "status": "done",
+   "prompt": "豪華な晩餐会の広間。金の王冠と紫のマントの笛吹きが、長いテーブルの上座でグラスを掲げ、誰もいない客席に向かって拍手を求めている。テーブルの一席ずつに、空の皿と小さな財布が置かれている。金の卵のガチョウが、台座の上の金色の卵のそばに立ち、首をかしげている。シャンデリア、赤い絨毯、銀の食器。",
+   "refs": [
+    "public/assets/chars/golden_goose.webp"
+   ],
+   "output": "public/assets/events/piper-gala.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "piper-compulsory-holiday",
+   "sheet": "piper_03",
+   "slot": 4,
+   "status": "done",
+   "prompt": "石畳の駅の待合所。金の王冠と紫のマントの笛吹きが、大きな片道切符に判子を押し、満足そうにしている。青い衣装とターバンのシンドバッドが旅行かばんの上に腰かけ、無地の行程表を広げて首をかしげている。壁の行き先案内板は無地。天井の梁、ランタン、柱時計。",
+   "refs": [
+    "public/assets/chars/sinbad.webp"
+   ],
+   "output": "public/assets/events/piper-compulsory-holiday.webp",
+   "generator": "codex"
   }
  ]
 }

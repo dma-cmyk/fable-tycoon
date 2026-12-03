@@ -164,7 +164,7 @@ describe('scenario record path', () => {
     expect(service.errorText).toBeNull();
     expect((service as unknown as { local: { scenario: unknown } | null }).local?.scenario).toEqual({
       id: 'debt-escape',
-      revision: 1,
+      revision: 2,
     });
     const addendum = await service.resultAddendum(
       { mode: 'local' } as Session,
@@ -174,7 +174,7 @@ describe('scenario record path', () => {
     expect(calls.register).toBe(0);
     expect(calls.batches.some((batch) => batch.gameId !== undefined || batch.final !== undefined)).toBe(false);
     expect(calls.scenarios).toHaveLength(1);
-    expect(calls.scenarios[0]).toMatchObject({ scenarioId: 'debt-escape', revision: 1, medal: 'platinum' });
+    expect(calls.scenarios[0]).toMatchObject({ scenarioId: 'debt-escape', revision: 2, medal: 'platinum' });
     expect(addendum?.scenario?.medal).toBe('platinum');
     expect(addendum?.nextGoal).toBeNull();
   });

@@ -82,12 +82,14 @@ import { beginSkill, canUseSkill, fireSkill } from './skills';
 import {
   applyPiperConfiscationDeal,
   applyPiperDeal,
+  applyPiperSpecial,
   assignPiperToFarthest,
   runPiperMonthStart,
   runPiperTurnStart,
   transferPiper,
 } from './piper';
 import { PIPER_CONFISCATE_EVENT_ID, PIPER_DEAL_EVENT_ID } from './piperLines';
+import { isPiperSpecialEventId } from './piperSpecials';
 import {
   applyBuyout,
   checkBuyout,
@@ -1072,6 +1074,29 @@ function onEventChoice(data: GameData, state: GameState, fx: Fx[], action: Actio
     applyPiperConfiscationDeal(data, state, fx, action.index);
     fx.push({ t: 'event_close' });
     state.activeEventId = null;
+    state.phase = { t: 'turn_start' };
+    return;
+  }
+  // 取り立て屋の号外（特報 8 本）。金額・枚数は開いた時点の eventFlags に固定済み。
+  // 続行先は既存の取り立てと同じで、手番を消費する択だけ skip → advanceTurn に乗る。
+  if (isPiperSpecialEventId(phase.eventId)) {
+    if (!Number.isInteger(action.index) || action.index < 0 || action.index > 1) {
+      illegal('invalid piper special choice');
+    }
+    const outcome = applyPiperSpecial(data, state, fx, phase.eventId, action.index);
+    fx.push({ t: 'event_close' });
+    state.activeEventId = null;
+    const player = state.players[state.current];
+    if (outcome === 'end_turn') {
+      fx.push({ t: 'skip', playerId: player.id });
+      advanceTurn(data, state, fx);
+      return;
+    }
+    if (player.cash < 0 && ownedProperties(data, state, player.id).length > 0) {
+      state.phase = { t: 'sell' };
+      fx.push({ t: 'toast', text: '支払いで資金不足になった。物件を売却しよう。' });
+      return;
+    }
     state.phase = { t: 'turn_start' };
     return;
   }

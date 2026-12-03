@@ -3659,6 +3659,582 @@
    "status": "done",
    "generator": "codex",
    "output": "public/assets/events/news-last-us-circulating-cent.webp"
+  },
+  {
+   "eventId": "news-overdraft-disapproval",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。銀行の受付ホール。縞のスーツと蝶ネクタイの豚の銀行家が、からっぽの金庫の開いた扉の前で、扇形に広げた無地の請求書の束を得意げに見せている。赤い服と羽根帽子のロビン・フッドが、カウンターに据えられた小さな透明の窓を指さして眉を上げ、手には一枚の無地の請求書を持っている。奥では、請求書が回転扉を抜けてまた戻ってくる。床に落ちた紙の残高欄は空白。磨かれた大理石、真鍮の柵、白い照明。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/npcs/banker_pig.webp",
+    "public/assets/chars/robin_hood.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_53",
+   "slot": 1,
+   "output": "public/assets/events/news-overdraft-disapproval.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-noncompete-vacatur",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。居心地のよい木工工房の入口。スーツとエプロン姿のオオカミが、家族写真風の額縁の形をした巨大な錠前を扉に掛けている。扉には外側にしか鍵穴がなく、内側の取っ手はない。グレーテルがキャンディをかじりながら、その扉を指さして首をかしげている。工房の中では木の人形たちが同じ作業台で働いている。床には無地の額縁が転がっている。木屑、糸巻き、昼の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/wolf.webp",
+    "public/assets/chars/gretel.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_53",
+   "slot": 2,
+   "output": "public/assets/events/news-noncompete-vacatur.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-common-charger-laptops",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。ゼペットの人形工房。作業台に並んだ木の人形たちの背中に、同じ形の一本の充電ケーブルが次々につながっている。ゼペットが誇らしげにその線を掲げ、ランプの魔人がガラスケースに入った古い形の専用コネクタを、無地の値札を付けて差し出している。ケースの横では、引退した専用プラグが小さなパーティー帽子をかぶっている。糸巻き、木屑、白熱灯の暖かい光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/geppetto.webp",
+    "public/assets/chars/lamp_genie.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_53",
+   "slot": 3,
+   "output": "public/assets/events/news-common-charger-laptops.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-eu-data-consent-or-pay",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。宮殿の入場門。ハートの女王が、無地の看板の下で両手を広げて客を招いている。入口の回転台の上には、小さな荷札やハート形の札が山と積まれ、来場者が自分の好みを置いていく仕掛けになっている。アリスがクロークの引換札を握り、服の形をした無地の札がずらりと掛かったラックの前で首をかしげている。赤い絨毯、金の飾り、白い光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/heart_queen.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_53",
+   "slot": 4,
+   "output": "public/assets/events/news-eu-data-consent-or-pay.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-eu-ad-auction-referee",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。競売場の演台。アナンシが細い脚を机に載せ、片手で売り手用の木槌、もう片方の手で審判用の鐘のひもを握っている。ひもはクモの糸になって客席の札まで張り巡らされている。真実を言う子が、その糸の先を指さして目を丸くしている。客席の競り札はすべて無地。シャンデリア、赤いビロード、木の手すり。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/anansi.webp",
+    "public/assets/chars/emperor_child.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_54",
+   "slot": 1,
+   "output": "public/assets/events/news-eu-ad-auction-referee.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-spot-bitcoin-wrapper",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。証券会社のショーケース。ガラスのケースの上に、絹のクッションへ載せた一粒の豆がスポットライトで照らされている。ジャックが小さな紙袋に入った豆を自慢げに掲げ、革のブリーフケースを小脇に抱えている。丸メガネのカメがケースに顔を近づけ、袋の縫い目を点検している。床には普通の豆の山。真鍮の柵、白い壁、スポットライト。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/jack.webp",
+    "public/assets/chars/tortoise.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_54",
+   "slot": 2,
+   "output": "public/assets/events/news-spot-bitcoin-wrapper.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-us-stablecoin-reserves",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。銀行の金庫室。金の卵のガチョウが、無地の帳面を何冊も重ねた巣の上に座り、金色の卵を温めている。奥の金庫の棚はからっぽで、棚板だけが光を受けている。真実を言う子が、卵と空の棚を交互に見て、手に持った一枚の無地の帳面を開いている。鉄の扉、白い蛍光灯、床の反射。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/golden_goose.webp",
+    "public/assets/chars/emperor_child.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_54",
+   "slot": 3,
+   "output": "public/assets/events/news-us-stablecoin-reserves.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-euro-verify-payee",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。銀行の送金窓口。白ウサギが息を切らして、送金伝票の束を掲げながら走り込んでくる。窓口の受け皿には、もう金貨の袋が着地している。モルジアナが玄関の真鍮の名札に虫眼鏡を当て、袋の無地の荷札と見比べている。柱時計の針は速く、窓口の奥では係員がまだ宛名の欄を探している。床のタイル、青い制服、蛍光灯。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/morgiana.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_54",
+   "slot": 4,
+   "output": "public/assets/events/news-euro-verify-payee.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-border-carbon-paperwork",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。港のコンテナ置き場。シンドバッドが鉄のコイルを載せた台車を指さし、遠くの工場の煙突を見て肩をすくめている。河童が、黒い煙を詰めた大きなガラス瓶に無地の荷札を次々と結びつけている。瓶の横には、煙の形をした輸送用の木箱。煙突から出た煙の帯が、荷札付きのまま港まで伸びている。潮風、クレーン、夕方のオレンジ色の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/sinbad.webp",
+    "public/assets/chars/kappa.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_55",
+   "slot": 1,
+   "output": "public/assets/events/news-border-carbon-paperwork.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-phone-repair-score",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。修理の作業台。裏板を外した小さな端末が台の上で開かれ、ネジと工具が整頓されている。ゼペットが小さなドライバーを手に、嬉しそうにネジを指さしている。紫の衣装の魔女のお妃が、封印された新製品の箱を山と積んだ台車に片足をかけ、部品の引き出しを体で塞いでいる。壁には無地の採点表。白い作業灯、木の棚、金属の部品。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/geppetto.webp",
+    "public/assets/chars/evil_queen.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_55",
+   "slot": 2,
+   "output": "public/assets/events/news-phone-repair-score.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-ai-output-label-eu",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。宮殿の広間。大きな魔法の鏡が、つやのある無地のポスターを何枚も吐き出している。魔女のお妃がポスターを掲げて満足そうに笑い、ポスターの隅には米粒ほどの小さな無地の札が貼られている。ピノキオが長い鼻の先でその小さな札を押さえ、別の札を自分の鼻に結びつけようとしている。床に散らばるポスターはすべて無地。金の鏡枠、赤いカーペット、シャンデリア。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/evil_queen.webp",
+    "public/assets/chars/pinocchio.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_55",
+   "slot": 3,
+   "output": "public/assets/events/news-ai-output-label-eu.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-grocery-merger-halted",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。小さな食料品店が二軒並ぶ商店街。長靴をはいた猫が、二軒の店の鍵を同じ輪にまとめて腰に下げ、片手に丸めた無地の書類を持ってにやにやしている。赤ずきんが買い物かごを提げ、二軒の店の無地の値札を交互に見比べている。店の奥では、同じ棚に同じ商品が並んでいる。二軒の看板は同じ形で、色だけ違う。舗道、日よけ、昼の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/puss.webp",
+    "public/assets/chars/red_hood.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_55",
+   "slot": 4,
+   "output": "public/assets/events/news-grocery-merger-halted.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-exchange-twenty-three-hours",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。夜の取引所のフロア。壁の大きな時計の文字盤には数字がなく、一時間分だけ色の違う小さな扇形がある。白ウサギが枕を抱えて受話器を耳に当て、机の上の取引画面を見ている。帽子屋が、その時計の下に折りたたみの簡易ベッドと小さな受付机を広げ、無地の札を立てている。窓の外は夜。緑と赤のランプ、紙の束、コーヒーカップ。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/mad_hatter.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_56",
+   "slot": 1,
+   "output": "public/assets/events/news-exchange-twenty-three-hours.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-korea-short-selling-reopens",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。証券会社の窓口。開いた貸出帳の上に、チェシャ猫の笑顔だけが浮かび、体は半分透けている。猫が無地の株券を一枚、指先でつまんでいる。モルジアナが帳面の返却欄を指さし、朱肉の付いた大きな判子を差し出している。カウンターには無地の証書の束とパンチ穴の開いた紙。青いガラス、真鍮の柵、蛍光灯。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/cheshire.webp",
+    "public/assets/chars/morgiana.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_56",
+   "slot": 2,
+   "output": "public/assets/events/news-korea-short-selling-reopens.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-brazil-betting-licences",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。町角の賭け場の建物。正面の看板は無地で、その前でサシ・ペレレが自分より大きな許可の判子を振り上げ、赤い帽子を飛ばしそうになっている。ペドリーニョが麦わら帽子を押さえ、無地の申請書を紙飛行機にして投げようとしている。建物の窓口には、開いた財布と、並んだ無地の入場券。カラフルな壁、電球、夕方の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/saci.webp",
+    "public/assets/chars/pedrinho.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_56",
+   "slot": 3,
+   "output": "public/assets/events/news-brazil-betting-licences.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-van-classification-settlement",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。税関の検査レーン。荷台に無地の札を二枚挿した小さな配送バンが止まり、虎の威を借る狐がその二枚を入れ替えて見せている。後ろでは虎が腕を組み、地面のタイヤの跡をじっと見ている。バンの影は虎の縞模様に伸びている。検査官の机には無地の書類とスタンプ。アスファルト、黄色い線、蛍光灯。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/tiger_fox.webp",
+    "public/assets/chars/tiger_fox_tiger.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_56",
+   "slot": 4,
+   "output": "public/assets/events/news-van-classification-settlement.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-denmark-letter-exit",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。郵便局の窓口。手紙の受付カウンターのシャッターが半分下り、小さな窓だけが開いている。赤ずきんが手紙と小包を秤に載せ、小包の箱の山を指さしている。チェシャ猫が、無地の宛名の空箱の中に手紙を入れ、にやりと笑っている。窓口の奥では、手紙の仕分け棚がからっぽで、小包の棚だけが満杯。蛍光灯、木のカウンター、床のリノリウム。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/red_hood.webp",
+    "public/assets/chars/cheshire.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_57",
+   "slot": 1,
+   "output": "public/assets/events/news-denmark-letter-exit.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-longitude-prize-timekeepers",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。十八世紀の帆船の甲板。真鍮の船用時計が樽の上に置かれ、白ウサギが赤いコートの裾を押さえて懐中時計と見比べている。乙姫が漆塗りの箱を抱え、陸の方の長い審査机を指さしている。机ではかつらをかぶった委員たちが居眠りし、書類の山と、ひっくり返った砂時計が置かれている。船のロープ、木の甲板、晴れた海。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/otohime.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_57",
+   "slot": 2,
+   "output": "public/assets/events/hist-longitude-prize-timekeepers.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-penny-post-paid-upfront",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一八四〇年風の郵便局のカウンター。切手の大きなシートが広げられ、赤ずきんが切手を一枚なめている。橋の下のトロルが、無地の料金表を貼った木の箱を抱え、受け取り人に手紙を渡す前に手のひらを差し出している。カウンターには、無地の切手が並んだシートと、硬貨を入れる小さなスリットの付いた手紙。木の棚、ガラスの窓、ガス灯の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/red_hood.webp",
+    "public/assets/chars/troll.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_57",
+   "slot": 3,
+   "output": "public/assets/events/hist-penny-post-paid-upfront.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-buttonwood-commissions",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一七九二年のニューヨーク、大きなボタンの木の下。木陰に置かれた木の机で、帽子をかぶった動物の仲買人たちが無地の協定書に羽根ペンで署名している。帽子屋が、小さな屋根瓦を一枚だけ机の上に置いて肩をすくめている。おやゆび姫が机の端に立ち、手のひらほどの小さな木陰に座っている。木漏れ日、草、白い紙。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/mad_hatter.webp",
+    "public/assets/chars/thumbelina.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_57",
+   "slot": 4,
+   "output": "public/assets/events/hist-buttonwood-commissions.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-first-supermarket-barcode",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九七四年風のスーパーのレジ。ベージュの読み取り台のガラスに、ガムの小さな箱が置かれ、赤い光の線が走っている。お菓子の家の魔女が、縞模様だけのラベルを嬉しそうに掲げ、グレーテルが買い物かごから同じガムの箱を次々と出している。棚の商品には無地の値札。天井の蛍光灯、年代物のレジ、リノリウムの床。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/candy_witch.webp",
+    "public/assets/chars/gretel.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_58",
+   "slot": 1,
+   "output": "public/assets/events/hist-first-supermarket-barcode.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-nz-inflation-target",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九〇年風の中央銀行の会議室。長い机の上に大きな折れ線グラフが広げられ、幅の狭い帯だけが色で塗られている。フクロウキャスターがマイクを向け、羽根ペンで帯を指している。アリスが、帯を引く定規と、その横で採点表に判を押す別の人物の手を、交互に見ている。机には署名済みの無地の協定書。木のパネル、緑の銀行灯、白い紙。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/npcs/owl_anchor.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_58",
+   "slot": 2,
+   "output": "public/assets/events/hist-nz-inflation-target.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-bell-divestiture-dialtone",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九八四年風の電話交換室。大きな黒電話が七つの部分に割れ、それぞれから色の違うコードが伸びている。ランプの魔人が七つの受話器を両手と腕で器用に持ち、誇らしげに笑っている。アリスが、一枚の請求書を広げ、それが七枚に折り重なっているのを数えている。壁の配線盤、真鍮のスイッチ、白い照明。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/lamp_genie.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_58",
+   "slot": 3,
+   "output": "public/assets/events/hist-bell-divestiture-dialtone.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-silver-thursday-margin",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九八〇年風の銀の倉庫。天井まで積まれた銀の延べ棒の山。小人が小さな手押し車に現金の束を載せて運び、豆の木の巨人が無地の追加証拠金の紙を広げ、虫眼鏡で現金の山を覗き込んでいる。銀の山の影が、紙の束の形に伸びている。蛍光灯、鉄の棚、冷たい青い光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/dwarf.webp",
+    "public/assets/chars/giant.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_58",
+   "slot": 4,
+   "output": "public/assets/events/hist-silver-thursday-margin.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-sterling-erm-exit",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九二年風の記者会見場。裸の王様が王冠と白いマント、赤い水玉の下着姿で、大きな為替チャートにペンで一本の線を引いている。線は紙の端を越えて、机の下へ蛇のように垂れている。フクロウキャスターがマイクを向け、線の先を指さして目を丸くしている。後ろには無地の演台と、カメラのフラッシュ。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/naked_emperor.webp",
+    "public/assets/npcs/owl_anchor.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_59",
+   "slot": 1,
+   "output": "public/assets/events/hist-sterling-erm-exit.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-barings-control-failure",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九五年風の銀行の取引室。薄暗い部屋に二つの机が並び、片方の椅子には誰も座っていない。豚の銀行家が両手に別々の判子を持ち、同じ無地の照合欄に同時に押している。アリスが虫眼鏡で二つの判影を見比べ、同じ印だと分かって首をかしげている。机の上には無地の伝票の束、緑のモニター、回転椅子。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/npcs/banker_pig.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_59",
+   "slot": 2,
+   "output": "public/assets/events/hist-barings-control-failure.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-orange-county-leverage",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九四年風の郡の会議室。ハートの女王が大きな予算書を広げ、片方のページの一行だけが太い黒帯で塗られ、もう片方の隅に米粒ほどの小さな注記がある。アリスが、その注記のページを持ち上げようとして両手で支えている。注記のページは鉄の板のように重く、机が少し傾いている。木の演台、国旗、蛍光灯。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/heart_queen.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_59",
+   "slot": 3,
+   "output": "public/assets/events/hist-orange-county-leverage.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-enron-off-book-room",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。二〇〇一年風の企業の廊下。裸の王様が、無地の札を付けた書類棚を、壁の小さな扉から部屋へ押し込んでいる。扉の内側は妙に広く、棚がどんどん奥へ消えていく。真実を言う子が、扉の下から滑り出てきた無地の請求書を拾い、王様の足元を指さしている。廊下のカーペット、白い壁、非常灯。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/naked_emperor.webp",
+    "public/assets/chars/emperor_child.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_59",
+   "slot": 4,
+   "output": "public/assets/events/hist-enron-off-book-room.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-britain-decimal-day",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九七一年風の英国の店。カウンターに旧式の大きなレジと、新しい小さなレジが並んでいる。帽子屋が無地の換算表を高く掲げ、値札を貼り替えている。一寸法師がカウンターの上で、針の刀を鞘に収め、古い硬貨の入ったケースを指さしている。店の棚には無地の値札。木の棚、タイル、昼の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/mad_hatter.webp",
+    "public/assets/chars/issun.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_60",
+   "slot": 1,
+   "output": "public/assets/events/hist-britain-decimal-day.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-euro-ledgers-before-notes",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九九年風の銀行の窓口。無地の帳簿が小さな足でカウンターの上を歩き、開いた扉の向こうへ消えていく。豚の銀行家が、ガラスケースに入った財布を差し出し、無地の配送伝票を貼っている。アリスが二つの財布を左右の手に持ち、片方には無地のタグが付いている。カウンターの向こうには三枚の無地のカレンダー。真鍮の柵、白い照明。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/npcs/banker_pig.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_60",
+   "slot": 2,
+   "output": "public/assets/events/hist-euro-ledgers-before-notes.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-aol-media-bundle",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。二〇〇〇年風の映画館のロビー。赤いカーペットがスクリーンへ続き、途中に小さな料金所のブースが置かれている。長靴をはいた猫がブースに座り、カーペットの通行料の無地の札を掲げている。人魚姫が水槽から身を乗り出し、切符を手にカーペットの先を指さしている。壁には無地のポスター。ポップコーンの機械、電球、赤いビロード。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/puss.webp",
+    "public/assets/chars/mermaid.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_60",
+   "slot": 3,
+   "output": "public/assets/events/hist-aol-media-bundle.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-iridium-early-bankruptcy",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九八年風のビルの屋上。大きな衛星電話が工事用の箱の上に置かれ、太いアンテナが夜空の衛星群を指している。かぐや姫が月を指さし、白ウサギが床まで垂れる無地の請求書の巻物を抱えて汗をかいている。屋上の手すり越しに地上の街の灯り。空には衛星がたくさん並び、地上の受話器は一つだけ。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/kaguya.webp",
+    "public/assets/chars/white_rabbit.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_60",
+   "slot": 4,
+   "output": "public/assets/events/hist-iridium-early-bankruptcy.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-betamax-time-shifting",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九八四年風の居間。木目のテレビと、上からテープを入れるビデオデッキ。人魚姫がソファに座ってリモコンを握り、無地のラベルのテープを嬉しそうに見ている。海の魔女が契約書を広げ、虫眼鏡で細かい注記を読んでいる。デッキの時計表示は点滅して空白。カーペット、カーテン、ランプの暖かい光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/mermaid.webp",
+    "public/assets/chars/sea_witch.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_61",
+   "slot": 1,
+   "output": "public/assets/events/hist-betamax-time-shifting.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-japan-jnr-split",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九八七年風の日本の駅のホーム。一本の列車が、色の違う七つの車両に分かれて並んでいる。馬方の河童が荷車に荷物を載せ、無地の帳簿を小脇に抱えてホームを歩いている。白ウサギが懐中時計と無地の時刻表を交互に見て走ってくる。線路は一本につながったまま。駅名標は無地、蒸気と電球の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/kappa_horsekeeper.webp",
+    "public/assets/chars/white_rabbit.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_61",
+   "slot": 2,
+   "output": "public/assets/events/hist-japan-jnr-split.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-singapore-road-pricing",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九八年風の都市の幹線道路。頭上に大きな料金ゲートが架かり、表示板には数字のない色の帯だけが並んでいる。橋の下のトロルが料金所のブースから切符を売り、大きなヤギが腕時計を指で叩いている。道路を走る車の窓には無地のステッカー。高層ビル、夕方の光、アスファルトの反射。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/chars/troll.webp",
+    "public/assets/chars/billy_goat_big.webp"
+   ],
+   "status": "done",
+   "sheet": "ev_61",
+   "slot": 3,
+   "output": "public/assets/events/hist-singapore-road-pricing.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "news-exchange-twenty-three-hours_v2",
+   "target": "news-exchange-twenty-three-hours",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。夜の取引所のフロア。壁の大きな時計の文字盤には数字がなく、針と目盛り線だけがあり、一時間分だけ色の違う扇形が塗られている。白ウサギが枕を抱えて受話器を耳に当て、机の上の端末を見ている。端末の画面は数字のない色の帯とグラフ線だけ。帽子屋が、その時計の下に折りたたみの簡易ベッドと小さな受付机を広げ、無地の札を立てている。奥の大きな株価ボードも、数字も文字もない色の棒と線だけ。窓の外は夜。コーヒーカップ、紙の束、緑と赤のランプ。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/events/bank-run-2023.webp",
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/mad_hatter.webp"
+   ],
+   "sheet": "ev_62",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/news-exchange-twenty-three-hours.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-orange-county-leverage_v2",
+   "target": "hist-orange-county-leverage",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九九四年風の郡の会議室。ハートの女王が、開いた大きな予算書の太い黒帯の一行を指さして得意げにしている。予算書の見開きの下端から、鎖で小さな一枚の注記ページがぶら下がり、その紙は鉄の板のように重く、机の端を下へ引っ張って机ごと傾けている。アリスがその小さな注記ページを両手で持ち上げ、重さに顔をゆがめている。女王のヒールが注記の端を隠すように踏んでいる。木の演台、国旗、蛍光灯。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/events/bank-run-2023.webp",
+    "public/assets/chars/heart_queen.webp",
+    "public/assets/chars/alice.webp"
+   ],
+   "sheet": "ev_62",
+   "slot": 2,
+   "status": "done",
+   "output": "public/assets/events/hist-orange-county-leverage.webp",
+   "generator": "codex"
+  },
+  {
+   "eventId": "hist-britain-decimal-day_v2",
+   "target": "hist-britain-decimal-day",
+   "priority": 2,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。報道写真のようにリアルな現場写真。一九七一年風の英国の店。カウンターに旧式の真鍮のレジと、新しい小さなレジが並んでいる。どちらのレジもキーは数字のない無地の色のボタンで、表示窓は空白。帽子屋が無地の換算表を高く掲げ、値札を貼り替えている。一寸法師がカウンターの上で、針の刀を鞘に収め、古い硬貨の入ったケースを指さしている。ケースの硬貨は模様も数字もない無地の金属の円盤。店の棚の値札はすべて無地。木の棚、タイル、昼の光。文字・数字・記号・ロゴ・透かしは描かない。大事な人物と物は画面の上 2/3 に置き、下 1/3 は床や机で空ける。",
+   "refs": [
+    "public/assets/events/bank-run-2023.webp",
+    "public/assets/chars/mad_hatter.webp",
+    "public/assets/chars/issun.webp"
+   ],
+   "sheet": "ev_63",
+   "slot": 1,
+   "status": "done",
+   "output": "public/assets/events/hist-britain-decimal-day.webp",
+   "generator": "codex"
   }
  ],
  "notes": {

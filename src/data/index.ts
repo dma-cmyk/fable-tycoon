@@ -9,7 +9,7 @@ import events from './events.json';
 import npcs from './npcs.json';
 import realms from './realms.json';
 import turnLines from './turnLines.json';
-import { PIPER_CONFISCATE_EVENT, PIPER_DEAL_EVENT } from '../core/piperLines';
+import { PIPER_CONFISCATE_EVENT, PIPER_DEAL_EVENT, PIPER_SPECIAL_EVENTS } from '../core/piperLines';
 import { withFactSpeech } from '../core/eventSpeech';
 
 export const GAME_DATA: GameData = {
@@ -19,7 +19,12 @@ export const GAME_DATA: GameData = {
   characters: characters as Character[],
   // 取り立て屋の示談・没収イベントはコード定義（抽選対象外）なので、抽選用の events.json には置かない。
   // factSpeech（読み上げ版の事実）は events.json ではなく src/core/eventSpeech.ts の表から付ける。
-  events: [...(events as GameEventDef[]).map(withFactSpeech), PIPER_DEAL_EVENT, PIPER_CONFISCATE_EVENT],
+  events: [
+    ...(events as GameEventDef[]).map(withFactSpeech),
+    PIPER_DEAL_EVENT,
+    PIPER_CONFISCATE_EVENT,
+    ...PIPER_SPECIAL_EVENTS,
+  ],
   cards: cards as CardDef[],
   npcs: npcs as NpcDef[],
   emotes: emotes as unknown as EmoteDef[],

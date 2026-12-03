@@ -50,10 +50,16 @@ def cmd_sheets() -> None:
         refs = [ea.style_ref(data, "chibi")]
         for level in ("piper1", "piper2", "piper3"):
             refs.append(f"public/assets/npcs/{level}.webp")
-        legend = []
-        legend.append(f"参照画像 1 = {data['legend']['1']}")
-        for index in range(2, len(refs) + 1):
-            legend.append(f"参照画像 {index} = {data['legend'][str(index)]}")
+        for row in sheet_rows:
+            for path in row.get("refs", []):
+                if path not in refs:
+                    refs.append(path)
+        legend = [f"参照画像 1 = {data['legend']['1']}"]
+        for index, path in enumerate(refs[1:], start=2):
+            if index <= 4:
+                legend.append(f"参照画像 {index} = {data['legend'][str(index)]}")
+            else:
+                legend.append(f"参照画像 {index} = {ea.char_name(path)}（このキャラクターはこの見た目のまま描く）。")
         panels = []
         for row in sheet_rows:
             ref_no = {path: index for index, path in enumerate(refs, start=1)}
@@ -88,9 +94,11 @@ def _save(panel: Image.Image, dst: Path) -> None:
     print(f"WARN {dst.name} is still {dst.stat().st_size // 1024} KB")
 
 
-def cmd_cut(only: list[str]) -> None:
+def cmd_cut(only: list[str], out_dir: Path | None = None) -> None:
     data = load()
     rows = data["rows"]
+    out = out_dir or OUT
+    mark_done = out_dir is None
     cut = 0
     for sheet_id in sorted({r["sheet"] for r in rows}):
         if only and sheet_id not in set(only):
@@ -108,11 +116,12 @@ def cmd_cut(only: list[str]) -> None:
             4: (x, y, img.size[0], img.size[1]),
         }
         for row in sorted([r for r in rows if r["sheet"] == sheet_id], key=lambda r: r["slot"]):
-            dst = OUT / f"{row['eventId']}.webp"
+            dst = out / f"{row['eventId']}.webp"
             _save(ea.trim_borders(img.crop(boxes[row["slot"]])), dst)
-            row["status"] = "done"
-            row["output"] = str(dst.relative_to(ROOT))
-            row.setdefault("generator", "codex")
+            if mark_done:
+                row["status"] = "done"
+                row["output"] = str(dst.relative_to(ROOT))
+                row.setdefault("generator", "codex")
             cut += 1
             print(f"cut {row['eventId']} <- {sheet_id} slot {row['slot']}")
     save(data)
@@ -154,7 +163,12 @@ if __name__ == "__main__":
     if command == "sheets":
         cmd_sheets()
     elif command == "cut":
-        cmd_cut(rest)
+        out_dir = None
+        if "--out" in rest:
+            i = rest.index("--out")
+            out_dir = ROOT / rest[i + 1]
+            del rest[i:i + 2]
+        cmd_cut(rest, out_dir=out_dir)
     elif command == "contact":
         cmd_contact()
     elif command == "status":

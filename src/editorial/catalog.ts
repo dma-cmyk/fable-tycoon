@@ -4,6 +4,7 @@
 import { GAME_DATA } from '../data/index';
 import type { City, GameEventDef, RealmId } from '../core/types';
 import { REALMS } from '../core/realm';
+import { PIPER_ARTICLE_HINTS } from '../core/piperLines';
 
 export type ArticleKind = 'news' | 'history' | 'fable' | 'special';
 
@@ -21,8 +22,8 @@ const KIND_LABEL: Record<ArticleKind, string> = {
 };
 
 export function articleKindOf(event: GameEventDef): ArticleKind {
-  // 示談・没収はコード定義（抽選対象外）。要求どおり「特報2」として数える。
-  if (event.weight === 0 || event.id === 'piper_deal' || event.id === 'piper_confiscate') return 'special';
+  // 取り立て屋の示談・没収・号外（特報）はコード定義で、通常抽選には出ない。
+  if (event.weight === 0) return 'special';
   return event.kind === 'history' ? 'history' : event.kind === 'fable' ? 'fable' : 'news';
 }
 
@@ -38,7 +39,7 @@ export const ARTICLES: ArticleEntry[] = GAME_DATA.events.map((event) => ({
 
 export const ARTICLES_BY_ID = new Map(ARTICLES.map((entry) => [entry.id, entry]));
 
-/** 抽選記事216（ニュース71・歴史53・寓話92）＋特報2。 */
+/** 抽選記事（ニュース・歴史・寓話）＋コード定義の特報。件数はデータから数える。 */
 export const ARTICLE_COUNTS = {
   total: ARTICLES.length,
   draw: ARTICLES.filter((entry) => entry.kind !== 'special').length,
@@ -48,7 +49,9 @@ export const ARTICLE_COUNTS = {
 /** 取得前に見せるヒント。見出し・画像・選択肢は出さない。 */
 export function articleHint(event: GameEventDef): string {
   const kind = articleKindOf(event);
-  if (kind === 'special') return '取り立て屋のいたずらから生まれる特報。通常の抽選には出ません。';
+  if (kind === 'special') {
+    return PIPER_ARTICLE_HINTS[event.id] ?? '取り立て屋のいたずらから生まれる特報。通常の抽選には出ません。';
+  }
   const parts: string[] = [];
   if (event.monthly) parts.push('毎月発刊の月替わり記事');
   else if (event.months?.length) {

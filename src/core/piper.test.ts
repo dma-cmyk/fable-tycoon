@@ -197,7 +197,8 @@ describe('キングの災害', () => {
       const plain = run(false);
       const shielded = run(true);
       // 護符は乱数列を消費しない。地獄送りだけは護符で完全に防ぐので種類が変わる。
-      if (plain.kind === 'hell_ride') continue;
+      // 号外（P03〜P07）が開いた seed は通常災害の比較対象にしない（護符で号外は開かない）。
+      if (plain.kind === '' || plain.kind === 'hell_ride') continue;
       expect(shielded.kind).toBe(plain.kind);
       if (plain.amount <= 0.5) continue;
       compared += 1;
@@ -284,13 +285,14 @@ describe('気まぐれな善行', () => {
       state.rng = seed;
       const fx: Fx[] = [];
       runPiperTurnStart(data, state, fx);
+      // 物件の善行は号外（看板付きの店）に置き換わる。どちらの経路でも 1 件だけ手に入る。
       const gift = giftFx(fx);
-      if (!gift || gift.title !== PIPER_GIFTS[1].title) continue;
+      const boughtHere = fx.some((f) => f.t === 'buy' && f.playerId === 0);
+      if (!boughtHere) continue;
       bought += 1;
       const owned = Object.entries(state.owner).filter(([, id]) => id === 0).map(([id]) => id);
       expect(owned.length).toBe(1);
-      expect(fx.some((f) => f.t === 'buy' && f.playerId === 0)).toBe(true);
-      expect(gift.amount).toBeGreaterThan(0);
+      if (gift) expect(gift.amount).toBeGreaterThan(0);
     }
     expect(bought).toBeGreaterThan(5);
   });
@@ -332,7 +334,7 @@ describe('「1回休み」の示談（人間の手番）', () => {
       state.rng = seed;
       const fx: Fx[] = [];
       runPiperTurnStart(data, state, fx);
-      if (state.phase.t === 'event') return state;
+      if (state.phase.t === 'event' && state.phase.eventId === PIPER_DEAL_EVENT_ID) return state;
     }
     return null;
   }
@@ -398,7 +400,7 @@ describe('「1回休み」の示談（人間の手番）', () => {
       state.rng = seed;
       const fx: Fx[] = [];
       const outcome = runPiperTurnStart(data, state, fx);
-      if (fx.some((f) => f.t === 'event_open')) {
+      if (fx.some((f) => f.t === 'event_open' && f.eventId === PIPER_DEAL_EVENT_ID)) {
         throw new Error('CPU に示談イベントが出た');
       }
       if (outcome === 'skip') skips += 1;

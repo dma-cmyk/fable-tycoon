@@ -17,16 +17,17 @@ describe('board version', () => {
 
   it('pins literal published keys (not only the revision constants)', () => {
     const hash = BOARD_VERSION.split('-c')[0];
-    expect(BOARD_VERSION).toBe(`${hash}-c1-y1-r2-e1`);
+    expect(BOARD_VERSION).toBe(`${hash}-c1-y1-r2-e2`);
     // 実在した旧キーはそのまま読み込める。未公開の次版は拒否する。
+    expect(isMigratableBoardVersion(`${hash}-c1-y1-r2-e1`)).toBe(true);
     expect(isMigratableBoardVersion(`${hash}-c1-y1-r2`)).toBe(true);
     expect(isMigratableBoardVersion(`${hash}-c1-y1-r1`)).toBe(true);
     expect(isMigratableBoardVersion(`${hash}-c1-y1`)).toBe(true);
     expect(isMigratableBoardVersion(`${hash}-c1`)).toBe(true);
     expect(isMigratableBoardVersion(hash)).toBe(true);
-    expect(isMigratableBoardVersion(`${hash}-c1-y1-r2-e2`)).toBe(false);
-    expect(isMigratableBoardVersion(`${hash}-c1-y1-r3-e1`)).toBe(false);
-    expect(isMigratableBoardVersion(`${hash}-c2-y1-r2-e1`)).toBe(false);
+    expect(isMigratableBoardVersion(`${hash}-c1-y1-r2-e3`)).toBe(false);
+    expect(isMigratableBoardVersion(`${hash}-c1-y1-r3-e2`)).toBe(false);
+    expect(isMigratableBoardVersion(`${hash}-c2-y1-r2-e2`)).toBe(false);
   });
 
   it('allows exactly the published same-board keys for local save migration', () => {
@@ -36,12 +37,13 @@ describe('board version', () => {
     const withoutYearFacts = withoutRoster.replace(/-y\d+$/, '');
     const withoutCardRules = withoutYearFacts.replace(/-c\d+$/, '');
     expect(isMigratableBoardVersion(withoutEvents)).toBe(true);
+    expect(isMigratableBoardVersion(`${withoutEvents}-e1`)).toBe(true);
     expect(isMigratableBoardVersion(previousRoster)).toBe(true);
     expect(isMigratableBoardVersion(withoutRoster)).toBe(true);
     expect(isMigratableBoardVersion(withoutYearFacts)).toBe(true);
     expect(isMigratableBoardVersion(withoutCardRules)).toBe(true);
     expect(isMigratableBoardVersion(BOARD_VERSION)).toBe(false);
-    expect(isMigratableBoardVersion(`${withoutEvents}-e2`)).toBe(false);
+    expect(isMigratableBoardVersion(`${withoutEvents}-e3`)).toBe(false);
     expect(isMigratableBoardVersion('b-deadbeef-c1-y1-r1')).toBe(false);
   });
 });
