@@ -84,8 +84,10 @@ function collectDataTexts(): { voiceKey: string; text: string; from: string }[] 
   }
 
   for (const [advisorId, lines] of Object.entries(sellAdviceData.lines)) {
-    for (const [reason, text] of Object.entries(lines)) {
-      add(`char:${advisorId}`, text, `sellAdvice.${advisorId}.${reason}`);
+    for (const [reason, set] of Object.entries(lines)) {
+      // 分類 → 場面 → 台詞。並行作業中の旧「分類 → 台詞」も読めるように 1 段だけほぐす。
+      const texts = typeof set === 'string' ? [set] : Object.values(set as Record<string, string>);
+      for (const text of texts) add(`char:${advisorId}`, text, `sellAdvice.${advisorId}.${reason}`);
     }
   }
 

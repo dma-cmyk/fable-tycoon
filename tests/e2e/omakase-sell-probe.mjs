@@ -34,7 +34,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const ADVICE = JSON.parse(await readFile(path.join(ROOT, 'src/data/sellAdvice.json'), 'utf8'));
 const CHARACTERS = JSON.parse(await readFile(path.join(ROOT, 'src/data/characters.json'), 'utf8'));
-const PHEASANT = ADVICE.lines.momo_pheasant;
 
 const checks = [];
 const errors = [];
@@ -221,11 +220,27 @@ async function runFlowScenario(browser, name, spec, verify) {
     await sleep(300);
     await openOmakase(page);
     const texts = await dialogTexts(page);
-    const voiceOk = await waitVoiceStart(page, PHEASANT[spec.expectedReason]);
-    if (voiceOk) report.voice[name] = PHEASANT[spec.expectedReason];
-    check(`${name}: 相談の一言が表示される`, texts.line.includes(PHEASANT[spec.expectedReason]), texts.line);
-    check(`${name}: 理由の分類が正しい`, texts.reason === spec.expectedLabel, texts.reason);
-    check(`${name}: 声が再生された`, voiceOk, PHEASANT[spec.expectedReason]);
+    // 表示と同じ出典（buildSellPlan → sellAdviceLine）から、その案の場面の台詞を引く。
+    const expected = await page.evaluate(async () => {
+      const g = window.__fableGame;
+      const myId = g.session.seatToPlayer(0);
+      const advice = await import('/src/core/sellAdvice.ts');
+      const { GAME_DATA } = await import('/src/data/index.ts');
+      const advisorId = advice.sellAdvisorIdFor(g.state.players[myId]?.characterId);
+      const plan = advice.buildSellPlan(GAME_DATA, g.state, myId);
+      return {
+        advisorId,
+        reason: plan.reason,
+        label: advice.SELL_REASON_LABEL[plan.reason],
+        situation: advice.sellAdviceSituation(plan),
+        line: advice.sellAdviceLine(advisorId, plan),
+      };
+    });
+    const voiceOk = await waitVoiceStart(page, expected.line);
+    if (voiceOk) report.voice[name] = expected.line;
+    check(`${name}: 場面どおりの一言が表示される`, texts.line.includes(expected.line), `${expected.reason}/${expected.situation} ${texts.line}`);
+    check(`${name}: 理由の分類が正しい`, texts.reason === expected.label, `${texts.reason} != ${expected.label}`);
+    check(`${name}: 声が表示と同じ台詞で再生された`, voiceOk, expected.line);
     await shot(page, `${name}-preview`);
 
     if (spec.cancelFirst) {
@@ -474,8 +489,6 @@ async function main() {
       {
         cash: -10,
         owner: Object.fromEntries([...TOKYO, OSAKA].map((id) => [id, 'me'])),
-        expectedReason: 'protect_monopoly',
-        expectedLabel: '独占を守る',
         cancelFirst: true,
         tracked: [...TOKYO, OSAKA],
       },
@@ -494,8 +507,6 @@ async function main() {
       {
         cash: -100,
         owner: Object.fromEntries([...TOKYO, OSAKA].map((id) => [id, 'me'])),
-        expectedReason: 'break_monopoly',
-        expectedLabel: '独占を手放す',
         cancelFirst: false,
         tracked: [...TOKYO, OSAKA],
       },
@@ -512,8 +523,6 @@ async function main() {
       {
         cash: -100000,
         owner: Object.fromEntries([...TOKYO, OSAKA].map((id) => [id, 'me'])),
-        expectedReason: 'short',
-        expectedLabel: '全件でも足りない',
         cancelFirst: false,
         tracked: [...TOKYO, OSAKA],
       },

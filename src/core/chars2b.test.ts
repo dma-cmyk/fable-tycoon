@@ -8,7 +8,8 @@ import { ownedProperties, yearScale } from './economy';
 import { canUseSkill, skillFor } from './skills';
 import { ENDING_TALK } from './endingTalk';
 import { INTERVIEW_SITUATIONS, YEAR_END_INTERVIEW } from './yearEndInterview';
-import { sellAdvisorIdFor, sellAdviceLine, SELL_REASON_LABEL } from './sellAdvice';
+import { sellAdvisorIdFor } from './sellAdvice';
+import { expectSellAdviceComplete } from './sellAdviceTestSupport';
 import { ERRAND_TITLES } from './errand';
 import { errandNarration } from '../audio/narration';
 import type { GameConfig, GameState } from './types';
@@ -131,10 +132,8 @@ describe('後半11人: 定義と台詞の契約', () => {
       // 相談: 本人→既存役、既存役→本人 の両方向。
       expect(sellAdvisorIdFor(id), id).toBe(PARTNER[id]);
       expect(sellAdvisorIdFor(PARTNER[id]), id).toBe(id);
-      for (const reason of Object.keys(SELL_REASON_LABEL)) {
-        expect(sellAdviceLine(id, reason as keyof typeof SELL_REASON_LABEL), `${id}/${reason}`).toBeTruthy();
-        expect(sellAdviceLine(PARTNER[id], reason as keyof typeof SELL_REASON_LABEL), `${id}/${reason}`).toBeTruthy();
-      }
+      expectSellAdviceComplete(id);
+      expectSellAdviceComplete(PARTNER[id]);
     }
   });
 

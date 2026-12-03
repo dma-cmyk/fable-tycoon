@@ -703,8 +703,15 @@ if (data['characters.json'] !== undefined) {
 }
 
 // ---------------------------------------------------------------- sellAdvice
-// おまかせ売却の相談役と 4 分類の固定台詞。声は相談役の char:<id> で生成する。
-const SELL_REASONS = ['protect_monopoly', 'break_monopoly', 'normal', 'short'];
+// おまかせ売却の相談役と、売り方の場面ごとの台詞。声は相談役の char:<id> で生成する。
+// 場面のキーは src/core/sellAdvice.ts の SELL_ADVICE_SITUATIONS と同じ並び。
+const SELL_SITUATIONS = {
+  protect_monopoly: ['ample', 'one', 'many'],
+  break_monopoly: ['ample', 'one_city', 'many_cities'],
+  normal: ['ample', 'one', 'many'],
+  short: ['near', 'far'],
+};
+const SELL_REASONS = Object.keys(SELL_SITUATIONS);
 if (data['sellAdvice.json'] !== undefined) {
   const advice = data['sellAdvice.json'];
   if (!isObj(advice)) {
@@ -713,7 +720,7 @@ if (data['sellAdvice.json'] !== undefined) {
     const pairs = isObj(advice.pairs) ? advice.pairs : null;
     const lines = isObj(advice.lines) ? advice.lines : null;
     if (!pairs) err('sellAdvice.pairs', 'must be an object of characterId → advisorId');
-    if (!lines) err('sellAdvice.lines', 'must be an object of advisorId → 4 lines');
+    if (!lines) err('sellAdvice.lines', 'must be an object of advisorId → situations');
     const advisors = new Set();
     if (pairs) {
       for (const [characterId, advisorId] of Object.entries(pairs)) {
@@ -731,15 +738,33 @@ if (data['sellAdvice.json'] !== undefined) {
       for (const [advisorId, set] of Object.entries(lines)) {
         if (!charIds.has(advisorId)) err(`sellAdvice.lines.${advisorId}`, `unknown advisor id "${advisorId}"`);
         if (!isObj(set)) {
-          err(`sellAdvice.lines.${advisorId}`, 'must be an object of 4 lines');
+          err(`sellAdvice.lines.${advisorId}`, 'must be an object of reasons → situations');
           continue;
         }
         for (const reason of SELL_REASONS) {
           const p = `sellAdvice.lines.${advisorId}.${reason}`;
-          if (!isStr(set[reason])) err(p, 'must be a non-empty string');
-          else {
-            if (/[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/.test(set[reason])) err(p, 'must not contain latin letters or digits (voiced)');
-            if ([...set[reason]].length > 48) err(p, 'must be at most 48 characters (voiced)');
+          const situations = SELL_SITUATIONS[reason];
+          const group = set[reason];
+          if (typeof group === 'string') {
+            err(p, `legacy single line; split it into ${situations.join(' / ')}`);
+            continue;
+          }
+          if (!isObj(group)) {
+            err(p, `must be an object of ${situations.join(' / ')}`);
+            continue;
+          }
+          for (const situation of situations) {
+            const q = `${p}.${situation}`;
+            const text = group[situation];
+            if (!isStr(text)) {
+              err(q, 'must be a non-empty string');
+              continue;
+            }
+            if (/[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/.test(text)) err(q, 'must not contain latin letters or digits (voiced)');
+            if ([...text].length > 48) err(q, 'must be at most 48 characters (voiced)');
+          }
+          for (const key of Object.keys(group)) {
+            if (!situations.includes(key)) err(`${p}.${key}`, 'unknown situation');
           }
         }
         for (const key of Object.keys(set)) {

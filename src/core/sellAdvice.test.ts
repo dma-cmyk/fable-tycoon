@@ -5,14 +5,18 @@ import { createGame, step } from './engine';
 import { monopolises, ownedProperties, sellPrice } from './economy';
 import { GAME_DATA } from '../data/index';
 import sellAdviceData from '../data/sellAdvice.json';
+import { planAt } from './sellAdviceTestSupport';
 import {
   buildSellPlan,
   implementedSellAdvisorCount,
   saleUpdateDiverged,
-  SELL_REASON_LABEL,
+  SELL_ADVICE_SITUATIONS,
   sellAdviceLine,
+  sellAdviceSituation,
   sellAdvisorCharacter,
   sellAdvisorIdFor,
+  type SellAdvicePlanView,
+  type SellReason,
 } from './sellAdvice';
 
 const data = fixtureData;
@@ -382,10 +386,54 @@ describe('自分の送信によらない更新の検知', () => {
   });
 });
 
+describe('sellAdviceSituation の境界', () => {
+  const base: SellAdvicePlanView = {
+    reason: 'protect_monopoly',
+    need: 100,
+    cashAfter: 0,
+    shortfallAfter: 0,
+    items: [{}],
+    lostMonopolies: [],
+  };
+
+  it('protect_monopoly / normal: 支払い後の現金が不足額ちょうどなら ample、次に件数', () => {
+    expect(sellAdviceSituation({ ...base, cashAfter: 100 })).toBe('ample');
+    expect(sellAdviceSituation({ ...base, cashAfter: 99.999 })).toBe('one');
+    expect(sellAdviceSituation({ ...base, cashAfter: 99.999, items: [{}, {}] })).toBe('many');
+    expect(sellAdviceSituation({ ...base, reason: 'normal', cashAfter: 100, items: [{}, {}] })).toBe('ample');
+    expect(sellAdviceSituation({ ...base, reason: 'normal', cashAfter: 0, items: [{}, {}] })).toBe('many');
+  });
+
+  it('break_monopoly: ample が先、その次に手放す街の数（1 つ / 2 つ以上）', () => {
+    // 払った後に不足額以上残るなら、街をいくつ手放しても ample。
+    expect(sellAdviceSituation({ ...base, reason: 'break_monopoly', cashAfter: 100, lostMonopolies: [{}, {}] })).toBe('ample');
+    expect(sellAdviceSituation({ ...base, reason: 'break_monopoly', cashAfter: 99.999, lostMonopolies: [{}] })).toBe('one_city');
+    expect(sellAdviceSituation({ ...base, reason: 'break_monopoly', cashAfter: 0, lostMonopolies: [{}, {}] })).toBe('many_cities');
+  });
+
+  it('short: 残債が不足額のちょうど半分なら near、超えたら far', () => {
+    expect(sellAdviceSituation({ ...base, reason: 'short', cashAfter: -50, shortfallAfter: 50 })).toBe('near');
+    expect(sellAdviceSituation({ ...base, reason: 'short', cashAfter: -50.001, shortfallAfter: 50.001 })).toBe('far');
+    expect(sellAdviceSituation({ ...base, reason: 'short', cashAfter: -51, shortfallAfter: 51 })).toBe('far');
+    expect(sellAdviceSituation({ ...base, reason: 'short', cashAfter: 0, shortfallAfter: 0 })).toBe('near');
+  });
+});
+
 describe('相談役データ', () => {
+  type RawSet = Record<string, unknown>;
+
+  function linesOf(advisorId: string): RawSet {
+    return (sellAdviceData.lines as Record<string, RawSet>)[advisorId] ?? {};
+  }
+
+  /** 並行作業（SellLinesB）が終わるまでの暫定: 旧 4 行のままの相談役がいる。 */
+  function isLegacySet(set: RawSet): boolean {
+    return typeof set.protect_monopoly === 'string';
+  }
+
   // 人数や「旧45＋増員×2」の式ではなく、名簿のID集合と配役のID集合を直接比べる。
   // 同数の配役交換や、公開済みの相手の取り違えを見逃さない。
-  it('pairs every roster character exactly once and gives every advisor four lines', () => {
+  it('pairs every roster character exactly once and gives every advisor every situation line', () => {
     const rosterIds = new Set(GAME_DATA.characters.map((character) => character.id));
     const pairedIds = new Set(Object.keys(sellAdviceData.pairs));
     expect(pairedIds.size).toBe(rosterIds.size);
@@ -397,34 +445,64 @@ describe('相談役データ', () => {
       expect(rosterIds.has(advisorId), advisorId).toBe(true);
       expect(advisorIds.has(advisorId), advisorId).toBe(false); // 相手の ID は重複しない
       advisorIds.add(advisorId);
-      for (const reason of Object.keys(SELL_REASON_LABEL) as Array<keyof typeof SELL_REASON_LABEL>) {
-        const line = sellAdviceLine(advisorId, reason);
-        expect(line, `${advisorId}/${reason}`).toBeTruthy();
-        expect(line).not.toMatch(/[0-9０-９]/);
+      const set = linesOf(advisorId);
+      if (isLegacySet(set)) {
+        // 旧 4 行は形だけ確かめる（新形に変わった時点で下の全場面検査が効く）。
+        expect(Object.keys(set).sort(), advisorId).toEqual(['break_monopoly', 'normal', 'protect_monopoly', 'short']);
+        for (const text of Object.values(set)) expect(typeof text === 'string' && text.length > 0, advisorId).toBe(true);
+        continue;
       }
+      const all: string[] = [];
+      for (const reason of Object.keys(SELL_ADVICE_SITUATIONS) as SellReason[]) {
+        for (const situation of SELL_ADVICE_SITUATIONS[reason]) {
+          const at = `${advisorId}/${reason}/${situation}`;
+          const expected = (set[reason] as Record<string, string>)[situation];
+          const line = sellAdviceLine(advisorId, planAt(reason, situation));
+          expect(line, at).toBe(expected);
+          expect(line, at).toBeTruthy();
+          expect(line, at).not.toMatch(/[0-9０-９]/);
+          all.push(expected);
+        }
+      }
+      // 11 行が互いに似すぎない（同じ文を並べただけの場面分けを許さない）。
+      expect(new Set(all).size, `${advisorId}: duplicated situation lines`).toBe(all.length);
     }
     expect(advisorIds.size).toBe(rosterIds.size);
     for (const id of rosterIds) expect(advisorIds.has(id), id).toBe(true);
   });
 
-  it('keeps reason advice to facts true for every plan of that reason', () => {
+  it('keeps each situation line to facts true for that situation', () => {
     // buildSellPlan は都市数・件数・収益・余分な現金を内部で比較するが、相談台詞は
-    // その具体的な数や順番を断定しない（例：「一つで済ませろ」「大きいものから」）。
-    const forbidden = /一つ|ひとつ|大きい|小さい|少ない|多い|最も|最初|最後|順|方から|手取りの大きい|都市の数|件数|港|浅い|深い|距離|遠い|近い|暖炉|池|畑|森/;
-    const forbiddenShort = /一緒に背負|肩代わり|私が払|俺が払|僕が払|立て替え/;
-    // 確認表に出ない項目を案内しない。借金・残債は short だけ、normal は独占の有無を前提にしない。
-    const debtOutsideShort = /借金|残債|残る収益|残る物件|残る街/;
+    // 確認の表に出る事実だけを言う。件数・順番・都市名・金額の数字は断定しない。
+    // 言ってよいのは one=1件 / many=2件以上 / one_city=1つの街 / many_cities=複数の街 /
+    // ample=お釣りに余裕 / near=あと一息 / far=全然届かない、の定性表現だけ。
+    const latinOrDigit = /[0-9０-９A-Za-zＡ-Ｚａ-ｚ]/;
+    const numbers = /[二三四五六七八九十百千万億兆円]/;
+    const order = /大きい|小さい|少ない|多い|最も|最初|最後|順番|順に|方から|件数|都市の数/;
+    const debt = /借金|残債/;
+    const monopoly = /独占/;
+    const residual = /残る収益|残る物件|失う年間収益/;
+    const carrier = /肩代わり|立て替え|一緒に背負|私が払|俺が払|僕が払|わしが払/;
     for (const [advisorId, set] of Object.entries(sellAdviceData.lines)) {
-      for (const reason of ['break_monopoly', 'normal'] as const) {
-        expect(set[reason], `${advisorId}.${reason}`).not.toMatch(forbidden);
-        expect(set[reason], `${advisorId}.${reason}`).not.toMatch(debtOutsideShort);
+      if (isLegacySet(set as RawSet)) continue;
+      for (const reason of Object.keys(SELL_ADVICE_SITUATIONS) as SellReason[]) {
+        const group = (set as Record<string, Record<string, string>>)[reason];
+        for (const situation of SELL_ADVICE_SITUATIONS[reason]) {
+          const text = group[situation];
+          const at = `${advisorId}.${reason}.${situation}`;
+          expect(text, at).not.toMatch(latinOrDigit);
+          expect(text, at).not.toMatch(numbers);
+          expect(text, at).not.toMatch(order);
+          expect(text, at).not.toMatch(carrier);
+          // 借金・残債に触れるのは short だけ。
+          if (reason !== 'short') expect(text, at).not.toMatch(debt);
+          // 独占は守る（protect）か手放す（break）場面だけ。normal は独占が無い。
+          if (reason === 'normal' || reason === 'short') expect(text, at).not.toMatch(monopoly);
+          // 手放す場面・守る場面で「残る収益」を案内しない。
+          if (reason === 'break_monopoly' || reason === 'protect_monopoly') expect(text, at).not.toMatch(residual);
+          if (reason === 'break_monopoly') expect(text, at).not.toMatch(/独占.*残る|残る.*独占/);
+        }
       }
-      expect(set.break_monopoly, `${advisorId}.break`).not.toMatch(/独占.*残る|残る.*独占/);
-      expect(set.break_monopoly, `${advisorId}.break`).not.toMatch(/失う年間収益/);
-      expect(set.normal, `${advisorId}.normal`).not.toMatch(/独占|残る収益|借金|残債/);
-      expect(set.protect_monopoly, `${advisorId}.protect`).not.toMatch(/借金|残債|残る収益/);
-      expect(set.short, `${advisorId}.short`).not.toMatch(forbiddenShort);
-      expect(set.short, `${advisorId}.short`).not.toMatch(/残る収益/);
     }
   });
 

@@ -9,7 +9,8 @@ import { yearScale } from './economy';
 import { canUseSkill, skillFor } from './skills';
 import { ENDING_TALK } from './endingTalk';
 import { INTERVIEW_SITUATIONS, YEAR_END_INTERVIEW } from './yearEndInterview';
-import { sellAdvisorIdFor, sellAdviceLine, SELL_REASON_LABEL } from './sellAdvice';
+import { sellAdvisorIdFor } from './sellAdvice';
+import { expectSellAdviceComplete } from './sellAdviceTestSupport';
 import { ERRAND_TITLES } from './errand';
 import { errandNarration } from '../audio/narration';
 import type { GameConfig, GameState } from './types';
@@ -145,9 +146,7 @@ describe('前半12人: 定義と台詞の契約', () => {
       expect(unique?.targeted, `${id}.unique.targeted`).toBe(false);
       expect(ERRAND_TITLES[id], `${id}.errand`).toBeTruthy();
       expect(errandNarration(id), `${id}.errandNarration`).toBeTruthy();
-      for (const reason of Object.keys(SELL_REASON_LABEL) as Array<keyof typeof SELL_REASON_LABEL>) {
-        expect(sellAdviceLine(id, reason), `${id}.sell.${reason}`).toBeTruthy();
-      }
+      expectSellAdviceComplete(id);
     }
   });
 

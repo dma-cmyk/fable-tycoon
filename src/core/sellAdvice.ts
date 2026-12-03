@@ -28,6 +28,59 @@ export const SELL_REASON_LABEL: Record<SellReason, string> = {
   short: '全件でも足りない',
 };
 
+/**
+ * 4 分類の中の細かい場面。相談役の台詞はこの単位で書き分ける（報告 177b）。
+ * 確認の表に出る事実（支払い後の現金・独占の去就・失う年間収益・残る借金）だけで
+ * どの案にも嘘にならない言い方をするため、件数や都市の数ではなくこの場面で分ける。
+ */
+export type SellAdviceSituation =
+  | 'ample'
+  | 'one'
+  | 'many'
+  | 'one_city'
+  | 'many_cities'
+  | 'near'
+  | 'far';
+
+/** 分類ごとに使う場面。台本はこのキーをすべて持つ（検証・声の収集と共有）。 */
+export const SELL_ADVICE_SITUATIONS: Record<SellReason, readonly SellAdviceSituation[]> = {
+  protect_monopoly: ['ample', 'one', 'many'],
+  break_monopoly: ['ample', 'one_city', 'many_cities'],
+  normal: ['ample', 'one', 'many'],
+  short: ['near', 'far'],
+};
+
+/** 場面を決めるのに読む計画の一部。売却案の本体からも、試験の合成計画からも渡せる。 */
+export interface SellAdvicePlanView {
+  reason: SellReason;
+  /** 足りない額（= 支払い前に必要な現金）。 */
+  need: number;
+  /** 売った後の現金。負なら shortfallAfter が残債になる。 */
+  cashAfter: number;
+  /** 支払っても残る借金。 */
+  shortfallAfter: number;
+  items: readonly unknown[];
+  lostMonopolies: readonly unknown[];
+}
+
+/**
+ * その案の場面。上から順に最初に当てはまるものを返す。
+ *   - short: 残債が不足額の半分以下なら near、それ以外は far。
+ *   - break_monopoly: 払っても不足額以上残るなら ample、手放す街が 1 つなら one_city、
+ *     2 つ以上なら many_cities。
+ *   - protect_monopoly / normal: 同じく ample、売るのが 1 件なら one、2 件以上なら many。
+ */
+export function sellAdviceSituation(plan: SellAdvicePlanView): SellAdviceSituation {
+  if (plan.reason === 'short') {
+    return plan.shortfallAfter <= plan.need / 2 ? 'near' : 'far';
+  }
+  if (plan.cashAfter >= plan.need) return 'ample';
+  if (plan.reason === 'break_monopoly') {
+    return plan.lostMonopolies.length === 1 ? 'one_city' : 'many_cities';
+  }
+  return plan.items.length === 1 ? 'one' : 'many';
+}
+
 export interface SellPlanItem {
   propertyId: string;
   cityId: string;
@@ -113,10 +166,10 @@ export function saleUpdateDiverged(
 
 /** 相談役の台本。表示文と音声キーを同じ 1 か所から出す。 */
 export interface SellAdviceLines {
-  protect_monopoly: string;
-  break_monopoly: string;
-  normal: string;
-  short: string;
+  protect_monopoly: { ample: string; one: string; many: string };
+  break_monopoly: { ample: string; one_city: string; many_cities: string };
+  normal: { ample: string; one: string; many: string };
+  short: { near: string; far: string };
 }
 
 interface SellAdviceData {
@@ -124,7 +177,9 @@ interface SellAdviceData {
   lines: Record<string, SellAdviceLines>;
 }
 
-const ADVICE = sellAdviceData as SellAdviceData;
+// 並行作業（SellLinesB）が終わるまでは旧 4 行の相談役が混じるので、JSON の推論型とは
+// 一度 unknown を挟んで合わせる。全員が場面別になったら `as SellAdviceData` でよい。
+const ADVICE = sellAdviceData as unknown as SellAdviceData;
 
 /** そのキャラクターの相談役 ID（未配役は null）。 */
 export function sellAdvisorIdFor(characterId: string | undefined): string | null {
@@ -133,10 +188,17 @@ export function sellAdvisorIdFor(characterId: string | undefined): string | null
   return advisorId && ADVICE.lines[advisorId] ? advisorId : null;
 }
 
-/** 相談役の一言（4 分類）。未収録なら null。 */
-export function sellAdviceLine(advisorId: string | null | undefined, reason: SellReason): string | null {
+/** 相談役の一言。売却案の分類と場面に合う 1 行を返す（未収録なら null）。 */
+export function sellAdviceLine(
+  advisorId: string | null | undefined,
+  plan: SellAdvicePlanView,
+): string | null {
   if (!advisorId) return null;
-  return ADVICE.lines[advisorId]?.[reason] ?? null;
+  const set = ADVICE.lines[advisorId];
+  if (!set) return null;
+  const situation = sellAdviceSituation(plan);
+  const group = set[plan.reason] as Partial<Record<SellAdviceSituation, string>> | undefined;
+  return group?.[situation] ?? null;
 }
 
 /** 既に相談相手がいるキャラクターの人数。未配役のお知らせに使う。 */

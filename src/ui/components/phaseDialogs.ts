@@ -920,7 +920,7 @@ export function openSellDialog(options: SellOptions): ModalHandle | null {
           on: {
             click: () => {
               const plan = buildSellPlan(GAME_DATA, options.state, player.id);
-              const advice = sellAdviceLine(advisor.id, plan.reason);
+              const advice = sellAdviceLine(advisor.id, plan);
               if (plan.items.length === 0 || !advice) return;
               const confirmItems = plan.items.map((item) => ({ propertyId: item.propertyId, amount: item.amount }));
               void Audio.playVoice(`char:${advisor.id}`, advice);
