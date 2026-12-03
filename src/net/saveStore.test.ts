@@ -1150,12 +1150,14 @@ describe('card-rule revision saves', () => {
 describe('character roster revision saves', () => {
   const olderKeys = (): string[] => {
     const withoutRoster = BOARD_VERSION.replace(/-r\d+$/, '');
+    // 実際に公開した 68 人版（-r1）。実装の定数から作らず、実在した接尾辞をそのまま残す。
+    const publishedRoster = `${withoutRoster}-r1`;
     const withoutYearFacts = withoutRoster.replace(/-y\d+$/, '');
     const bare = withoutYearFacts.replace(/-c\d+$/, '');
-    return [withoutRoster, withoutYearFacts, bare];
+    return [publishedRoster, withoutRoster, withoutYearFacts, bare];
   };
 
-  it('upgrades every published same-board key, including the bare 15-card and -c1 builds', () => {
+  it('upgrades every published same-board key, including the bare, -c1, -y1 and -r1 builds', () => {
     const fake = installStorage();
     const keys = olderKeys();
     keys.forEach((boardVersion, index) => {

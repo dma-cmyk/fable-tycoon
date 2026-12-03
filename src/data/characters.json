@@ -3393,5 +3393,1160 @@
       ],
       "cpuHint": "early"
     }
+  },
+  {
+    "id": "kintaro_bear",
+    "nameJa": "金太郎のクマ",
+    "nameKana": "きんたろうのくま",
+    "origin": "金太郎",
+    "originRegion": "日本",
+    "role": "animal",
+    "color": "#6b4f3a",
+    "personality": "相撲では一歩も引かないが、米俵は軽くなるまで貸さない。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 88,
+      "speed": 0.9,
+      "pitch": -0.1,
+      "intonation": 1.2
+    },
+    "sprite": "assets/chars/kintaro_bear.webp",
+    "lines": {
+      "select": "金太郎のクマだ。土俵はどこだ。",
+      "turn": "俺の番か。米俵を担いでくる。",
+      "buy": "この土地、米がなるな。買うぞ。",
+      "monopoly": "この街の米は全部俺の蔵だ。",
+      "goal": "着いたぞ。米俵より早かった。",
+      "blue": "実りがあった。山の神に感謝だ。",
+      "red": "熊蜂に刺された。顔が腫れる。",
+      "card": "この札、米俵の下に貼っておく。",
+      "piper_get": "取り立て屋が米を数えている。",
+      "piper_hit": "蔵の米を運ばれた。重い罰だ。",
+      "win": "優勝だ。土俵の上で礼をする。",
+      "lose": "最下位か。米俵一俵からやり直す。",
+      "skill": "土俵の米俵、農の実入りを固めるぞ。"
+    },
+    "skill": {
+      "name": "土俵の米俵",
+      "desc": "全員の農林水産の収益 ×1.4（1年）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "agri",
+          "mult": 1.4,
+          "years": 1,
+          "label": "土俵の米俵"
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "issun_princess",
+    "nameJa": "一寸法師の姫",
+    "nameKana": "いっすんぼうしのひめ",
+    "origin": "一寸法師",
+    "originRegion": "日本",
+    "role": "royal",
+    "color": "#d95f7a",
+    "personality": "小づちを振る前に、用途を必ず聞く。",
+    "perk": "lucky",
+    "voice": {
+      "speaker": 9,
+      "speed": 1.08,
+      "pitch": 0.06,
+      "intonation": 1.3
+    },
+    "sprite": "assets/chars/issun_princess.webp",
+    "lines": {
+      "select": "一寸法師の姫です。小づちは私が預かります。",
+      "turn": "わたしの番。庭の帳面を見てきます。",
+      "buy": "この土地、日当たりがいい。買いましょう。",
+      "monopoly": "この街の屋根は、わたしの簪で届く。",
+      "goal": "着きました。小づちを振る前に、一息つきます。",
+      "blue": "良い実りです。帳面に印を付けます。",
+      "red": "庭の花が踏まれました。手入れをやり直します。",
+      "card": "この札、着物の袖に入れます。",
+      "piper_get": "取り立て屋が、わたしの帳面を覗いています。",
+      "piper_hit": "小づちの箱を開けられました。",
+      "win": "優勝です。小づちを振る前に、お礼を。",
+      "lose": "最下位。袖を直して出直します。",
+      "skill": "小づちの準備金、使い道を聞いてから。"
+    },
+    "skill": {
+      "name": "小づちの準備金",
+      "desc": "35億円（年々スケール）と弁護士軍団カード1枚を得る",
+      "effects": [
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 35
+        },
+        {
+          "op": "card",
+          "who": "self",
+          "card": "shield",
+          "count": 1
+        }
+      ],
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "bunbuku_showman",
+    "nameJa": "茶釜の興行師",
+    "nameKana": "ちゃがまのこうぎょうし",
+    "origin": "分福茶釜",
+    "originRegion": "日本",
+    "role": "sidekick",
+    "color": "#b7791f",
+    "personality": "券は売るが、茶釜に火は入れない。",
+    "perk": "tourism_boost",
+    "voice": {
+      "speaker": 51,
+      "speed": 1.04,
+      "pitch": -0.04,
+      "intonation": 1.35
+    },
+    "sprite": "assets/chars/bunbuku_showman.webp",
+    "lines": {
+      "select": "茶釜の興行師だ。本日の出し物は相場だよ。",
+      "turn": "俺の番。小屋の看板を書き換える。",
+      "buy": "この土地は客席にいい。買っておこう。",
+      "monopoly": "この街の切符は全部俺の小屋だ。",
+      "goal": "到着だ。拍手は後でいい。",
+      "blue": "空席まで埋まった。上々の興行だ。",
+      "red": "茶釜に火が入った。今日は中止だ。",
+      "card": "この札、楽屋に置いておく。",
+      "piper_get": "取り立て屋が楽屋に座っている。",
+      "piper_hit": "売上を茶釜の底に隠された。",
+      "win": "優勝だ。千秋楽は俺の小屋で。",
+      "lose": "最下位か。小屋の幕を張り直す。",
+      "skill": "綱渡り公演、娯楽の実入りを上げるよ。"
+    },
+    "skill": {
+      "name": "綱渡り公演",
+      "desc": "全員の娯楽・メディアの収益 ×1.5（1年）と、15億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "media",
+          "mult": 1.5,
+          "years": 1,
+          "label": "綱渡り公演"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 15
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "kappa_horsekeeper",
+    "nameJa": "馬方",
+    "nameKana": "うまかた",
+    "origin": "河童の馬引き",
+    "originRegion": "日本",
+    "role": "sidekick",
+    "color": "#3d5a80",
+    "personality": "橋のない川では、荷より先に馬を渡す。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 25,
+      "speed": 0.94,
+      "pitch": -0.06,
+      "intonation": 1
+    },
+    "sprite": "assets/chars/kappa_horsekeeper.webp",
+    "lines": {
+      "select": "馬方だ。川を渡すなら任せろ。",
+      "turn": "俺の番か。馬に水を飲ませてくる。",
+      "buy": "この土地、川筋がいい。買っておく。",
+      "monopoly": "この街の渡しは全部俺の手綱だ。",
+      "goal": "着いたぞ。馬が汗をかいていない。",
+      "blue": "荷が軽い。良い川だ。",
+      "red": "泥に足を取られた。馬が怒っている。",
+      "card": "この札、鞍の下に入れておく。",
+      "piper_get": "取り立て屋が馬の餌を食っている。",
+      "piper_hit": "手綱を取られた。馬が逃げる。",
+      "win": "優勝だ。手綱を高く上げる。",
+      "lose": "最下位か。馬を洗って出直す。",
+      "skill": "水ぎわの手綱、海運の実入りを締める。"
+    },
+    "skill": {
+      "name": "水ぎわの手綱",
+      "desc": "全員の物流・海運の収益 ×1.4（1年）と、10億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "shipping",
+          "mult": 1.4,
+          "years": 1,
+          "label": "水ぎわの手綱"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 10
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "panchatantra_monkey",
+    "nameJa": "ジャンブーの猿",
+    "nameKana": "じゃんぶーのさる",
+    "origin": "パンチャタントラ",
+    "originRegion": "インド",
+    "role": "animal",
+    "color": "#7a9e3f",
+    "personality": "川では相手の顔より、岸の木までの距離を測る。",
+    "perk": "card_shark",
+    "voice": {
+      "speaker": 24,
+      "speed": 1.14,
+      "pitch": 0.05,
+      "intonation": 1.35
+    },
+    "sprite": "assets/chars/panchatantra_monkey.webp",
+    "lines": {
+      "select": "ジャンブーの猿だ。川の渡しは知っている。",
+      "turn": "俺の番。岸の木まで距離を測る。",
+      "buy": "この土地、逃げ道がある。買いだ。",
+      "monopoly": "この街の木の実は全部俺の枝だ。",
+      "goal": "着いた。枝伝いに来たから早い。",
+      "blue": "木の実が落ちた。良い日だ。",
+      "red": "ワニの背に乗せられた。危ない。",
+      "card": "この札、枝の股に挟んでおく。",
+      "piper_get": "取り立て屋が木の上を見ている。",
+      "piper_hit": "隠した木の実を取られた。",
+      "win": "優勝だ。知恵は木の高さより上だ。",
+      "lose": "最下位か。枝を一本ずつ登り直す。",
+      "skill": "木の実の取引、噂話を一つ仕入れる。"
+    },
+    "skill": {
+      "name": "木の実の取引",
+      "desc": "噂話カードを1枚と、25億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "card",
+          "who": "self",
+          "card": "insider",
+          "count": 1
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 25
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "tiger_fox_tiger",
+    "nameJa": "威を借りられた虎",
+    "nameKana": "いをかりられたとら",
+    "origin": "戦国策",
+    "originRegion": "中国",
+    "role": "animal",
+    "color": "#c05621",
+    "personality": "だれの看板かは、足跡を見れば分かるという。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 88,
+      "speed": 0.88,
+      "pitch": -0.12,
+      "intonation": 1.4
+    },
+    "sprite": "assets/chars/tiger_fox_tiger.webp",
+    "lines": {
+      "select": "虎だ。狐の看板はもう背負わん。",
+      "turn": "俺の番か。足跡を残してくる。",
+      "buy": "この土地、縄張りに加える。",
+      "monopoly": "この街の足跡は全部俺のものだ。",
+      "goal": "着いた。虎の足なら遅くはない。",
+      "blue": "獲物があった。森は静かだ。",
+      "red": "罠にかかった。虎の名が傷つく。",
+      "card": "この札、牙の間に挟んでおく。",
+      "piper_get": "取り立て屋が尻尾を踏んでいる。",
+      "piper_hit": "毛皮の一部を持っていかれた。",
+      "win": "優勝だ。百獣の王の名は伊達でない。",
+      "lose": "最下位か。看板を外して出直す。",
+      "skill": "自前の看板、相手の財布を噛む。"
+    },
+    "skill": {
+      "name": "自前の看板",
+      "desc": "選んだ相手から25億円を奪い、自分は20億円を得る（年々スケール）",
+      "target": "player",
+      "effects": [
+        {
+          "op": "cash",
+          "who": "target",
+          "amount": -25
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 20
+        }
+      ],
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "kancil_croc",
+    "nameJa": "カンチルのワニ",
+    "nameKana": "かんちるのわに",
+    "origin": "サン・カンチル",
+    "originRegion": "東南アジア",
+    "role": "animal",
+    "color": "#4a7c59",
+    "personality": "今度は並ぶ前に、渡し賃を決めておく。",
+    "perk": "sailor",
+    "voice": {
+      "speaker": 51,
+      "speed": 0.88,
+      "pitch": -0.1,
+      "intonation": 0.95
+    },
+    "sprite": "assets/chars/kancil_croc.webp",
+    "lines": {
+      "select": "カンチルのワニだ。渡し賃は先に決めろ。",
+      "turn": "俺の番か。川の頭数を数える。",
+      "buy": "この土地、水辺だ。買っておく。",
+      "monopoly": "この街の渡し場は全部俺の背だ。",
+      "goal": "着いた。並ばずに渡れたな。",
+      "blue": "良い流れだ。鱗が光る。",
+      "red": "網にかかった。川の主の名が泣く。",
+      "card": "この札、尾の下に隠しておく。",
+      "piper_get": "取り立て屋が岸で待っている。",
+      "piper_hit": "渡し賃を取られた。頭数が減る。",
+      "win": "優勝だ。渡しの列は俺が裁く。",
+      "lose": "最下位か。川底で数を数え直す。",
+      "skill": "渡しの頭数、海運の実入りを決める。"
+    },
+    "skill": {
+      "name": "渡しの頭数",
+      "desc": "全員の物流・海運の収益 ×1.5（1年）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "shipping",
+          "mult": 1.5,
+          "years": 1,
+          "label": "渡しの頭数"
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "nyame",
+    "nameJa": "天の神ニャメ",
+    "nameKana": "てんのかみにゃめ",
+    "origin": "アカン伝承",
+    "originRegion": "西アフリカ",
+    "role": "royal",
+    "color": "#2c7a7b",
+    "personality": "全ての物語に値を付けるが、値段は聞かれるまで言わない。",
+    "perk": "tech_boost",
+    "voice": {
+      "speaker": 88,
+      "speed": 0.84,
+      "pitch": -0.14,
+      "intonation": 1
+    },
+    "sprite": "assets/chars/nyame.webp",
+    "lines": {
+      "select": "天の神ニャメだ。物語の値段を聞くか。",
+      "turn": "俺の番か。語りの続きを聞かせよう。",
+      "buy": "この土地、物語の舞台になる。",
+      "monopoly": "この街の語りは全部俺のものだ。",
+      "goal": "着いた。話の筋は変えられん。",
+      "blue": "良い話が生まれた。代価は後で。",
+      "red": "語りを途切れさせた。罰は重いぞ。",
+      "card": "この札、物語の栞にしておく。",
+      "piper_get": "取り立て屋が語りの代価を待っている。",
+      "piper_hit": "語りの代価を取られた。",
+      "win": "優勝だ。全ての話は俺のもの。",
+      "lose": "最下位か。語り直せば済む。",
+      "skill": "語りの代価、娯楽の実入りを上げる。"
+    },
+    "skill": {
+      "name": "語りの代価",
+      "desc": "全員の娯楽・メディアの収益 ×1.6（1年）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "media",
+          "mult": 1.6,
+          "years": 1,
+          "label": "語りの代価"
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "pedrinho",
+    "nameJa": "ペドリーニョ",
+    "origin": "オ・サシ",
+    "originRegion": "ブラジル",
+    "role": "hero",
+    "color": "#b3a125",
+    "personality": "袋の口を縛ってから、風の行き先を見に行く。",
+    "perk": "lucky",
+    "voice": {
+      "speaker": 9,
+      "speed": 1.16,
+      "pitch": 0.08,
+      "intonation": 1.4
+    },
+    "sprite": "assets/chars/pedrinho.webp",
+    "lines": {
+      "select": "ペドリーニョだ。サシの風が吹いている。",
+      "turn": "俺の番。袋の口を縛ってから行く。",
+      "buy": "この土地、風が通る。買いだ。",
+      "monopoly": "この街の袋は全部俺の風だ。",
+      "goal": "着いた。つむじ風より先に着いたぞ。",
+      "blue": "風が実を運んできた。",
+      "red": "袋を破られた。サシの仕業だ。",
+      "card": "この札、帽子の裏に入れておく。",
+      "piper_get": "取り立て屋が袋を覗いている。",
+      "piper_hit": "袋の金を風にさらわれた。",
+      "win": "優勝だ。風の行き先は俺が決める。",
+      "lose": "最下位か。袋を結び直して出直す。",
+      "skill": "つむじ風の観察、急行の切符を拾う。"
+    },
+    "skill": {
+      "name": "つむじ風の観察",
+      "desc": "急行列車きっぷ1枚と噂話カード1枚、さらに10億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "card",
+          "who": "self",
+          "card": "express2",
+          "count": 1
+        },
+        {
+          "op": "card",
+          "who": "self",
+          "card": "insider",
+          "count": 1
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 10
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "sun",
+    "nameJa": "太陽",
+    "nameKana": "たいよう",
+    "origin": "北風と太陽",
+    "originRegion": "ギリシャ",
+    "role": "monster",
+    "color": "#e07a1f",
+    "personality": "強い風より、商店の軒先をあたためるほうが好き。",
+    "perk": "lucky",
+    "voice": {
+      "speaker": 23,
+      "speed": 0.9,
+      "pitch": -0.04,
+      "intonation": 1
+    },
+    "sprite": "assets/chars/sun.webp",
+    "lines": {
+      "select": "太陽だ。今日は商店の軒先を温める。",
+      "turn": "俺の番か。ひだまりを一つずつ回る。",
+      "buy": "この土地、日当たりがいい。買おう。",
+      "monopoly": "この街の軒先は全部俺の光だ。",
+      "goal": "着いた。影より先に届いた。",
+      "blue": "良く晴れた。商店が笑う。",
+      "red": "雲に覆われた。今日は薄日だ。",
+      "card": "この札、光に透かして読む。",
+      "piper_get": "取り立て屋が日陰に立っている。",
+      "piper_hit": "光を遮られた。商売が暗い。",
+      "win": "優勝だ。全ての店に日が当たる。",
+      "lose": "最下位か。明日は東から昇り直す。",
+      "skill": "ひだまり商店街、食品を温める。"
+    },
+    "skill": {
+      "name": "ひだまり商店街",
+      "desc": "全員の食品の収益 ×1.5（1年）と、10億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "food",
+          "mult": 1.5,
+          "years": 1,
+          "label": "ひだまり商店街"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 10
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "goose_keeper",
+    "nameJa": "ガチョウの飼い主",
+    "nameKana": "がちょうのかいぬし",
+    "origin": "ガチョウと金の卵",
+    "originRegion": "ギリシャ",
+    "role": "villain",
+    "color": "#9c6b30",
+    "personality": "明日の卵の値段を、今日のうちに聞き回る。",
+    "perk": "finance_boost",
+    "voice": {
+      "speaker": 51,
+      "speed": 1.08,
+      "pitch": -0.02,
+      "intonation": 1.3
+    },
+    "sprite": "assets/chars/goose_keeper.webp",
+    "lines": {
+      "select": "ガチョウの飼い主だ。卵の先物をやるよ。",
+      "turn": "俺の番か。籠の卵を数えてくる。",
+      "buy": "この土地、餌が安い。買っておく。",
+      "monopoly": "この街の卵は全部俺の籠だ。",
+      "goal": "着いた。卵が割れていないか見る。",
+      "blue": "良い卵だ。明日の値段が上がる。",
+      "red": "籠をひっくり返された。割れた。",
+      "card": "この札、卵の下に敷いておく。",
+      "piper_get": "取り立て屋が卵を数えている。",
+      "piper_hit": "前売りの金を取られた。",
+      "win": "優勝だ。卵の相場は俺が決める。",
+      "lose": "最下位か。籠を編み直して出直す。",
+      "skill": "卵の前売り、半々の賭けに出る。"
+    },
+    "skill": {
+      "name": "卵の前売り",
+      "desc": "50%の確率で90億円を得る。外れると25億円を失う（年々スケール）",
+      "effects": [
+        {
+          "op": "gamble",
+          "chance": 0.5,
+          "win": [
+            {
+              "op": "cash",
+              "who": "self",
+              "amount": 90
+            }
+          ],
+          "lose": [
+            {
+              "op": "cash",
+              "who": "self",
+              "amount": -25
+            }
+          ]
+        }
+      ],
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "little_john",
+    "nameJa": "リトル・ジョン",
+    "origin": "ロビン・フッド",
+    "originRegion": "イギリス",
+    "role": "sidekick",
+    "color": "#2f6b4f",
+    "personality": "橋の番はできるが、会計をロビンには任せきれない。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 88,
+      "speed": 1,
+      "pitch": -0.06,
+      "intonation": 1.25
+    },
+    "sprite": "assets/chars/little_john.webp",
+    "lines": {
+      "select": "リトル・ジョンだ。丸木橋の番は任せろ。",
+      "turn": "俺の番か。橋の板を確かめてくる。",
+      "buy": "この土地、橋のたもとだ。買おう。",
+      "monopoly": "この街の橋は全部俺の棒だ。",
+      "goal": "着いた。橋を渡るより早かった。",
+      "blue": "寄付が集まった。橋が直せる。",
+      "red": "橋が落ちた。ロビンに怒られる。",
+      "card": "この札、棒の先に結んでおく。",
+      "piper_get": "取り立て屋が橋の上に座っている。",
+      "piper_hit": "寄付の壺を取られた。",
+      "win": "優勝だ。橋の上で一杯やろう。",
+      "lose": "最下位か。丸木を担ぎ直す。",
+      "skill": "丸木橋の寄付、森の連中から集める。"
+    },
+    "skill": {
+      "name": "丸木橋の寄付",
+      "desc": "ほかの全員の正の現金だけを5%ずつ減らし、自分は別に20億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "cash_pct",
+          "who": "others",
+          "pct": -5
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 20
+        }
+      ],
+      "cpuHint": "anytime"
+    }
+  },
+  {
+    "id": "emperor_child",
+    "nameJa": "真実を言う子",
+    "origin": "裸の王様",
+    "originRegion": "デンマーク",
+    "role": "sidekick",
+    "color": "#3d6b8e",
+    "personality": "金の縁取りがあっても、空欄は空欄と言う。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 24,
+      "speed": 1.12,
+      "pitch": 0.05,
+      "intonation": 1.3
+    },
+    "sprite": "assets/chars/emperor_child.webp",
+    "lines": {
+      "select": "真実を言う子だよ。見えない服は、見えないと言う。",
+      "turn": "ぼくの番だ。帳面の空欄を探すよ。",
+      "buy": "この店、値段が書いてある。買えるね。",
+      "monopoly": "この街の店は全部ぼくのもの。値札も正直に書くよ。",
+      "goal": "一番乗りだ。近道は地図に書いてあった。",
+      "blue": "拾った財布を届けたら、お礼をもらった。",
+      "red": "見えない布を買わされた。風が冷たい。",
+      "card": "この札、裏も表もちゃんと見るよ。",
+      "piper_get": "取り立て屋が来た。ぼくの借金は帳面にある。",
+      "piper_hit": "お小遣いを取られた。空欄になった。",
+      "win": "優勝だ。ほんとの数字で勝ったよ。",
+      "lose": "最下位か。見えない服を着てる場合じゃない。",
+      "skill": "見える数字を教えてあげる。"
+    },
+    "skill": {
+      "name": "見える値段",
+      "desc": "40億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 40
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "carabas",
+    "nameJa": "カラバ侯爵",
+    "origin": "長靴をはいた猫",
+    "originRegion": "フランス",
+    "role": "sidekick",
+    "color": "#7d5a8c",
+    "personality": "本業を尋ねられるたび、猫の顔を見る。",
+    "perk": "tourism_boost",
+    "voice": {
+      "speaker": 67,
+      "speed": 1,
+      "pitch": 0.01,
+      "intonation": 1.15
+    },
+    "sprite": "assets/chars/carabas.webp",
+    "lines": {
+      "select": "カラバ侯爵だ。名刺の肩書きは、猫が決めた。",
+      "turn": "私の番。名刺を配ってくる。",
+      "buy": "この城、侯爵家の別邸にしよう。",
+      "monopoly": "この街の宿は全部私のもの。名前もね。",
+      "goal": "一番乗りだ。馬車の用意はできている。",
+      "blue": "献上品が褒められた。名前がまた広がる。",
+      "red": "名刺の綴りを間違えた。顔が売れない。",
+      "card": "この札、侯爵の紋章を押して使う。",
+      "piper_get": "取り立て屋が名刺をじっと見ている。",
+      "piper_hit": "名刺入れを取られた。肩書きだけ残った。",
+      "win": "優勝だ。侯爵の名は、もう本物だ。",
+      "lose": "最下位か。猫に相談してくる。",
+      "skill": "借り物の名刺を、ここで配ろう。"
+    },
+    "skill": {
+      "name": "借り物の名刺",
+      "desc": "全員の観光収益 ×1.5（1年）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "tourism",
+          "mult": 1.5,
+          "years": 1,
+          "label": "借り物の名刺"
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "miller_daughter",
+    "nameJa": "粉ひきの娘",
+    "origin": "ルンペルシュティルツキン",
+    "originRegion": "ドイツ",
+    "role": "royal",
+    "color": "#b5892f",
+    "personality": "金糸より、約束に書く名前のほうをよく覚える。",
+    "perk": "haggler",
+    "voice": {
+      "speaker": 46,
+      "speed": 1.02,
+      "pitch": 0.01,
+      "intonation": 1.2
+    },
+    "sprite": "assets/chars/miller_daughter.webp",
+    "lines": {
+      "select": "粉ひきの娘です。約束の名前は、正確に。",
+      "turn": "私の番。契約書の名前を確認する。",
+      "buy": "この土地、契約書に名前を入れて買う。",
+      "monopoly": "この街の小屋は全部私のもの。名前も書いてある。",
+      "goal": "一番乗り。わらを紡ぐより速い。",
+      "blue": "約束どおりの報酬が入った。",
+      "red": "名前を書き間違えた。契約が崩れた。",
+      "card": "この札、契約の証人に立てる。",
+      "piper_get": "取り立て屋が、契約書をめくっている。",
+      "piper_hit": "約束の品を取られた。名前だけ残った。",
+      "win": "優勝。名前を当てたのは私よ。",
+      "lose": "最下位。約束の名前を思い出せない。",
+      "skill": "契約の名指しよ。名前を書き換える。"
+    },
+    "skill": {
+      "name": "契約の名指し",
+      "desc": "選んだ相手から25億円を奪い、自分も25億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "cash",
+          "who": "target",
+          "amount": -25
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 25
+        }
+      ],
+      "target": "player",
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "sea_witch",
+    "nameJa": "海の魔女",
+    "origin": "人魚姫",
+    "originRegion": "デンマーク",
+    "role": "villain",
+    "color": "#155e63",
+    "personality": "薬の効き目より、引き換えの条件が細かい。",
+    "perk": "finance_boost",
+    "voice": {
+      "speaker": 87,
+      "speed": 0.9,
+      "pitch": -0.06,
+      "intonation": 1.05
+    },
+    "sprite": "assets/chars/sea_witch.webp",
+    "lines": {
+      "select": "海の魔女だ。契約の条件は、先に読め。",
+      "turn": "私の番。潮の条件を確かめる。",
+      "buy": "この港、薬の材料にちょうどいい。",
+      "monopoly": "この入り江は全部私のもの。泡もな。",
+      "goal": "一番乗りだ。潮に乗れば早い。",
+      "blue": "薬が高く売れた。声の代金も入る。",
+      "red": "鍋を焦がした。材料費が飛んだ。",
+      "card": "この札、契約の証文に挟んでおく。",
+      "piper_get": "取り立て屋が、鍋の底をのぞいている。",
+      "piper_hit": "薬の瓶を取られた。条件が消えた。",
+      "win": "優勝だ。潮の契約は私が書く。",
+      "lose": "最下位か。声を売るしかないな。",
+      "skill": "潮の契約だ。条件をよく読め。"
+    },
+    "skill": {
+      "name": "潮の契約",
+      "desc": "選んだ相手の正の現金の10%を減らし、自分は25億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "cash_pct",
+          "who": "target",
+          "pct": -10
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 25
+        }
+      ],
+      "target": "player",
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "duck_mother",
+    "nameJa": "アヒルのお母さん",
+    "origin": "みにくいアヒルの子",
+    "originRegion": "デンマーク",
+    "role": "animal",
+    "color": "#c9963f",
+    "personality": "ごはんの数はひなの数。羽の色では数えない。",
+    "perk": "agri_boost",
+    "voice": {
+      "speaker": 103,
+      "speed": 1,
+      "pitch": 0.02,
+      "intonation": 1.2
+    },
+    "sprite": "assets/chars/duck_mother.webp",
+    "lines": {
+      "select": "アヒルのお母さんだよ。ひなの数だけ、ごはんを用意する。",
+      "turn": "さあ、池の朝ごはんの時間だよ。",
+      "buy": "この池、ひなが遊ぶのにちょうどいい。",
+      "monopoly": "この池の岸は全部うちのもの。ひなも数えるよ。",
+      "goal": "一番乗り。ひなを追い越してしまった。",
+      "blue": "餌がたくさん売れた。ひなも喜ぶ。",
+      "red": "池の水が濁った。餌代がかさむ。",
+      "card": "この札、羽の下にしまっておく。",
+      "piper_get": "取り立て屋が、餌の袋を数えている。",
+      "piper_hit": "餌を取られた。ひなが騒いでいる。",
+      "win": "優勝だよ。ひなも一列に並んで喜ぶ。",
+      "lose": "最下位か。餌の数を数え直すよ。",
+      "skill": "池の朝ごはんを、みんなに配るよ。"
+    },
+    "skill": {
+      "name": "池の朝ごはん",
+      "desc": "全員の食品の収益 ×1.5（1年）と、10億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "food",
+          "mult": 1.5,
+          "years": 1,
+          "label": "池の朝ごはん"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 10
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "vasilisa",
+    "nameJa": "ワシリーサ",
+    "origin": "うるわしのワシリーサ",
+    "originRegion": "ロシア",
+    "role": "hero",
+    "color": "#a45a6b",
+    "personality": "暗がりでは、値札より帰り道を先に探す。",
+    "perk": "piper_charm",
+    "voice": {
+      "speaker": 23,
+      "speed": 1,
+      "pitch": 0.02,
+      "intonation": 1.2
+    },
+    "sprite": "assets/chars/vasilisa.webp",
+    "lines": {
+      "select": "ワシリーサよ。灯りは、帰り道のためにある。",
+      "turn": "私の番。灯りを確かめてから進む。",
+      "buy": "この家、帰り道の目印に買うわ。",
+      "monopoly": "この街の灯りは全部私のもの。道もね。",
+      "goal": "一番乗りよ。灯りを絶やさなかった。",
+      "blue": "灯りが道を照らした。良い取引だわ。",
+      "red": "灯りが消えた。暗がりは苦手。",
+      "card": "この札、灯りのそばに置いておく。",
+      "piper_get": "取り立て屋が、灯りを覗き込んでいる。",
+      "piper_hit": "灯りを消された。道が見えない。",
+      "win": "優勝よ。灯りが最後まで導いた。",
+      "lose": "最下位。灯りをともし直すわ。",
+      "skill": "小さな灯火を、ここに置くわ。"
+    },
+    "skill": {
+      "name": "小さな灯火",
+      "desc": "弁護士軍団カードを1枚と、20億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "card",
+          "who": "self",
+          "card": "shield",
+          "count": 1
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 20
+        }
+      ],
+      "cpuHint": "behind"
+    }
+  },
+  {
+    "id": "thumbelina_swallow",
+    "nameJa": "おやゆび姫のツバメ",
+    "origin": "おやゆび姫",
+    "originRegion": "デンマーク",
+    "role": "animal",
+    "color": "#3f6fa8",
+    "personality": "切符は売らない。前に助けてもらった人だけ乗せたい。",
+    "perk": "tourism_boost",
+    "voice": {
+      "speaker": 9,
+      "speed": 1.1,
+      "pitch": 0.03,
+      "intonation": 1.25
+    },
+    "sprite": "assets/chars/thumbelina_swallow.webp",
+    "lines": {
+      "select": "おやゆび姫のツバメだ。春になったら飛ぶよ。",
+      "turn": "ぼくの番。風向きを見てくる。",
+      "buy": "この屋根、巣を作るのにいい。",
+      "monopoly": "この街の軒先は全部ぼくのもの。風もね。",
+      "goal": "一番乗り。渡りの近道を知ってる。",
+      "blue": "温かい国から土産が届いた。",
+      "red": "羽が濡れた。飛べなくなる。",
+      "card": "この札、翼の下に挟んでおく。",
+      "piper_get": "取り立て屋が、巣をのぞいている。",
+      "piper_hit": "巣の貯えを取られた。飛べない。",
+      "win": "優勝だ。春の風が味方した。",
+      "lose": "最下位か。南の国からやり直す。",
+      "skill": "春の渡りだ。目的地の近くまで飛ぶよ。"
+    },
+    "skill": {
+      "name": "春の渡り",
+      "desc": "目的地の近くへ飛ぶ",
+      "effects": [
+        {
+          "op": "move",
+          "who": "self",
+          "to": "destination_near"
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "billy_goat_big",
+    "nameJa": "いちばん大きなヤギ",
+    "origin": "三びきのやぎのがらがらどん",
+    "originRegion": "北欧",
+    "role": "animal",
+    "color": "#6f7364",
+    "personality": "渡り切ってから、橋の料金について話し合う。",
+    "perk": "tough",
+    "voice": {
+      "speaker": 88,
+      "speed": 0.98,
+      "pitch": -0.03,
+      "intonation": 1.15
+    },
+    "sprite": "assets/chars/billy_goat_big.webp",
+    "lines": {
+      "select": "いちばん大きなヤギだ。橋は渡ってから話そう。",
+      "turn": "俺の番だ。橋の向こうを見てくる。",
+      "buy": "この橋、俺が渡るなら買っておく。",
+      "monopoly": "この谷の橋は全部俺のもの。草もな。",
+      "goal": "一番乗りだ。角で道を開けた。",
+      "blue": "向こう岸に良い草があった。",
+      "red": "橋が軋んだ。足場が悪い。",
+      "card": "この札、角に挟んでおく。",
+      "piper_get": "取り立て屋が、橋の上で待っている。",
+      "piper_hit": "角を削られた。痛いが渡れる。",
+      "win": "優勝だ。最後に渡った者が強い。",
+      "lose": "最下位か。向こう岸を探し直す。",
+      "skill": "橋を渡り直すぞ。港まで一気だ。"
+    },
+    "skill": {
+      "name": "橋の渡り直し",
+      "desc": "最寄りの港へ渡り、20億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "move",
+          "who": "self",
+          "to": "nearest_port"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 20
+        }
+      ],
+      "cpuHint": "anytime"
+    }
+  },
+  {
+    "id": "domovoi_hostess",
+    "nameJa": "家の女主人",
+    "origin": "ドモヴォイ",
+    "originRegion": "ロシア",
+    "role": "sidekick",
+    "color": "#a34a3f",
+    "personality": "新居の荷造りは、家の精の分を忘れずに。",
+    "perk": "haggler",
+    "voice": {
+      "speaker": 65,
+      "speed": 0.9,
+      "pitch": -0.02,
+      "intonation": 1.1
+    },
+    "sprite": "assets/chars/domovoi_hostess.webp",
+    "lines": {
+      "select": "家の女主人です。引っ越しの荷は、家の精の分も。",
+      "turn": "私の番。帳面と荷を確かめる。",
+      "buy": "この家、暖炉があるから買いましょう。",
+      "monopoly": "この街の家は全部うちのもの。暖炉もね。",
+      "goal": "一番乗り。荷ほどきは早いほうよ。",
+      "blue": "新居の家具が高く売れた。",
+      "red": "荷車が壊れた。皿が割れた。",
+      "card": "この札、荷箱の底に入れておく。",
+      "piper_get": "取り立て屋が、暖炉のそばに座っている。",
+      "piper_hit": "家財を取られた。家の精も怒っている。",
+      "win": "優勝よ。家中の者が喜んでいる。",
+      "lose": "最下位。荷をまとめて出直すわ。",
+      "skill": "引っ越しの帳面を、つけておくわ。"
+    },
+    "skill": {
+      "name": "引っ越しの帳面",
+      "desc": "自分の全物件1件につき6億円を得て、さらに15億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "per_property",
+          "who": "self",
+          "industry": "any",
+          "perProperty": 6
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 15
+        }
+      ],
+      "cpuHint": "ahead"
+    }
+  },
+  {
+    "id": "ivan_firebird",
+    "nameJa": "イワン王子",
+    "origin": "イワン王子と火の鳥と灰色の狼",
+    "originRegion": "ロシア",
+    "role": "royal",
+    "color": "#a33b4a",
+    "personality": "番をする夜ほど、翌朝売るリンゴを数えている。",
+    "perk": "agri_boost",
+    "voice": {
+      "speaker": 67,
+      "speed": 1.05,
+      "pitch": 0.01,
+      "intonation": 1.2
+    },
+    "sprite": "assets/chars/ivan_firebird.webp",
+    "lines": {
+      "select": "イワン王子だ。黄金の林檎は、夜も数える。",
+      "turn": "私の番。果樹園を見回ってくる。",
+      "buy": "この果樹園、王の庭にしよう。",
+      "monopoly": "この街の果樹園は全部私のもの。羽根もね。",
+      "goal": "一番乗り。馬より早く着いた。",
+      "blue": "黄金の林檎が、高く売れた。",
+      "red": "火の鳥に、実を食べられた。",
+      "card": "この札、羽根と一緒にしまっておく。",
+      "piper_get": "取り立て屋が、果樹園の門に立っている。",
+      "piper_hit": "黄金の林檎を取られた。腹が立つ。",
+      "win": "優勝だ。果樹園が黄金で埋まった。",
+      "lose": "最下位か。庭の土からやり直す。",
+      "skill": "黄金の林檎番だ。実りを固めよう。"
+    },
+    "skill": {
+      "name": "黄金の林檎番",
+      "desc": "全員の農林水産収益 ×1.5（1年）と、10億円を得る（年々スケール）",
+      "effects": [
+        {
+          "op": "industry_mod",
+          "industry": "agri",
+          "mult": 1.5,
+          "years": 1,
+          "label": "黄金の林檎番"
+        },
+        {
+          "op": "cash",
+          "who": "self",
+          "amount": 10
+        }
+      ],
+      "cpuHint": "early"
+    }
+  },
+  {
+    "id": "boliauns_tom",
+    "nameJa": "トム・フィッツパトリック",
+    "origin": "ボリアンズの畑",
+    "originRegion": "アイルランド",
+    "role": "hero",
+    "color": "#4f772d",
+    "personality": "印を結ぶひもは予備も持つ。全ての茎は数えきれない。",
+    "perk": "lucky",
+    "voice": {
+      "speaker": 67,
+      "speed": 1.08,
+      "pitch": 0.02,
+      "intonation": 1.25
+    },
+    "sprite": "assets/chars/boliauns_tom.webp",
+    "lines": {
+      "select": "トム・フィッツパトリックだ。印は二重に結ぶ。",
+      "turn": "俺の番だ。茎を数え直す。",
+      "buy": "この畑、赤いひもで囲んでおこう。",
+      "monopoly": "この野原の茎は全部俺のもの。印もな。",
+      "goal": "一番乗りだ。畑の近道は知ってる。",
+      "blue": "印の下から、小銭が出てきた。",
+      "red": "ひもがほどけた。印を見失った。",
+      "card": "この札、帽子の裏に結んでおく。",
+      "piper_get": "取り立て屋が、畑を数えている。",
+      "piper_hit": "財布を取られた。印だけ残った。",
+      "win": "優勝だ。最後に笑ったのは俺だ。",
+      "lose": "最下位か。茎を一本ずつ数え直す。",
+      "skill": "赤い目印を、結び直すぞ。"
+    },
+    "skill": {
+      "name": "赤い目印",
+      "desc": "50%で100億円を得る。外れると25億円を失う（年々スケール）",
+      "effects": [
+        {
+          "op": "gamble",
+          "chance": 0.5,
+          "win": [
+            {
+              "op": "cash",
+              "who": "self",
+              "amount": 100
+            }
+          ],
+          "lose": [
+            {
+              "op": "cash",
+              "who": "self",
+              "amount": -25
+            }
+          ]
+        }
+      ],
+      "cpuHint": "behind"
+    }
   }
 ]

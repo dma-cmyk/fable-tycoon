@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GAME_DATA } from '../data/index';
 import {
   INITIAL_ROSTER_SIZE,
   MASTERY_THRESHOLDS,
@@ -91,14 +92,16 @@ describe('mastery points', () => {
     expect(five.marks).toEqual(['初主演', '得意演目', '看板役']);
   });
 
-  it('lists all 68 characters, keeping unplayed ones at Lv1 and sorting trained ones first', () => {
+  it('lists the whole roster, keeping unplayed ones at Lv1 and sorting trained ones first', () => {
     const roster = masteryRoster([edition('a', {}, { rank: 1, skillUsed: true })]);
-    expect(roster).toHaveLength(68);
+    const total = GAME_DATA.characters.length;
+    expect(roster).toHaveLength(total);
     const groups = masteryRosterGroups(roster);
     expect(groups.initial).toHaveLength(INITIAL_ROSTER_SIZE);
-    expect(groups.added).toHaveLength(68 - INITIAL_ROSTER_SIZE);
+    expect(groups.added).toHaveLength(total - INITIAL_ROSTER_SIZE);
     expect(groups.initial[0].characterId).toBe('momotaro');
     expect(groups.added.map((entry) => entry.characterId)).toContain('kalulu_lion');
+    expect(groups.added.map((entry) => entry.characterId)).toContain('kintaro_bear');
     expect(roster[0].characterId).toBe('momotaro');
     expect(roster[0].points).toBe(3);
     const untouched = roster.find((entry) => entry.characterId === 'alice');

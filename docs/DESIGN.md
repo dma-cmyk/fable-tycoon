@@ -135,7 +135,7 @@ public/assets/ chars/, npcs/, landmarks/, events/, ui/, voice/, sfx/, bgm/, map/
 
 ### 2.7 キャラクター特性（`PerkId`）と固有技（`CharacterSkill`）
 - 特性は型定義のコメント通り。各キャラに 1 つ。強さは控えめで、選ぶ楽しさを優先。
-- **固有技**（`src/core/skills.ts`）: 68 人全員が 1 年に 1 回、手番開始時に使える（`use_skill`）。相手を選ぶ技は `skill_target` フェーズ（`cancel` で温存）。効果は Effect の組み合わせで、`Who: 'target'` は固有技の中だけで使える。発動時はカットインと `lines.skill` の決め台詞。
+- **固有技**（`src/core/skills.ts`）: 名簿全員が 1 年に 1 回、手番開始時に使える（`use_skill`）。相手を選ぶ技は `skill_target` フェーズ（`cancel` で温存）。効果は Effect の組み合わせで、`Who: 'target'` は固有技の中だけで使える。発動時はカットインと `lines.skill` の決め台詞。
 - **手番の台詞**（`src/data/turnLines.json`、`sayTurnLine`）: キャラごとに 18 本（ふだん 6、首位・最下位・取り立て屋・目的地間近・最終年・異世界が各 2）。状況で候補を選び、乱数を使わず `(round, player)` のハッシュで決める（同じ人が連続で同じ台詞を言わない）。
 
 ### 2.8 CPU
@@ -178,7 +178,7 @@ sanitizeState(state): Omit<GameState, 'rng'> & { rng: 0 }
 ## 6. AI による拡張手順（`docs/CONTENT.md` に詳細）
 都市追加 = `cities.json` に追記 → `npm run board` → `npm run validate`。キャラ追加 = 画像 + characters.json → `npm run voice`。イベント追加 = events.json（出典付き）→ validate → voice。
 
-## 7. キャラクター（68 人、`characters.json` の id）
+## 7. キャラクター（91 人、`characters.json` の id）
 
 | シート | id（左上から右へ、4×2） |
 |---|---|
@@ -191,6 +191,9 @@ sanitizeState(state): Omit<GameState, 'rng'> & { rng: 0 }
 | 7 世界拡張A | panchatantra_croc ワニ, troll 橋の下のトロル, north_wind 北風, domovoi ドモヴォイ, firebird 火の鳥, tiger_fox 虎の威を借る狐, scheherazade シャハラザード, saci サシ・ペレレ |
 | 8 世界拡張B | condor アンデスのコンドル, kalulu カルル, leprechaun レプラコーン, kancil カンチル |
 | 9 世界拡張C | otohime 乙姫, bamboo_cutter 竹取の翁, tang_sanzang 三蔵法師, morgiana モルジアナ, geppetto ゼペット, race_hare 競走のウサギ, andean_fox アンデスのキツネ, kalulu_lion 井戸番のライオン |
+| 10 世界拡張D | kintaro_bear 金太郎のクマ, issun_princess 一寸法師の姫, bunbuku_showman 茶釜の興行師, kappa_horsekeeper 馬方, panchatantra_monkey ジャンブーの猿, tiger_fox_tiger 威を借りられた虎, kancil_croc カンチルのワニ, nyame 天の神ニャメ |
+| 11 世界拡張E | pedrinho ペドリーニョ, sun 太陽, goose_keeper ガチョウの飼い主, little_john リトル・ジョン, emperor_child 真実を言う子, carabas カラバス侯爵, miller_daughter 粉ひきの娘, sea_witch 海の魔女 |
+| 12 世界拡張F | duck_mother アヒルのお母さん, vasilisa ワシリーサ, thumbelina_swallow おやゆび姫のツバメ, billy_goat_big いちばん大きなヤギ, domovoi_hostess 家の女主人, ivan_firebird イワン王子, boliauns_tom トム・フィッツパトリック |
 
 NPC（`npcs.json`）: `piper1` ハーメルンの取り立て屋, `piper2` ブラック取り立て屋, `piper3` キング取り立て屋, `owl_anchor` フクロウキャスター, `tariff_bulldog` 関税おじさん（ブルドッグ）, `banker_pig` 大きすぎて潰せない銀行ブタ, `tech_kid` AI長者の天才児（ロボット）, `midas` ミダス王。
 

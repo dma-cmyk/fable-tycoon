@@ -383,13 +383,19 @@ describe('自分の送信によらない更新の検知', () => {
 });
 
 describe('相談役データ', () => {
-  it('45人分の配役があり、相談役と4つの台詞がそろっている', () => {
-    expect(implementedSellAdvisorCount()).toBe(45);
+  // 人数や「旧45＋増員×2」の式ではなく、名簿のID集合と配役のID集合を直接比べる。
+  // 同数の配役交換や、公開済みの相手の取り違えを見逃さない。
+  it('pairs every roster character exactly once and gives every advisor four lines', () => {
+    const rosterIds = new Set(GAME_DATA.characters.map((character) => character.id));
+    const pairedIds = new Set(Object.keys(sellAdviceData.pairs));
+    expect(pairedIds.size).toBe(rosterIds.size);
+    for (const id of rosterIds) expect(pairedIds.has(id), id).toBe(true);
+    expect(implementedSellAdvisorCount()).toBe(pairedIds.size);
     const advisorIds = new Set<string>();
     for (const [characterId, advisorId] of Object.entries(sellAdviceData.pairs)) {
-      expect(GAME_DATA.characters.some((character) => character.id === characterId)).toBe(true);
-      expect(GAME_DATA.characters.some((character) => character.id === advisorId)).toBe(true);
-      expect(advisorIds.has(advisorId)).toBe(false); // 相手の ID は重複しない
+      expect(rosterIds.has(characterId), characterId).toBe(true);
+      expect(rosterIds.has(advisorId), advisorId).toBe(true);
+      expect(advisorIds.has(advisorId), advisorId).toBe(false); // 相手の ID は重複しない
       advisorIds.add(advisorId);
       for (const reason of Object.keys(SELL_REASON_LABEL) as Array<keyof typeof SELL_REASON_LABEL>) {
         const line = sellAdviceLine(advisorId, reason);
@@ -397,12 +403,35 @@ describe('相談役データ', () => {
         expect(line).not.toMatch(/[0-9０-９]/);
       }
     }
-    expect(advisorIds.size).toBe(45);
+    expect(advisorIds.size).toBe(rosterIds.size);
+    for (const id of rosterIds) expect(advisorIds.has(id), id).toBe(true);
   });
 
-  it('未配役のキャラクターには相談役を返さない', () => {
-    expect(sellAdvisorIdFor('kintaro')).toBeNull();
-    expect(sellAdvisorCharacter(GAME_DATA, 'kintaro')).toBeNull();
+  it('keeps reason advice to facts true for every plan of that reason', () => {
+    // buildSellPlan は都市数・件数・収益・余分な現金を内部で比較するが、相談台詞は
+    // その具体的な数や順番を断定しない（例：「一つで済ませろ」「大きいものから」）。
+    const forbidden = /一つ|ひとつ|大きい|小さい|少ない|多い|最も|最初|最後|順|方から|手取りの大きい|都市の数|件数|港|浅い|深い|距離|遠い|近い|暖炉|池|畑|森/;
+    const forbiddenShort = /一緒に背負|肩代わり|私が払|俺が払|僕が払|立て替え/;
+    // 確認表に出ない項目を案内しない。借金・残債は short だけ、normal は独占の有無を前提にしない。
+    const debtOutsideShort = /借金|残債|残る収益|残る物件|残る街/;
+    for (const [advisorId, set] of Object.entries(sellAdviceData.lines)) {
+      for (const reason of ['break_monopoly', 'normal'] as const) {
+        expect(set[reason], `${advisorId}.${reason}`).not.toMatch(forbidden);
+        expect(set[reason], `${advisorId}.${reason}`).not.toMatch(debtOutsideShort);
+      }
+      expect(set.break_monopoly, `${advisorId}.break`).not.toMatch(/独占.*残る|残る.*独占/);
+      expect(set.break_monopoly, `${advisorId}.break`).not.toMatch(/失う年間収益/);
+      expect(set.normal, `${advisorId}.normal`).not.toMatch(/独占|残る収益|借金|残債/);
+      expect(set.protect_monopoly, `${advisorId}.protect`).not.toMatch(/借金|残債|残る収益/);
+      expect(set.short, `${advisorId}.short`).not.toMatch(forbiddenShort);
+      expect(set.short, `${advisorId}.short`).not.toMatch(/残る収益/);
+    }
+  });
+
+  it('returns no advisor for an unpaired or unknown character', () => {
+    expect(sellAdvisorIdFor('unknown_character')).toBeNull();
+    expect(sellAdvisorCharacter(GAME_DATA, 'unknown_character')).toBeNull();
+    expect(sellAdvisorIdFor(undefined)).toBeNull();
     expect(sellAdvisorIdFor('momotaro')).toBe('momo_pheasant');
     expect(sellAdvisorCharacter(GAME_DATA, 'momotaro')?.nameJa).toBe('キジ');
   });

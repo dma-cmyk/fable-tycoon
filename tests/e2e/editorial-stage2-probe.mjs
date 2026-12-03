@@ -437,7 +437,7 @@ async function scenarioPlay(browser) {
     .locator('.editorial-mastery-row')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-id')));
   const momotaroRow = page.locator('.editorial-mastery-row').filter({ hasText: '桃太郎' });
-  check('mastery: all 68 characters are listed', masteryRows === 68, `${masteryRows} rows`);
+  check('mastery: every roster character is listed', masteryRows === expectedIds.length, `${masteryRows} rows`);
   check(
     'mastery: displayed ids match the roster',
     displayedIds.length === expectedIds.length && expectedIds.every((id) => displayedIds.includes(id)),
@@ -451,12 +451,18 @@ async function scenarioPlay(browser) {
     (await voice.count()) === 1 && (await voice.isEnabled()),
     await voice.innerText().catch(() => ''),
   );
-  const lastNewRow = page.locator('.editorial-mastery-row[data-id="kalulu_lion"]');
-  check('mastery: the last new character is listed', (await lastNewRow.count()) === 1);
+  // 名簿の末尾（最後に追加した役）を正本から取り、その行を実際に開く。
+  const lastNewId = expectedIds[expectedIds.length - 1];
+  const lastNewName = await page.evaluate(async (id) => {
+    const module = await import('/src/data/index.ts');
+    return module.GAME_DATA.characters.find((character) => character.id === id)?.nameJa ?? '';
+  }, lastNewId);
+  const lastNewRow = page.locator(`.editorial-mastery-row[data-id="${lastNewId}"]`);
+  check('mastery: the last new character is listed', (await lastNewRow.count()) === 1, lastNewId);
   await lastNewRow.click();
   await page.waitForSelector('.editorial-mastery-detail .editorial-detail-title');
   const lastNewTitle = await page.locator('.editorial-mastery-detail .editorial-detail-title').innerText();
-  check('mastery: the last new character opens', lastNewTitle.includes('井戸番のライオン'), lastNewTitle);
+  check('mastery: the last new character opens', lastNewTitle.includes(lastNewName), `${lastNewId}: ${lastNewTitle}`);
   await shot(page, 'pc-mastery');
   await shot(page, 'pc-mastery-detail');
 

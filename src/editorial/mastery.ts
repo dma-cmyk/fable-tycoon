@@ -85,7 +85,7 @@ export function masteryOf(characterId: string, editions: readonly EditionRecord[
   };
 }
 
-/** 68人ぶん。未挑戦のキャラも Lv1・0点で並べる。 */
+/** 名簿全員ぶん。未挑戦のキャラも Lv1・0点で並べる。 */
 export function masteryRoster(editions: readonly EditionRecord[]): CharacterMastery[] {
   const byCharacter = new Map<string, EditionRecord[]>();
   for (const edition of editions) {
@@ -100,7 +100,7 @@ export function masteryRoster(editions: readonly EditionRecord[]): CharacterMast
     .sort((a, b) => b.points - a.points || b.completions - a.completions || a.name.localeCompare(b.name, 'ja'));
 }
 
-/** 達成表示用に、初期60人と追加分を分ける（一覧・検索は全68人のまま）。 */
+/** 達成表示用に、初期60人と追加分を分ける（一覧・検索は全名簿のまま）。 */
 export function masteryRosterGroups(roster: readonly CharacterMastery[]): {
   initial: CharacterMastery[];
   added: CharacterMastery[];

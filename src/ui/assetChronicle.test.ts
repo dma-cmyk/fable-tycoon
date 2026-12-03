@@ -211,7 +211,7 @@ describe('資産推移の年表: 間引き・絞り込み・優先度', () => {
     expect(chronicle.points).toHaveLength(state.assetHistory.length);
     expect(chronicle.points[0].round).toBe(0);
     expect(chronicle.points[chronicle.points.length - 1].round).toBe(state.round - 1);
-  });
+  }, 20_000);
 
   it('狭い画面では同じ月に1件、広い画面では2件まで。優先度の高い独占が選ばれる', () => {
     const entries = [

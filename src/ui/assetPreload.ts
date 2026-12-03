@@ -363,11 +363,19 @@ function titlePaths(): string[] {
   return ['assets/ui/keyart.webp'];
 }
 
-/** The base portraits the picker and the setup seat cards draw. */
+/**
+ * The base portraits the picker and the setup seat cards draw. Warm only the first screenful
+ * eagerly; the rest of the roster is queued for idle (fast links only) so a 91-character picker
+ * does not block the first card paint. Slow links keep the eager window smaller and never warm
+ * the whole roster.
+ */
+const PICKER_EAGER = 24;
+const PICKER_EAGER_CONSTRAINED = 12;
+const EXPRESSION_EAGER = 24;
+
 function pickerPaths(): string[] {
-  const urls: string[] = [];
-  for (const character of GAME_DATA.characters) urls.push(character.sprite);
-  return urls;
+  const limit = constrainedNetwork() ? PICKER_EAGER_CONSTRAINED : PICKER_EAGER;
+  return GAME_DATA.characters.slice(0, limit).map((character) => character.sprite);
 }
 
 const MAP_JSON = [
@@ -409,7 +417,15 @@ function startCityTilePaths(): string[] {
 
 function idlePaths(): string[] {
   const urls: string[] = [];
-  for (const character of GAME_DATA.characters) {
+  const constrained = constrainedNetwork();
+  // Portraits beyond the eager window arrive after the board, not before the first picker paint.
+  // Expressions are only warmed for a small leading set; every other face loads on demand when
+  // the message window actually shows that mood.
+  if (!constrained) {
+    for (const character of GAME_DATA.characters.slice(PICKER_EAGER)) urls.push(character.sprite);
+  }
+  const expressionLimit = constrained ? 0 : EXPRESSION_EAGER;
+  for (const character of GAME_DATA.characters.slice(0, expressionLimit)) {
     urls.push(`assets/chars/${character.id}_joy.webp`);
     urls.push(`assets/chars/${character.id}_sad.webp`);
   }

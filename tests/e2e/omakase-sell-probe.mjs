@@ -33,6 +33,7 @@ const OUT = path.join(ROOT, '.tmp/e2e/omakase-sell');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const ADVICE = JSON.parse(await readFile(path.join(ROOT, 'src/data/sellAdvice.json'), 'utf8'));
+const CHARACTERS = JSON.parse(await readFile(path.join(ROOT, 'src/data/characters.json'), 'utf8'));
 const PHEASANT = ADVICE.lines.momo_pheasant;
 
 const checks = [];
@@ -310,7 +311,7 @@ async function runUnassignedScenario(browser) {
     await injectSell(page, {
       cash: -10,
       owner: { [OSAKA]: 'me', 'tokyo-1': 'me', 'tokyo-2': 'me', 'tokyo-3': 'me', 'tokyo-4': 'me', 'tokyo-5': 'me', 'tokyo-6': 'me' },
-      characterId: 'kintaro',
+      characterId: 'unknown_hero',
     });
     await page.locator('.sell-dialog').waitFor({ timeout: 15_000 });
     const info = await page.evaluate(() => ({
@@ -325,7 +326,12 @@ async function runUnassignedScenario(browser) {
       })(),
     }));
     check('unassigned: おまかせボタンを出さない', !info.hasButton);
-    check('unassigned: 相談相手がいないことを案内する', info.note.includes('まだ相談相手がいません') && info.note.includes('45人'), info.note);
+    check(
+      'unassigned: 相談相手がいないことを案内する',
+      info.note.includes('まだ相談相手がいません') &&
+        info.note.includes(`${CHARACTERS.length}人中${Object.keys(ADVICE.pairs).length}人`),
+      info.note,
+    );
     check('unassigned: 手売りは残る', info.manualRows === 7, String(info.manualRows));
     check('unassigned: 案内が一覧の上にある', info.noteAboveList, String(info.noteAboveList));
     await shot(page, 'unassigned');

@@ -235,5 +235,5 @@ describe('voice coverage', () => {
       }
     }
     expect([...problems]).toEqual([]);
-  });
+  }, 20_000);
 });

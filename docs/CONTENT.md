@@ -25,7 +25,7 @@ npm run dev        # Vite 開発サーバー
 | `src/data/cities.json` | 340都市と物件 | 手書き |
 | `src/data/board.json` | 盤面ノード・辺 | `npm run board` |
 | `public/assets/map/land.json` | 投影済み陸地ポリゴン | `npm run board` |
-| `src/data/characters.json` | 68キャラクター | 手書き |
+| `src/data/characters.json` | 91キャラクター | 手書き |
 | `src/data/npcs.json` | NPC 8人 + narrator | 手書き |
 | `src/data/events.json` | ニュース・歴史・寓話イベント | 手書き |
 | `src/data/realms.json` | 天国・地獄・宇宙の各8駅と物件 | 手書き |
@@ -189,7 +189,7 @@ DESIGN 側の都市数合意を更新する。`id` は kebab-case ASCII で一�
 
 ## 3. キャラクターを追加する
 
-`characters.json` は `Character[]`。DESIGN.md §7 の **68人**が正本。追加・削除は DESIGN と相談する。
+`characters.json` は `Character[]`。DESIGN.md §7 の **91人**が正本。追加・削除は DESIGN と相談する。
 
 ```json
 {

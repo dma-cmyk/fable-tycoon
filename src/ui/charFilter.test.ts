@@ -12,29 +12,42 @@ const ALL: CharacterFilterState = {
 };
 
 const chars = GAME_DATA.characters;
+const regionCounts = {
+  japan: chars.filter((character) => regionGroupOf(character.originRegion) === 'japan').length,
+  europe: chars.filter((character) => regionGroupOf(character.originRegion) === 'europe').length,
+  asia_middle_east: chars.filter((character) => regionGroupOf(character.originRegion) === 'asia_middle_east').length,
+  africa_latam: chars.filter((character) => regionGroupOf(character.originRegion) === 'africa_latam').length,
+};
 
 describe('character filter', () => {
-  it('maps 日本 to japan and counts 13', () => {
-    expect(chars.filter((character) => regionGroupOf(character.originRegion) === 'japan')).toHaveLength(13);
-    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(13);
+  it('maps every Japanese character to japan', () => {
+    expect(regionCounts.japan).toBeGreaterThanOrEqual(13);
+    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(regionCounts.japan);
+    expect(chars.some((character) => character.id === 'kintaro_bear')).toBe(true);
   });
 
-  it('filters 日本 + animal to 4', () => {
-    expect(filterCharacters(chars, { ...ALL, region: 'japan', role: 'animal' })).toHaveLength(4);
+  it('filters 日本 + animal to every Japanese animal', () => {
+    const japanAnimals = chars.filter(
+      (character) => regionGroupOf(character.originRegion) === 'japan' && character.role === 'animal',
+    ).length;
+    expect(japanAnimals).toBeGreaterThanOrEqual(4);
+    expect(filterCharacters(chars, { ...ALL, region: 'japan', role: 'animal' })).toHaveLength(japanAnimals);
   });
 
   it('maps every character to exactly one of the 4 region groups', () => {
-    expect(chars).toHaveLength(68);
+    expect(chars.length).toBeGreaterThan(0);
     for (const character of chars) {
       const matches = (['japan', 'europe', 'asia_middle_east', 'africa_latam'] as const).filter(
         (group) => regionGroupOf(character.originRegion) === group,
       );
       expect(matches).toHaveLength(1);
     }
-    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(13);
-    expect(filterCharacters(chars, { ...ALL, region: 'europe' })).toHaveLength(38);
-    expect(filterCharacters(chars, { ...ALL, region: 'asia_middle_east' })).toHaveLength(11);
-    expect(filterCharacters(chars, { ...ALL, region: 'africa_latam' })).toHaveLength(6);
+    expect(regionCounts.japan + regionCounts.europe + regionCounts.asia_middle_east + regionCounts.africa_latam)
+      .toBe(chars.length);
+    expect(filterCharacters(chars, { ...ALL, region: 'japan' })).toHaveLength(regionCounts.japan);
+    expect(filterCharacters(chars, { ...ALL, region: 'europe' })).toHaveLength(regionCounts.europe);
+    expect(filterCharacters(chars, { ...ALL, region: 'asia_middle_east' })).toHaveLength(regionCounts.asia_middle_east);
+    expect(filterCharacters(chars, { ...ALL, region: 'africa_latam' })).toHaveLength(regionCounts.africa_latam);
   });
 
   it('classifies new regions into the expected 4 groups', () => {

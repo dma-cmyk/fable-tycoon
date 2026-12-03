@@ -388,7 +388,7 @@ describe('year-end interview from a real engine settlement', () => {
 describe('year-end interview data', () => {
   it('has all ten answers for every character and all ten reporter questions', () => {
     const lines = allYearEndInterviewLines();
-    expect(lines).toHaveLength(68 * 10 + 10);
+    expect(lines).toHaveLength(GAME_DATA.characters.length * 10 + 10);
     for (const situation of SITUATIONS) {
       expect(YEAR_END_INTERVIEW.questions[situation]?.length).toBeGreaterThan(0);
     }

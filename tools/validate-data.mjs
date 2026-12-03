@@ -13,6 +13,11 @@ import { MAP_W, MAP_H } from './lib/project.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DATA_DIR = join(ROOT, 'src/data');
+/**
+ * 分割実装中の作業ツリーだけで使う明示オプション。通常の公開用検証では、正本 DESIGN.md §7 と
+ * characters.json の ID 集合が一致しない場合にエラーにする（片側欠落を公開させない）。
+ */
+const ALLOW_PENDING_ROSTER = process.argv.includes('--allow-pending-roster');
 const REALM_W = 2400;
 const REALM_H = 1350;
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -157,7 +162,12 @@ function designCharacterIds() {
     const cell = line.split('|').map((s) => s.trim())[2] ?? '';
     for (const m of cell.matchAll(/([a-z][a-z0-9_]+)\s+[^,]+/g)) ids.push(m[1]);
   }
-  return new Set(ids);
+  const seen = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) err('docs/DESIGN.md', `duplicate character id "${id}" in §7`);
+    seen.add(id);
+  }
+  return seen;
 }
 const DESIGN_CHAR_IDS = designCharacterIds();
 
@@ -178,7 +188,7 @@ function designNpcIds() {
 }
 const DESIGN_NPC_IDS = designNpcIds();
 
-if (DESIGN_CHAR_IDS.size !== 68) err('docs/DESIGN.md', `parsed ${DESIGN_CHAR_IDS.size} character ids (expected 68)`);
+if (DESIGN_CHAR_IDS.size === 0) err('docs/DESIGN.md', 'parsed 0 character ids (the §7 table is required)');
 if (DESIGN_CARD_IDS.size !== 23) err('docs/DESIGN.md', `parsed ${DESIGN_CARD_IDS.size} card ids (expected 23)`);
 if (DESIGN_NPC_IDS.size !== 8) err('docs/DESIGN.md', `parsed ${DESIGN_NPC_IDS.size} NPC ids (expected 8)`);
 
@@ -678,8 +688,15 @@ if (data['characters.json'] !== undefined) {
         }
       }
     });
-    if (chars.length !== 68) err('characters.json', `expected 68 characters, got ${chars.length}`);
-    for (const id of DESIGN_CHAR_IDS) if (!ids.has(id)) err('characters.json', `missing character id "${id}" from DESIGN.md §7`);
+    if (chars.length === 0) err('characters.json', 'must list at least one character');
+    // DESIGN.md §7 は最終名簿の正本。通常の公開用検証では片側欠落をエラーにする。
+    // 分割実装中の作業ツリーだけ `--allow-pending-roster` で警告に落とせる。
+    for (const id of DESIGN_CHAR_IDS) {
+      if (ids.has(id)) continue;
+      const message = `DESIGN.md §7 declares "${id}" but it is not in characters.json`;
+      if (ALLOW_PENDING_ROSTER) warn('characters.json', `${message} (allowed by --allow-pending-roster)`);
+      else err('characters.json', message);
+    }
     for (const id of ids) if (!DESIGN_CHAR_IDS.has(id)) err('characters.json', `unknown character id "${id}" (not in DESIGN.md §7)`);
     charIds = ids;
   }
@@ -807,7 +824,7 @@ if (data['turnLines.json'] !== undefined) {
 }
 
 // ---------------------------------------------------------------- endingTalk
-// エンディング会話（報告書 135）: 全 68 キャラ × 8 種 + 特別賞 6 件 + ペア 36 組 + ナレーション。
+// エンディング会話（報告書 135）: 全キャラ × 8 種 + 特別賞 6 件 + ペア 36 組 + ナレーション。
 // 全行が音声化される固定文なので、英数字禁止・45 文字以内をここで保証する。
 const ENDING_TALK_KEYS = ['rank1', 'rank2', 'rank3', 'rankLast', 'award', 'toWinner', 'toLast', 'farewell'];
 const ENDING_AWARD_IDS = ['landlord', 'monopolist', 'comeback', 'rocket', 'crash', 'steady'];
@@ -925,7 +942,7 @@ if (data['endingTalk.json'] !== undefined) {
 }
 
 // ---------------------------------------------------------------- yearEndInterview
-// 年末決算の取材（2026-12-02）: 全 68 キャラ × 10 状況の回答 + 記者の共通質問 10 本。
+// 年末決算の取材（2026-12-02）: 全キャラ × 10 状況の回答 + 記者の共通質問 10 本。
 // すべて固定文で音声化されるため、英数字禁止・42 文字以内・既存の声付き台詞との同文禁止。
 const INTERVIEW_KEYS = ['final', 'debt', 'piper', 'fall', 'rise', 'monopoly', 'returned', 'lead', 'last', 'steady'];
 const INTERVIEW_MAX_CHARS = 42;

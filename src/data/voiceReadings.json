@@ -580,6 +580,160 @@
       "accentType": 0,
       "priority": 10,
       "note": "新キャラ8人の名前・和語の読み（175m）"
+    },
+    {
+      "surface": "金太郎のクマ",
+      "pronunciation": "キンタロウノクマ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "一寸法師の姫",
+      "pronunciation": "イッスンボウシノヒメ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "茶釜の興行師",
+      "pronunciation": "チャガマノコウギョウシ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "馬方",
+      "pronunciation": "ウマカタ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "ジャンブーの猿",
+      "pronunciation": "ジャンブーノサル",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "威を借りられた虎",
+      "pronunciation": "イヲカリラレタトラ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "カンチルのワニ",
+      "pronunciation": "カンチルノワニ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "天の神ニャメ",
+      "pronunciation": "テンノカミニャメ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "ペドリーニョ",
+      "pronunciation": "ペドリーニョ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "ガチョウの飼い主",
+      "pronunciation": "ガチョウノカイヌシ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "リトル・ジョン",
+      "pronunciation": "リトルジョン",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ前半12人の名前・和語の読み（176b）"
+    },
+    {
+      "surface": "真実を言う子",
+      "pronunciation": "シンジツヲイウコ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "カラバ侯爵",
+      "pronunciation": "カラバコウシャク",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "粉ひきの娘",
+      "pronunciation": "コナヒキノムスメ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "海の魔女",
+      "pronunciation": "ウミノマジョ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "アヒルのお母さん",
+      "pronunciation": "アヒルノオカアサン",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "ワシリーサ",
+      "pronunciation": "ワシリーサ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "おやゆび姫のツバメ",
+      "pronunciation": "オヤユビヒメノツバメ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "いちばん大きなヤギ",
+      "pronunciation": "イチバンオオキナヤギ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "家の女主人",
+      "pronunciation": "イエノオンナシュジン",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "イワン王子",
+      "pronunciation": "イワンオウジ",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
+    },
+    {
+      "surface": "トム・フィッツパトリック",
+      "pronunciation": "トムフィッツパトリック",
+      "accentType": 0,
+      "priority": 10,
+      "note": "新キャラ後半11人の名前・和語の読み（176c）"
     }
   ],
   "rules": [

@@ -556,11 +556,14 @@ function characterCard(
 ): HTMLButtonElement {
   const perk = perkInfo(character.perk);
   const spriteUrl = characterSprite(character);
-  // Only request a portrait we already hold. If loading failed (e.g. sprite not generated yet),
-  // render the neutral fallback instead of leaving a perpetual loading shimmer.
+  // Cards own their portrait request: a low-priority lazy <img> is fetched when the card enters
+  // the viewport, even if the boot preloader only warmed the first screenful (D07). The class is
+  // cleared on load, so a card that was empty when the picker opened fills in as soon as the
+  // image arrives. Failed sprites fall back to the neutral image instead of a broken icon.
   const ready = !!preloadedImage(spriteUrl);
-  const failed = !ready && imageFailed(spriteUrl);
-  const portraitSrc = ready ? spriteUrl : failed ? IMAGE_FALLBACK_SRC : null;
+  const failed = imageFailed(spriteUrl);
+  const portraitSrc = failed ? IMAGE_FALLBACK_SRC : spriteUrl;
+  const loading = !ready && !failed;
   return h(
     'button',
     {
@@ -576,20 +579,30 @@ function characterCard(
     },
     h(
       'span',
-      { class: `char-card-art ${portraitSrc ? '' : 'is-loading'}`.trim(), attrs: { style: `--char-color:${character.color}` } },
-      portraitSrc
-        ? h('img', {
-            attrs: {
-              src: portraitSrc,
-              alt: character.nameJa,
-              // Fixed box so the card never reflows when the portrait lands (CSS sets 78px).
-              width: '78',
-              height: '78',
-              decoding: 'async',
-              draggable: 'false',
-            },
-          })
-        : null,
+      { class: `char-card-art ${loading ? 'is-loading' : ''}`.trim(), attrs: { style: `--char-color:${character.color}` } },
+      h('img', {
+        attrs: {
+          src: portraitSrc,
+          alt: character.nameJa,
+          // Fixed box so the card never reflows when the portrait lands (CSS sets 78px).
+          width: '78',
+          height: '78',
+          decoding: 'async',
+          loading: 'lazy',
+          draggable: 'false',
+        },
+        on: {
+          load: (event) => {
+            (event.currentTarget as HTMLElement | null)?.closest('.char-card-art')?.classList.remove('is-loading');
+          },
+          error: (event) => {
+            const image = event.currentTarget as HTMLImageElement | null;
+            if (!image) return;
+            image.src = IMAGE_FALLBACK_SRC;
+            image.closest('.char-card-art')?.classList.remove('is-loading');
+          },
+        },
+      }),
       h('span', { class: 'char-card-role', text: ROLE_JA[character.role] }),
       taken ? h('span', { class: 'char-card-taken', text: '選択中' }) : null,
       current ? h('span', { class: 'char-card-current', text: '相棒' }) : null,

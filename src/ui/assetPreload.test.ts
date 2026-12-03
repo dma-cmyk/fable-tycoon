@@ -41,6 +41,16 @@ describe('boot preloader paths', () => {
     }
   });
 
+  it('does not warm the whole roster or every expression on a slow link', () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } });
+    const picker = assetPathsForTier('picker');
+    expect(picker.length).toBeLessThan(GAME_DATA.characters.length);
+    expect(picker).toEqual(GAME_DATA.characters.slice(0, picker.length).map((character) => character.sprite));
+    const idle = assetPathsForTier('idle');
+    expect(idle.filter((path) => /_joy\.webp$|_sad\.webp$/.test(path))).toEqual([]);
+    expect(idle.filter((path) => GAME_DATA.characters.some((character) => character.sprite === path))).toEqual([]);
+  });
+
   it('keeps the bulk event art on a fast link', () => {
     vi.stubGlobal('navigator', { connection: { saveData: false, effectiveType: '4g' } });
     const paths = assetPathsForTier('idle');

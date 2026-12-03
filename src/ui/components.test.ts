@@ -11,6 +11,7 @@ import { openShopDialog } from './components/shopDialog';
 import * as assetPreload from './assetPreload';
 import { IMAGE_FALLBACK_SRC } from './imageFallback';
 import { EVENT_IMAGE_IDS } from './assetManifest';
+import { regionGroupOf } from './charFilter';
 import { ResultScreen } from './screens/result';
 
 class FakeClassList {
@@ -603,8 +604,15 @@ describe('UI component regression tests', () => {
     void fakeModalHost;
   });
 
-  it('CharacterPicker renders all 68 characters, 4 region filters, and fallback portraits when sprites are missing', () => {
-    vi.spyOn(assetPreload, 'tierProgress').mockReturnValue({ loaded: 68, total: 68, tier: 'picker' });
+  it('CharacterPicker renders the whole roster, 4 region filters, and fallback portraits when sprites are missing', () => {
+    const total = GAME_DATA.characters.length;
+    const counts = {
+      japan: GAME_DATA.characters.filter((character) => regionGroupOf(character.originRegion) === 'japan').length,
+      europe: GAME_DATA.characters.filter((character) => regionGroupOf(character.originRegion) === 'europe').length,
+      asia_middle_east: GAME_DATA.characters.filter((character) => regionGroupOf(character.originRegion) === 'asia_middle_east').length,
+      africa_latam: GAME_DATA.characters.filter((character) => regionGroupOf(character.originRegion) === 'africa_latam').length,
+    };
+    vi.spyOn(assetPreload, 'tierProgress').mockReturnValue({ loaded: total, total, tier: 'picker' });
     vi.spyOn(assetPreload, 'preloadedImage').mockImplementation((url) =>
       url.includes('panchatantra_croc') ? undefined : ({} as HTMLImageElement),
     );
@@ -629,10 +637,10 @@ describe('UI component regression tests', () => {
 
     openCharacterPicker({ modal, onPick });
 
-    expect(subtitleText).toContain('68 人の中から 1 人');
-    expect(rootBody.querySelector('.char-count')?.textContent).toBe('68 / 68 人');
+    expect(subtitleText).toContain(`${total} 人の中から 1 人`);
+    expect(rootBody.querySelector('.char-count')?.textContent).toBe(`${total} / ${total} 人`);
     const cards = rootBody.querySelectorAll('.char-card');
-    expect(cards).toHaveLength(68);
+    expect(cards).toHaveLength(total);
 
     // Missing sprite renders neutral fallback instead of staying stuck on is-loading.
     const crocCard = cards.find((c) => c.dataset.character === 'panchatantra_croc');
@@ -644,16 +652,16 @@ describe('UI component regression tests', () => {
     // Region filter chips include the 4 groups + all.
     const chips = rootBody.querySelectorAll('.char-filter-chip');
     const labels = chips.map((chip) => chip.textContent);
-    expect(labels.some((t) => t.includes('日本13'))).toBe(true);
-    expect(labels.some((t) => t.includes('ヨーロッパ38'))).toBe(true);
-    expect(labels.some((t) => t.includes('アジア・中東11'))).toBe(true);
-    expect(labels.some((t) => t.includes('アフリカ・中南米6'))).toBe(true);
+    expect(labels.some((t) => t.includes(`日本${counts.japan}`))).toBe(true);
+    expect(labels.some((t) => t.includes(`ヨーロッパ${counts.europe}`))).toBe(true);
+    expect(labels.some((t) => t.includes(`アジア・中東${counts.asia_middle_east}`))).toBe(true);
+    expect(labels.some((t) => t.includes(`アフリカ・中南米${counts.africa_latam}`))).toBe(true);
 
-    // Clicking Africa/LatAm filter narrows cards to 4.
+    // Clicking Africa/LatAm filter narrows cards to that group.
     const africaChip = chips.find((chip) => chip.textContent.includes('アフリカ・中南米'));
     africaChip?.click();
-    expect(rootBody.querySelectorAll('.char-card')).toHaveLength(6);
-    expect(rootBody.querySelector('.char-count')?.textContent).toBe('6 / 68 人');
+    expect(rootBody.querySelectorAll('.char-card')).toHaveLength(counts.africa_latam);
+    expect(rootBody.querySelector('.char-count')?.textContent).toBe(`${counts.africa_latam} / ${total} 人`);
 
     // Selecting a new character and confirming invokes onPick.
     const saciCard = rootBody.querySelectorAll('.char-card').find((c) => c.dataset.character === 'saci');
