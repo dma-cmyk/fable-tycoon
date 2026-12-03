@@ -1703,7 +1703,7 @@ async function createSplitRoom(
         roomId: hostSession.roomId,
         name: 'old-key',
         token: oldIdentity.fingerprint,
-        boardVersion: BOARD_VERSION.replace(/-r\d+$/, ''),
+        boardVersion: BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, ''),
       });
       await waitForPeerMessage(
         seen,
@@ -1815,7 +1815,7 @@ async function createSplitRoom(
       seat: 1,
       lobby,
       chat: [],
-      boardVersion: BOARD_VERSION.replace(/-r\d+$/, ''),
+      boardVersion: BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, ''),
       gen: 1,
     });
     await rejected;

@@ -14,6 +14,7 @@
 import { GAME_DATA } from '../data/index';
 import { REALMS } from '../core/realm';
 import type { RealmId } from '../core/types';
+import { EVENT_IMAGE_IDS } from './assetManifest';
 import { withDeployVersion } from './assetVersion';
 import { rememberWarmedUrl } from './serviceWorker';
 import { PIPER_SCENE_IMAGE } from './piperArt';
@@ -441,6 +442,10 @@ function idlePaths(): string[] {
   const skipEventArt = constrainedNetwork();
   for (const event of GAME_DATA.events) {
     if (!event.image) continue;
+    // 絵がまだ生成されていない記事（EVENT_IMAGE_IDS 未登録）は、画面も描かないので先読みしない。
+    // 登録前に URL を積むと、起動のたびに存在しないファイルへ 404 を出してしまう。
+    const stem = event.image.split('/').pop()?.replace(/\.[a-z]+$/i, '');
+    if (!stem || !EVENT_IMAGE_IDS.has(stem)) continue;
     if (skipEventArt && event.image.startsWith('assets/events/')) continue;
     urls.push(event.image);
   }

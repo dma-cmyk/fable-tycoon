@@ -150,11 +150,11 @@ function buildGrades(def: ScenarioSeed): ScenarioGradeDef[] {
 const DEFINITIONS: ScenarioSeed[] = [
   {
     id: 'port-ledger',
-    revision: 1,
+    revision: 2,
     name: '港湾会計、三月で締切',
     shortName: '港湾会計',
     years: 3,
-    seed: 5,
+    seed: 11,
     startCityId: 'amsterdam',
     roster: [
       { characterId: 'sinbad', isCpu: false },
@@ -205,11 +205,11 @@ const DEFINITIONS: ScenarioSeed[] = [
   },
   {
     id: 'ai-boom',
-    revision: 1,
+    revision: 2,
     name: 'AIバブル特別決算',
     shortName: 'AIバブル',
     years: 3,
-    seed: 2,
+    seed: 248,
     startCityId: 'tokyo',
     roster: [
       { characterId: 'alice', isCpu: false },

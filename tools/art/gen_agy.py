@@ -80,10 +80,16 @@ def prompt_for(row: dict, data: dict, dst: Path) -> str:
             break
     ref_text = ""
     if refs:
+        if row["style"] == "photoreal":
+            how = ("次のファイルを画像として読み、写真の光・質感・色の雰囲気と、"
+                   "キャラクターの外見だけを参考にしてください。構図や文字をそのまま写さないこと。")
+        else:
+            how = ("次のファイルを画像として読み、絵柄（線の太さ・塗り・配色）と"
+                   "キャラクターの外見だけを参考にしてください。構図や文字をそのまま写さないこと。")
         ref_text = (
             "# 参照画像\n"
-            "次のファイルを画像として読み、絵柄（線の太さ・塗り・配色）とキャラクターの外見だけを参考にしてください。"
-            "構図や文字をそのまま写さないこと。\n"
+            + how
+            + "\n"
             + "\n".join(f"- {p}" for p in refs)
             + "\n\n"
         )
@@ -122,6 +128,12 @@ def run_row(row: dict, data: dict) -> bool:
             with LOG.open("a") as f:
                 f.write(json.dumps({"job": row["eventId"], "generator": "agy", "quota": line.strip()},
                                    ensure_ascii=False) + "\n")
+            dump = ROOT / ".tmp/events1art/agy-error.txt"
+            dump.parent.mkdir(parents=True, exist_ok=True)
+            dump.write_text(
+                f"job={row['eventId']}\nexit={proc.returncode}\n\n"
+                f"--- stdout ---\n{proc.stdout}\n\n--- stderr ---\n{proc.stderr}\n")
+            print(f"QUOTA_DUMP {dump} exit={proc.returncode}", flush=True)
             print(f"QUOTA {line.strip()}", flush=True)
             raise SystemExit(3)
     got: Path | None = dst if dst.exists() and dst.stat().st_size > 10_000 else None
@@ -130,7 +142,12 @@ def run_row(row: dict, data: dict) -> bool:
         if got is not None:
             shutil.copy(got, dst)
     if got is None:
-        print(f"FAIL {row['eventId']}: no image\n{out[-800:]}", flush=True)
+        dump = ROOT / ".tmp/events1art/agy-error.txt"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_text(
+            f"job={row['eventId']}\nexit={proc.returncode}\n\n"
+            f"--- stdout ---\n{proc.stdout}\n\n--- stderr ---\n{proc.stderr}\n")
+        print(f"FAIL {row['eventId']}: no image (raw: {dump})\n{out[-800:]}", flush=True)
         with LOG.open("a") as f:
             f.write(json.dumps({"job": row["eventId"], "generator": "agy", "failed": True}) + "\n")
         return False

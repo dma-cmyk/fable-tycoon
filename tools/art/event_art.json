@@ -1,7 +1,7 @@
 {
  "styles": {
   "chibi": "添付画像の絵柄に合わせた、明るいセル塗りのデフォルメ調ボードゲームイラスト。2.5頭身のちびキャラ、太く濃い輪郭線、鮮やかな色、やわらかいハイライト。かわいい顔で毒のある状況を描く。実在の人物・実在企業のロゴ・ブランドマークは描かない。",
-  "photoreal": "報道写真のようにリアルな質感の 1 枚絵。ただし被写体はすべて童話キャラクターの着ぐるみ・擬人化で、実在の人物には似せない。フラッシュ撮影の記者会見、現場写真のような妙に生々しい空気。実在の企業ロゴ・ブランドマーク・看板の文字は描かない。",
+  "photoreal": "報道写真のようにリアルな質感の 1 枚絵。ただし被写体はすべて童話キャラクターの着ぐるみ・擬人化で、実在の人物には似せない。人物は写真の中の着ぐるみや撮影用の操り人形のように立体で、アニメ調の線・セル塗り・ちびキャラの比率にはしない。フラッシュ撮影の記者会見、現場写真のような妙に生々しい空気。実在の企業ロゴ・ブランドマーク・看板の文字は描かない。",
   "engraving": "19世紀の風刺新聞に載る手彩色の銅版画（エングレービング）風の1枚絵。クリーム色の紙（#f3e9d2）の上に、濃いセピアのインク（#2b2118）で細い輪郭線を引き、陰影は細密なクロスハッチと点描で刻む。彩色は手作業で平らに塗ったような暖かいくすみ色（マスタード #d9a62e、くすみグリーン #7d9a55、テラコッタ #c4623f、落ち着いた海のターコイズ #3f9a9a、朱 #d2412f、くすみローズ #c98a8a）を中心にし、版ずれのように色が輪郭から少しだけはみ出す。ツヤのあるグラデーション、アニメ調のセル塗り、ネオンの青、ガラス質の光沢、CG っぽい発光は使わない。全体に新聞紙のざらつきとインクの濃淡があり、古い挿絵の落ち着いた空気。キャラクターは public/assets/chars のスプライトと同じ衣装・色・持ち物のまま描く（白いはちまきと赤紺の和装の桃太郎、王冠と白マントと赤い水玉の下着の裸の王様、丸メガネと青いスニーカーのカメ、赤いとんがり帽子と糸車のルンペル、赤いコートと紫のベストに懐中時計の白ウサギ、灰色でふわふわのアヒルの子、赤いリボンで巻き毛の義姉、ロボットの天才児）。実在の人物・実在企業のロゴ・ブランドマークは描かない。"
  },
  "rows": [
@@ -3391,6 +3391,274 @@
    "status": "done",
    "output": "public/assets/events/ugly-duckling-rebranding.webp",
    "generator": "codex"
+  },
+  {
+   "eventId": "news-cancel-rule-vacated",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。高級オフィスの受付ホール。真鍮の枠の大きな回転扉があり、赤いとんがり帽子の小人ルンペルが、受付カウンターの小さな赤いボタンを自慢げに指さしている。赤いスカーフと金の刺繍の衣装のモルジアナが腕を組み、回転扉の向こうを見つめている。扉を抜けた先はまた同じ受付カウンターで、出口を探した動物たちの行列が受付の後ろへ戻ってきている。磨かれた石の床、観葉植物、白い照明。ボタンにも壁にも文字はない。",
+   "refs": [
+    "public/assets/chars/rumpel.webp",
+    "public/assets/chars/morgiana.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_49",
+   "slot": 1,
+   "output": "public/assets/events/news-cancel-rule-vacated.webp"
+  },
+  {
+   "eventId": "hist-window-tax-bricks",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。夕方の煉瓦造りの住宅の外壁。二階の窓が一つ、新しい煉瓦と漆喰で塞がれ、隣の窓には明かりがともっている。白い頭巾と割烹着のバーバ・ヤーガが、こてと煉瓦を手に外壁の足場に立って満足そうにしている。塞いだ窓の上には、文字のない大きな羊皮紙の貼り紙と赤い蝋の封印。家の中では、金の三つ編みと赤い頭巾のワシリーサが、残った窓辺でランプを掲げ、暗くなった部屋を照らしている。",
+   "refs": [
+    "public/assets/chars/baba_yaga.webp",
+    "public/assets/chars/vasilisa.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "output": "public/assets/events/hist-window-tax-bricks.webp",
+   "sheet": "ev_49",
+   "slot": 2
+  },
+  {
+   "eventId": "hist-salad-oil-warehouse-receipts",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。薄暗い食用油の倉庫。天井近くまで並ぶ巨大な鉄の油タンク。縞のスーツと蝶ネクタイの豚の銀行家が、薄い紙の帳面を高く掲げて満面の笑みを浮かべている。赤いスカーフのモルジアナが、その隣のタンクの大きな栓を工具で開け、中を覗き込んでいる。タンクの中はからっぽで、底に乾いた錆と油の染みだけ。床にこぼれた油は一滴もない。帳面に文字はない。",
+   "refs": [
+    "public/assets/npcs/banker_pig.webp",
+    "public/assets/chars/morgiana.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_49",
+   "slot": 3,
+   "output": "public/assets/events/hist-salad-oil-warehouse-receipts.webp"
+  },
+  {
+   "eventId": "news-unsold-shoes-no-destruction",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。高級靴店の裏手の薄暗い倉庫。文字のない値札の付いた靴箱が天井近くまで山積みになっている。ピンクのフリルドレスと金の巻き毛の義姉が、手袋の手でマッチを擦り、靴の山のそばの小さな煉瓦の焼却炉に近づけている。銀色のドレスのシンデレラが、靴箱を一つ胸に抱えて義姉の後ろに隠れ、困った顔で見ている。焼却炉の煙突から細い煙。靴はどれも新品で、床に散らばっている。",
+   "refs": [
+    "public/assets/chars/stepsister.webp",
+    "public/assets/chars/cinderella.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_49",
+   "slot": 4,
+   "output": "public/assets/events/news-unsold-shoes-no-destruction.webp"
+  },
+  {
+   "eventId": "news-us-upfront-ticket-fees",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。夜の劇場の切符売り場。電球の飾りが並ぶカウンターの内側に、白い鉢巻きと青い波模様の法被の茶釜の興行師が立ち、指先ほどの小さな券を掲げて得意げに笑っている。カウンターの上には、床まで垂れる長い長い料金の紙がうねりながら広がっている。銀色のドレスのシンデレラが、ガラスの靴でその紙の端を押さえ、あきれた顔で紙の長さを見渡している。紙には文字も数字もない。",
+   "refs": [
+    "public/assets/chars/bunbuku_showman.webp",
+    "public/assets/chars/cinderella.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_50",
+   "slot": 1,
+   "output": "public/assets/events/news-us-upfront-ticket-fees.webp"
+  },
+  {
+   "eventId": "hist-sewing-machine-patent-pool",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。十九世紀の工房。鋳鉄の足踏みミシンの針が、布ではなく、布より何倍も分厚い契約書の束を縫い進めている。赤いとんがり帽子のルンペルが、その紙の束を両手で送り込み、うれしそうにしている。銀色のドレスのシンデレラが、まだ縫い上がらない袖のドレスを腕に抱え、ため息をついている。机の上には糸巻きと蝋、窓から午後の光。紙には文字も数字もない。",
+   "refs": [
+    "public/assets/chars/rumpel.webp",
+    "public/assets/chars/cinderella.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_50",
+   "slot": 2,
+   "output": "public/assets/events/hist-sewing-machine-patent-pool.webp"
+  },
+  {
+   "eventId": "news-right-to-disconnect-au",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。夜の商店街。シャッターの下りた小さな店の前に、赤いコートと紫のベストの白ウサギが、書類の束を小脇に抱えて呼び鈴を何度も押している。ガラスの向こうでは、丸メガネと青いスニーカーのカメが、湯気の立つ茶碗を両手に持ち、スリッパ姿で静かに立っている。店の戸には文字のない閉店の札。街灯の光と、アスファルトの濡れた反射。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/tortoise.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_50",
+   "slot": 3,
+   "output": "public/assets/events/news-right-to-disconnect-au.webp"
+  },
+  {
+   "eventId": "news-last-us-circulating-cent",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。古い造幣所の作業場。真鍮の大きな天秤の片方の皿に、傷のない小さな金属の円盤が一枚だけ載り、もう片方の皿には原料の金属の塊が山と積まれて、天秤は原料側に深く傾いている。竹を背負った竹取の翁が、天秤を指さして首を振っている。王冠と白いマント、赤い水玉の下着姿の裸の王様が、天秤をちらりとも見ずに手をひらひらさせている。奥には硬貨を打つ機械と金属の粉。円盤には模様も文字もない。",
+   "refs": [
+    "public/assets/chars/bamboo_cutter.webp",
+    "public/assets/chars/naked_emperor.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "output": "public/assets/events/news-last-us-circulating-cent.webp",
+   "sheet": "ev_50",
+   "slot": 4
+  },
+  {
+   "eventId": "hist-mars-orbiter-units",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。宇宙計画の管制室。硬い蛍光灯の下、長い机の上で、黒髪に花飾りのかぐや姫が一本の長い定規を立て、ゼペットが別の目盛りの定規を横に突き合わせている。二本の目盛りの間隔ははっきり違っている。机には軌道の線が描かれた紙が広がり、端が床へ滑り落ちている。奥の大きな画面には赤い火星の映像。画面にも紙にも文字も数字もない。",
+   "refs": [
+    "public/assets/chars/kaguya.webp",
+    "public/assets/chars/geppetto.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_51",
+   "slot": 1,
+   "output": "public/assets/events/hist-mars-orbiter-units.webp"
+  },
+  {
+   "eventId": "news-eu-meeting-bundle",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。窓のない会議室。長い机の中央に、ひもで一括りにされたたくさんの箱が置かれ、重みで机がわずかにたわんでいる。白い鉢巻きの白ウサギが机の先頭に立ち、身振り大きく説明している。丸メガネのカメが席に座り、湯気の立つ茶碗を前に、机に山と積まれた無地の議事録の束を眺めている。壁には無地の紙がびっしりと貼られ、時計の針だけが進んでいる。紙には文字も数字もない。",
+   "refs": [
+    "public/assets/chars/white_rabbit.webp",
+    "public/assets/chars/tortoise.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_51",
+   "slot": 2,
+   "output": "public/assets/events/news-eu-meeting-bundle.webp"
+  },
+  {
+   "eventId": "hist-ideal-x-container",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。夕方の港。錆びたトラックから、波板の大きな貨物箱をクレーンがそのまま船へ吊り上げている。ターバンと青い衣装のシンドバッドが、手元の書類を片手に指示を出している。黒髪に花飾りの乙姫が、漆塗りの宝箱を胸に抱え、宝物ではなく貨物箱の寸法を測るように見上げている。桟橋には同じ形の箱が整然と並び、潮風に揺れるロープとオレンジ色の光。箱にも船にも文字や模様はない。",
+   "refs": [
+    "public/assets/chars/sinbad.webp",
+    "public/assets/chars/otohime.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_51",
+   "slot": 3,
+   "output": "public/assets/events/hist-ideal-x-container.webp"
+  },
+  {
+   "eventId": "news-uk-director-identity",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。石造りの登記所の受付窓口。青い貴族の服と三角帽子のカラバ侯爵が、自分の顔全体を隠すほど大きな名刺を両手で差し出している。名刺は金の縁取りだけの無地で、文字はない。粉ひきの娘が、受付の台の上で小さな手鏡を掲げ、名刺の後ろにいる本人の顔を映そうとしている。窓口の奥で、眼鏡をかけた動物の係員が書類の手を止めて眉を上げている。木のカウンターとスタンプ台。",
+   "refs": [
+    "public/assets/chars/carabas.webp",
+    "public/assets/chars/miller_daughter.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_51",
+   "slot": 4,
+   "output": "public/assets/events/news-uk-director-identity.webp"
+  },
+  {
+   "eventId": "hist-railroad-standard-time",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。十九世紀の駅のプラットホーム。煉瓦の壁に時計が三つ並び、どれも針の位置がばらばらで、文字盤に数字はない。茶色のベストの競走のウサギが、懐中時計を振りながら走り込んでくる。丸メガネと青いスニーカーのカメが、一枚の無地の時刻表を広げて落ち着いて見せている。背後には蒸気機関車が停まり、白い蒸気が立ちこめている。時刻表にも壁にも文字や数字はない。",
+   "refs": [
+    "public/assets/chars/race_hare.webp",
+    "public/assets/chars/tortoise.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_52",
+   "slot": 1,
+   "output": "public/assets/events/hist-railroad-standard-time.webp"
+  },
+  {
+   "eventId": "news-ai-review-order-reversal",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。開店前の薄暗い菓子店。椅子は机の上に上げられ、厨房の棚はからっぽ。カウンターの前に、客の代わりに等身大の段ボールの切り抜き人形が並び、それぞれが無地の札を掲げている。紫の魔女の帽子とローブのお菓子の家の魔女が、満面の笑みで札の山を整えている。青いリボンの三つ編みのグレーテルが厨房の戸を開けて中を覗き込み、肩をすくめている。棚には色とりどりの飴。札には文字も数字もない。",
+   "refs": [
+    "public/assets/chars/candy_witch.webp",
+    "public/assets/chars/gretel.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_52",
+   "slot": 2,
+   "output": "public/assets/events/news-ai-review-order-reversal.webp"
+  },
+  {
+   "eventId": "hist-brazil-real-unit-first",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。少し色あせたスーパーの売り場。赤い帽子と緑の短パンの少年サシ・ペレレが、目盛りの間隔が違う二本の木の物差しを、缶詰の棚の前に並べて突き合わせている。麦わら帽子のペドリーニョが、古い革の財布を開けて中を覗き込み、首をかしげている。棚の商品には、文字のない値札が二枚ずつ付いている。天井の蛍光灯と、年代物のレジ台。",
+   "refs": [
+    "public/assets/chars/saci.webp",
+    "public/assets/chars/pedrinho.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_52",
+   "slot": 3,
+   "output": "public/assets/events/hist-brazil-real-unit-first.webp"
+  },
+  {
+   "eventId": "news-jp-app-store-doors",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。夕方の石橋のたもと。橋の左右に別々の入口があり、欄干には無地の案内板が二枚、左右を指すように傾いている。橋の下から出てきた毛むくじゃらのトロルが、地図の束を抱えて料金所の前に立ち、にやりとしている。赤い鉢巻きの一寸法師が、洗い桶ほどの小さな舟の縁に立ち、腰の針の刀に手を置いて、地図の値段を指さして交渉している。石畳と川の水面の反射。板にも地図にも文字はない。",
+   "refs": [
+    "public/assets/chars/troll.webp",
+    "public/assets/chars/issun.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "sheet": "ev_52",
+   "slot": 4,
+   "output": "public/assets/events/news-jp-app-store-doors.webp"
+  },
+  {
+   "eventId": "hist-window-tax-bricks_v2",
+   "target": "hist-window-tax-bricks",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。夕方の古い煉瓦造りの住宅の外壁。二階の窓が一つ、アーチ形の石の窓枠と窓台はそのまま残り、枠の内側だけが新しい明るい色の煉瓦と漆喰で完全に埋められている。古い壁の煉瓦とは色が違うので、塞がれた窓の形がはっきり分かる。白い頭巾と割烹着のバーバ・ヤーガが、こてと煉瓦を手に外壁の足場に立って満足そうにしている。その隣の窓には明かりがともり、家の中では金の三つ編みと赤い頭巾のワシリーサが、残った窓辺でランプを掲げている。塞いだ窓の横には文字のない大きな羊皮紙と赤い蝋の封印。",
+   "refs": [
+    "public/assets/chars/baba_yaga.webp",
+    "public/assets/chars/vasilisa.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "output": "public/assets/events/hist-window-tax-bricks.webp"
+  },
+  {
+   "eventId": "news-last-us-circulating-cent_v2",
+   "target": "news-last-us-circulating-cent",
+   "priority": 4,
+   "style": "photoreal",
+   "prompt": "参照画像の 1 枚目は写真の質感の見本、残りは人物の外見の見本。古い造幣所の作業場。真鍮の大きな天秤の片方の皿に、傷のない小さな金属の円盤が一枚だけ載り、もう片方の皿には原料の金属の塊が山と積まれて、天秤は原料側に深く傾いている。竹を背負った竹取の翁が、天秤を指さして首を振っている。王冠と白いマント、赤い水玉の下着だけを身につけた裸の王様が、素肌の胸と丸い腹を出して、天秤をちらりとも見ずに手をひらひらさせている。奥には硬貨を打つ機械と金属の粉。円盤には模様も文字もない。",
+   "refs": [
+    "public/assets/chars/bamboo_cutter.webp",
+    "public/assets/chars/naked_emperor.webp"
+   ],
+   "status": "done",
+   "generator": "codex",
+   "output": "public/assets/events/news-last-us-circulating-cent.webp"
   }
  ],
  "notes": {
@@ -3400,6 +3668,7 @@
  },
  "style_refs": {
   "chibi": "public/assets/events/ai.webp",
-  "engraving": "tools/art/style/engraving_ref.png"
+  "engraving": "tools/art/style/engraving_ref.png",
+  "photoreal": "public/assets/events/bank-run-2023.webp"
  }
 }

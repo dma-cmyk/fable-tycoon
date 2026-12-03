@@ -1,10 +1,11 @@
 /**
- * 第2段階の追加が通常の対局を1バイトも変えていないことを固定する。
+ * キャラクター追加が通常の対局を1バイトも変えていないことを固定する。
  *
- * このハッシュは第1段階までの実装（main e15e3962）で、同じ設定・同じ手順
- * （createGame → game_over まで全席 cpuDecide）を回して採取した基準値。
- * 「特別号の初期化関数を足した」「観測を足した」だけで、通常の seed・状態・Fx が
- * 変わっていないことを、利用者から見える対局そのもので確認する。
+ * このハッシュは基準実装で、同じ設定・同じ手順（createGame → game_over まで全席 cpuDecide）を
+ * 回して採取した基準値。ニュース・歴史16件の追加（177f）は抽選プールそのものを変えるため、
+ * 公開済みの基準は2026-12-03に同じ手順で取り直した。以後、記事を足したときも同じ理由で
+ * 取り直す（記事の追加は通常対局の抽選結果を意図的に変える）。キャラクターだけを足した場合は
+ * 下の2つ目の試験が、記事プールを共有したまま依頼主の表示以外が変わらないことを固定する。
  * 年末取材（175d）が足した記録だけの `yearFacts`・決算の `facts` は、比較から外す
  * （乱数・お金・順位・CPU の判断には使われない）。
  *
@@ -31,7 +32,7 @@ const CONFIG: GameConfig = {
   ],
 };
 
-const BASELINE_HASH = '05e29fb21763e064c7d002b255f9f0ad7b20383f029a8941bf230bbf151c08e2';
+const BASELINE_HASH = 'f1b06125e60279d13ae116ff3b3616b92150a2bb7750dceee1c5c94bdc7dc16c';
 /** 第1段階までに公開した名簿（この後に追加したキャラは先頭60人より後ろに並ぶ）。 */
 const BASELINE_ROSTER_SIZE = 60;
 /** 公開版 main の名簿（68人）。次の弾はこの後ろにだけ増える。 */
@@ -71,10 +72,10 @@ function run(data: GameData, normalize: (key: string, value: unknown) => unknown
 }
 
 describe('normal game identity after stage 2', () => {
-  it('keeps the published 60-character roster byte-identical to the stage-1 baseline', () => {
+  it('keeps the published 60-character roster byte-identical to the current baseline', () => {
     const data: GameData = { ...GAME_DATA, characters: GAME_DATA.characters.slice(0, BASELINE_ROSTER_SIZE) };
     const result = run(data, withoutYearFacts);
-    expect(result.steps).toBe(447);
+    expect(result.steps).toBe(479);
     expect(result.hash).toBe(BASELINE_HASH);
   }, 20_000);
 
@@ -85,8 +86,8 @@ describe('normal game identity after stage 2', () => {
     };
     const current = run(GAME_DATA, withoutErrandIdentity);
     const previous = run(oldRoster, withoutErrandIdentity);
-    expect(current.steps).toBe(447);
-    expect(previous.steps).toBe(447);
+    expect(current.steps).toBe(479);
+    expect(previous.steps).toBe(479);
     expect(current.hash).toBe(previous.hash);
   }, 20_000);
 });

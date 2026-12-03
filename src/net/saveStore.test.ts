@@ -1079,7 +1079,7 @@ describe('card-rule revision saves', () => {
       context: { mode: 'solo', years: 20, label: '' },
     });
     expect(written.ok).toBe(true);
-    const previousKey = BOARD_VERSION.replace(/-r\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, '');
     const id = manualSaveId(1);
     const key = `${SAVE_KEY_PREFIX}${id}`;
     const payload = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
@@ -1123,7 +1123,7 @@ describe('card-rule revision saves', () => {
       summary: { boardVersion: string };
       room: string;
     };
-    const previousKey = BOARD_VERSION.replace(/-r\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, '');
 
     const other = structuredClone(payload);
     other.summary.boardVersion = 'b-deadbeef';
@@ -1149,15 +1149,16 @@ describe('card-rule revision saves', () => {
 
 describe('character roster revision saves', () => {
   const olderKeys = (): string[] => {
-    const withoutRoster = BOARD_VERSION.replace(/-r\d+$/, '');
-    // 実際に公開した 68 人版（-r1）。実装の定数から作らず、実在した接尾辞をそのまま残す。
+    // 記事プール追加前の 91 人版（-r2）と、実際に公開した 68 人版（-r1）。
+    const publishedBeforeEvents = BOARD_VERSION.replace(/-e\d+$/, '');
+    const withoutRoster = publishedBeforeEvents.replace(/-r\d+$/, '');
     const publishedRoster = `${withoutRoster}-r1`;
     const withoutYearFacts = withoutRoster.replace(/-y\d+$/, '');
     const bare = withoutYearFacts.replace(/-c\d+$/, '');
-    return [publishedRoster, withoutRoster, withoutYearFacts, bare];
+    return [publishedBeforeEvents, publishedRoster, withoutRoster, withoutYearFacts, bare];
   };
 
-  it('upgrades every published same-board key, including the bare, -c1, -y1 and -r1 builds', () => {
+  it('upgrades every published same-board key, including the bare, -c1, -y1, -r1 and -r2 builds', () => {
     const fake = installStorage();
     const keys = olderKeys();
     keys.forEach((boardVersion, index) => {
@@ -1200,7 +1201,7 @@ describe('character roster revision saves', () => {
     const payload = JSON.parse(fake.map.get(key) as string) as {
       summary: { boardVersion: string; protocolVersion: number };
     };
-    payload.summary.boardVersion = BOARD_VERSION.replace(/-r\d+$/, '');
+    payload.summary.boardVersion = BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, '');
     payload.summary.protocolVersion = PROTOCOL_VERSION - 1;
     fake.map.set(key, JSON.stringify(payload));
 

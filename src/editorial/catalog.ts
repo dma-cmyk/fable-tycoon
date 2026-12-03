@@ -38,7 +38,7 @@ export const ARTICLES: ArticleEntry[] = GAME_DATA.events.map((event) => ({
 
 export const ARTICLES_BY_ID = new Map(ARTICLES.map((entry) => [entry.id, entry]));
 
-/** 抽選記事200（ニュース62・歴史46・寓話92）＋特報2。 */
+/** 抽選記事216（ニュース71・歴史53・寓話92）＋特報2。 */
 export const ARTICLE_COUNTS = {
   total: ARTICLES.length,
   draw: ARTICLES.filter((entry) => entry.kind !== 'special').length,

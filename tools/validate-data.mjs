@@ -1203,7 +1203,9 @@ if (data['events.json'] !== undefined) {
       if (ev.image !== undefined && !isStr(ev.image)) err(`${p}.image`, 'must be a public-relative path');
       else if (isStr(ev.image)) {
         const file = join(ROOT, 'public', ev.image);
-        if (!existsSync(file)) err(`${p}.image`, `file not found: public/${ev.image}`);
+        // 絵は別工程（並行ブランチ）で生成する。データだけ先に登録できるよう、未生成は警告に留める
+        // （報告117と同じ扱い。生成後に警告は消える）。
+        if (!existsSync(file)) warn(`${p}.image`, `file not found: public/${ev.image}`);
         else {
           const size = imageSize(file);
           if (!size) warn(`${p}.image`, `cannot read image size: ${ev.image}`);

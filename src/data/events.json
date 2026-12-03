@@ -20052,5 +20052,1840 @@
       }
     ],
     "image": "assets/events/final-cinderella-midnight-bell.webp"
+  },
+  {
+    "id": "news-cancel-rule-vacated",
+    "image": "assets/events/news-cancel-rule-vacated.webp",
+    "title": "解約ボタン、規則のほうが先に消える",
+    "kind": "news",
+    "fact": "米連邦取引委員会は2024年10月、定期契約を簡単に解約できるようにする規則改正を公表した。2025年7月、連邦控訴裁判所は事前の規制影響分析を欠いた手続上の問題で改正を取り消し、2026年2月12日に委員会は規則の文面を改正前に戻した。",
+    "sources": [
+      {
+        "title": "Custom Communications, Inc. v. FTC, No. 24-3137 (8th Cir.) - United States Court of Appeals",
+        "url": "https://ecf.ca8.uscourts.gov/opndir/25/07/243137P.pdf",
+        "date": "2025-07-08"
+      },
+      {
+        "title": "Revision of the Negative Option Rule, Withdrawal of the CARS Rule, Removal of the Non-Compete Rule - Federal Register",
+        "url": "https://www.govinfo.gov/content/pkg/FR-2026-02-12/html/2026-02866.htm",
+        "date": "2026-02-12"
+      },
+      {
+        "title": "Click to Cancel: The FTC's amended Negative Option Rule - Federal Trade Commission",
+        "url": "https://www.ftc.gov/business-guidance/blog/2024/10/click-cancel-ftcs-amended-negative-option-rule-what-it-means-your-business",
+        "date": "2024-10-16"
+      }
+    ],
+    "satireNote": "米国の連邦規則改正・取消し・文面復元が元ネタ。迷路の契約、台詞、金銭効果は架空で、ほかの消費者保護法が消えたという意味ではありません。",
+    "weight": 5,
+    "minYear": 1,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "narrator",
+        "text": "入会はボタン一つ、解約は迷路の奥。それを直すはずの規則のほうが先に消えました。"
+      },
+      {
+        "speaker": "char:rumpel",
+        "text": "解約ボタンならあるよ。押すと会員の継続画面をぐるぐる回れる親切設計さ。"
+      },
+      {
+        "speaker": "char:morgiana",
+        "text": "あら、出口の看板だけ立派に立てて、扉は壁に絵で描いておいたのね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "規則は手続きの不備で取り消され、迷路だけが残りました。客が迷う時間も、大事な収益源です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "出口を作る",
+        "detail": "現金-12億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:rumpel",
+            "text": "弁護士を連れてくるなんて野暮だね。仕方ない、出口の鍵も別料金で付けておくよ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "契約を点検",
+        "detail": "現金+12億。メディアの収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 0.9,
+            "years": 2,
+            "label": "解約窓口の点検"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:morgiana",
+            "text": "小さな注釈を拾い上げただけで報酬になるわ。宣伝の言葉ほど信用できないものね。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "出口案内を開業",
+        "detail": "55%で+38億、45%で-18億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.55,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 38
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -18
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "出口を有料で教える案内所が開業しました。迷路の地図を売る商売が、一番割に合うようです。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-unsold-shoes-no-destruction",
+    "image": "assets/events/news-unsold-shoes-no-destruction.webp",
+    "title": "売れ残りの靴、焼却前提の商法に待った",
+    "kind": "news",
+    "fact": "欧州連合では2026年7月19日から、大企業が売れ残りの衣服・服飾品・履物を廃棄することが原則禁止された。安全上の問題や模倣品などの例外があり、中規模企業への適用は2030年から。小規模・零細企業は対象外とされる。",
+    "sources": [
+      {
+        "title": "Ban on destruction of unsold clothes and shoes enters into application - European Commission",
+        "url": "https://environment.ec.europa.eu/news/ban-destruction-unsold-clothes-and-shoes-enters-application-2026-07-17_en",
+        "date": "2026-07-17"
+      },
+      {
+        "title": "Regulation (EU) 2024/1781 on ecodesign for sustainable products - EUR-Lex",
+        "url": "https://eur-lex.europa.eu/eli/reg/2024/1781",
+        "date": "2024"
+      }
+    ],
+    "satireNote": "売れ残りを廃棄することへの規制が元ネタ。靴の格付けと再利用便の収益は創作で、あらゆる廃棄を禁止する話ではありません。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:stepsister",
+        "text": "安売りしたら靴の格が下がるわ。焼却炉に入れれば、希少な品と自慢できるのよ。"
+      },
+      {
+        "speaker": "char:cinderella",
+        "text": "在庫を燃やして品薄を演出するなんて、煙を売っているのと変わらないわね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "売れ残りの廃棄に待ったが掛かりました。煙で希少価値を釣り上げる商法も、そろそろ曲がり角です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "直して売る工房",
+        "detail": "現金-13億。工業の収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.28,
+            "years": 2,
+            "label": "修理して再販"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:geppetto",
+            "text": "直せばまた歩ける靴を焼くとはな。わしの工房なら、直すだけで立派な商売になるぞ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "店頭で値引き",
+        "detail": "現金+18億。メディアの収益×0.93（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 18
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 0.93,
+            "years": 2,
+            "label": "売れ残り一斉値引き"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:stepsister",
+            "text": "値引きの値札を貼るなんて屈辱よ。でも、高級な広告より今の現金のほうが大事だわ。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "再利用の便を出す",
+        "detail": "現金+8億。物流物件1件につき+4億（持っていなければ0）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "shipping",
+            "perProperty": 4
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:red_hood",
+            "text": "焼却炉へ運ぶより、次の街へ運ぶほうがよほど儲かるわ。しっかり配送料も頂くわよ。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "news-us-upfront-ticket-fees",
+    "image": "assets/events/news-us-upfront-ticket-fees.webp",
+    "title": "券の値段、ようやく券の値段になる",
+    "kind": "news",
+    "fact": "米連邦取引委員会の規則は2025年5月12日から、ライブイベントの券や短期宿泊の価格を表示する際、必須料金を含む総額を明示するよう求めた。手数料そのものを一律に禁止する規則ではない。",
+    "sources": [
+      {
+        "title": "The Rule on Unfair or Deceptive Fees: Frequently Asked Questions - Federal Trade Commission",
+        "url": "https://www.ftc.gov/business-guidance/resources/rule-unfair-or-deceptive-fees-frequently-asked-questions",
+        "date": "2025-05-01"
+      },
+      {
+        "title": "Trade Regulation Rule on Unfair or Deceptive Fees - Federal Register",
+        "url": "https://www.govinfo.gov/content/pkg/FR-2025-01-10/html/2024-30293.htm",
+        "date": "2025-01-10"
+      }
+    ],
+    "satireNote": "総額表示の対象と趣旨は実際の規則に基づきます。架空の興行主、手数料、効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:bunbuku_showman",
+        "text": "木戸銭は格安だぞ！ もっとも、入場するには発券料と席料と空気代が要るがな。"
+      },
+      {
+        "speaker": "char:cinderella",
+        "text": "それなら最初から一番大きな字で書いて。お会計で増える値段は魔法じゃないわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "必須料金の総額表示が義務化されました。手数料自体は禁止されず、隠す手品だけが退場です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "総額で売る",
+        "detail": "現金+10億。急行列車きっぷカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express2",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:bunbuku_showman",
+            "text": "全部込みの値段を書いたら、今度は正直な小屋だと評判が上がったぜ。商売は分からんな。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "窓口を立て直す",
+        "detail": "現金-18億。観光の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -18
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tourism",
+            "mult": 1.3,
+            "years": 2,
+            "label": "正札の興行"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:cinderella",
+            "text": "正直な値段の看板に掛け替える費用は痛いけれど、会計で驚かない劇場には客も集まるわ。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "料金の内訳を売る",
+        "detail": "観光物件1件につき+5億（持っていなければ0）。メディアの収益×0.92（2年）。",
+        "effects": [
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "tourism",
+            "perProperty": 5
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 0.92,
+            "years": 2,
+            "label": "内訳書の販売"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "内訳書には手数料の名前がずらりと並びました。隠すのをやめても、請求の項目は減りません。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-right-to-disconnect-au",
+    "image": "assets/events/news-right-to-disconnect-au.webp",
+    "title": "退勤後の通知、上司だけが勤務中",
+    "kind": "news",
+    "fact": "豪州では2024年8月26日に小規模以外の事業所、2025年8月26日に小規模事業所で、勤務時間外の連絡を合理的な範囲で拒む権利が始まった。連絡そのものの全面禁止ではなく、拒否が不合理かは連絡の理由などで判断される。",
+    "sources": [
+      {
+        "title": "New right to disconnect laws - Fair Work Ombudsman",
+        "url": "https://www.fairwork.gov.au/about-us/workplace-laws/legislation-changes/closing-loopholes/right-to-disconnect",
+        "date": "2025-08-26"
+      },
+      {
+        "title": "Fair Work Act 2009 (Compilation 71), Division 6 - Federal Register of Legislation",
+        "url": "https://www.legislation.gov.au/C2009A00028/2026-04-02/2026-04-02/text/original/epub/OEBPS/document_2/document_2.html",
+        "date": "2026-04-02"
+      }
+    ],
+    "satireNote": "勤務時間外の連絡に関する豪州の権利が元ネタ。架空の上司の用件とゲーム効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:white_rabbit",
+        "text": "至急だ！ 明日の会議の資料を、今夜じゅうに全員で確認しておいてくれ！"
+      },
+      {
+        "speaker": "char:tortoise",
+        "text": "明日の会議ですね。では、明日の始業時刻に全力でお返事いたしますよ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "時間外の連絡を拒む権利が認められました。社員の夜を無料在庫と数える習慣はおしまいです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "当番には手当を出す",
+        "detail": "現金-12億。工業の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.3,
+            "years": 2,
+            "label": "夜番手当"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "なるほど、深夜の返事に手当を出せば、本当に急ぐ用事だけが残るわけか！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "閉店時間を守る",
+        "detail": "現金+12億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:tortoise",
+            "text": "扉にしっかり鍵を掛けたほうが、翌朝の仕事はかえって速く片づくものですよ。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "夜の受付を外注",
+        "detail": "現金+24億。ITの収益×0.92（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 24
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 0.92,
+            "years": 2,
+            "label": "夜間受付の外注"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "夜間の連絡を外注に任せたら、私の急ぎ癖まで静かに眠ってしまったよ！"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-last-us-circulating-cent",
+    "image": "assets/events/news-last-us-circulating-cent.webp",
+    "title": "一セント硬貨、製造終了と原価三セント超",
+    "kind": "news",
+    "fact": "米造幣局は2025年11月12日、流通用の1セント硬貨の製造を終える記念の打刻を行った。発表時点の製造原価は1枚3.69セントで、既存の硬貨が使えなくなるという発表ではない。",
+    "sources": [
+      {
+        "title": "US Mint presses final pennies as production ends after more than 230 years - AP News",
+        "url": "https://apnews.com/article/us-mint-treasury-department-penny-end-production-86139df5644ef0885a9baf98e9677380",
+        "date": "2025-11-12"
+      },
+      {
+        "title": "Penny Production Cessation FAQs - U.S. Department of the Treasury",
+        "url": "https://home.treasury.gov/news/featured-stories/penny-production-cessation-faqs",
+        "date": "2025-12-23"
+      }
+    ],
+    "satireNote": "流通用硬貨の製造終了と原価が元ネタ。王国の造幣所・記念品・効果は架空です。",
+    "weight": 5,
+    "minYear": 1,
+    "once": true,
+    "months": [
+      10,
+      11,
+      12
+    ],
+    "lines": [
+      {
+        "speaker": "char:bamboo_cutter",
+        "text": "作れば作るほど原価割れじゃ。この造幣所、真面目に働くほど赤字が膨らむわい。"
+      },
+      {
+        "speaker": "char:naked_emperor",
+        "text": "構わぬ！ 足りない原価は見えない国の威厳で穴埋めしておけ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "流通用の小銭がついに製造を終えました。額面より製造費が重い硬貨は、歴史の棚へ送られます。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "遊休設備を貸す",
+        "detail": "現金+16億。工業の収益×1.12（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 16
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.12,
+            "years": 2,
+            "label": "造幣設備の貸出"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:bamboo_cutter",
+            "text": "赤字の硬貨を打つよりも、遊んだ機械を貸したほうがよほど黒字になるわい。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "記念品の工房",
+        "detail": "55%で+38億、45%で-18億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.55,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 38
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -18
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:naked_emperor",
+            "text": "製造終了の希少品だぞ！ 王の証明書付きで高く売れるか、ただの銅くずになるか勝負だ。"
+          }
+        ],
+        "cpuWeight": 0.9
+      },
+      {
+        "label": "釣り銭を整理",
+        "detail": "現金+10億。金の卵カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "golden_egg",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "赤字を生む硬貨を整理した金庫から、思わぬ金の卵が出ました。今ある硬貨もまだ使えます。"
+          }
+        ],
+        "cpuWeight": 1
+      }
+    ]
+  },
+  {
+    "id": "news-eu-meeting-bundle",
+    "image": "assets/events/news-eu-meeting-bundle.webp",
+    "title": "会議を外せるセット発売、外す相談に会議",
+    "kind": "news",
+    "fact": "欧州委員会は2025年9月12日、大手事務ソフト会社が会議ツールの抱き合わせをめぐる競争上の懸念に対応して示した約束を受け入れ、法的拘束力を持たせた。会議ツールなしの版を安く提供することや、競合サービスとの相互運用の措置が含まれる。",
+    "sources": [
+      {
+        "title": "Commission accepts commitments offered by Microsoft to address competition concerns related to Teams - European Commission",
+        "url": "https://ec.europa.eu/commission/presscorner/detail/en/ip_25_2048",
+        "date": "2025-09-12"
+      },
+      {
+        "title": "Summary of Commission Decision of 12 September 2025 (Cases AT.40721 and AT.40873) - EUR-Lex",
+        "url": "https://eur-lex.europa.eu/eli/C/2025/6579/oj/eng",
+        "date": "2025-12-18"
+      }
+    ],
+    "satireNote": "当局が事業者の約束を拘束力あるものにした事例です。会議の連鎖と効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:white_rabbit",
+        "text": "急いで！ 会議ツールを外すかどうか決める緊急会議が、もう始まるんだ！"
+      },
+      {
+        "speaker": "char:tortoise",
+        "text": "まずはその会議を外してから、ゆっくり話し合ってはいかがですか。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "会議ツール抜きの版が用意されましたが、導入を決める社内会議だけは今も満席です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "単品を売る",
+        "detail": "現金+12億。ITの収益×1.18（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.18,
+            "years": 2,
+            "label": "会議なしの版"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "会議なしの単品がよく売れたぞ！ すぐにお祝い会議の案内を出さなくては！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "他社とつなぐ",
+        "detail": "現金-15億。魔法のじゅうたんカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "carpet",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:tortoise",
+            "text": "他社ともつながるのは良いことです。せめて接続のたびに会議を挟まないでくださいね。"
+          }
+        ],
+        "cpuWeight": 0.9
+      },
+      {
+        "label": "会議で日当を取る",
+        "detail": "現金+30億。次の手番1回休み。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 30
+          },
+          {
+            "op": "skip",
+            "who": "self",
+            "turns": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mad_hatter",
+            "text": "今日の議題は会議を減らす件、明日は議事録を読む会議さ。休む暇がないほど儲かるよ。"
+          }
+        ],
+        "cpuWeight": 0.8
+      }
+    ]
+  },
+  {
+    "id": "news-uk-director-identity",
+    "image": "assets/events/news-uk-director-identity.webp",
+    "title": "登記の社長に本人確認、名刺だけでは通れず",
+    "kind": "news",
+    "fact": "英国の法人登記機関は2025年11月18日から、新任の取締役などに本人確認を求め始めた。既存の取締役や会社を実質的に支配する対象者には、提出日程に応じた12か月の移行期間が設けられた。",
+    "sources": [
+      {
+        "title": "Companies House confirms identity verification rollout from 18 November 2025 - GOV.UK",
+        "url": "https://www.gov.uk/government/news/companies-house-confirms-identity-verification-rollout-from-18-november-2025",
+        "date": "2025-08-05"
+      },
+      {
+        "title": "Verifying your identity for Companies House - GOV.UK",
+        "url": "https://www.gov.uk/guidance/verifying-your-identity-for-companies-house",
+        "date": "2025"
+      }
+    ],
+    "satireNote": "登記当局の本人確認制度が元ネタ。架空の侯爵や部署の台詞・金額・都市効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:carabas",
+        "text": "名刺の肩書きは金箔押しだ。この立派な肩書きだけで、登記の本人欄も十分だろう。"
+      },
+      {
+        "speaker": "char:miller_daughter",
+        "text": "綺麗な箔押しね。で、その名刺の持ち主は、本当に息をしている人間なの？"
+      },
+      {
+        "speaker": "narrator",
+        "text": "新任取締役の本人確認が始まりました。会社より名刺だけが先に育つ商法には、逆風です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "名簿を照合",
+        "detail": "現金+10億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:miller_daughter",
+            "text": "名簿を照合したら、侯爵の実印が猫の足跡だったわ。名前を確かめておいて正解ね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "窓口の仕事を引受",
+        "detail": "現金-12億。ロンドンの好況（物件価格・収益 ×1.12、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "city_mod",
+            "city": "london",
+            "mult": 1.12,
+            "years": 2,
+            "label": "本人確認の窓口",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:carabas",
+            "text": "ロンドンの確認窓口を作るにも元手が要るな。これで私の肩書きにも、ようやく中身がつく。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "架空部署を畳む",
+        "detail": "現金+23億。金融の収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 23
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 0.9,
+            "years": 2,
+            "label": "名義だけの部署"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "名義だけの役員室を畳んだら、名刺の束が現金に変わりました。融資の審査は少し厳しくなります。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-ai-review-order-reversal",
+    "image": "assets/events/news-ai-review-order-reversal.webp",
+    "title": "口コミ製造に出た命令、翌年に取り消し",
+    "kind": "news",
+    "fact": "米連邦取引委員会は2024年12月、生成AIによるレビュー作成サービスについて、同意に基づく最終命令を承認した。2025年12月22日、委員会はその個別命令を再審査のうえ取り消したが、偽レビュー一般を合法にする決定ではない。",
+    "sources": [
+      {
+        "title": "FTC Approves Final Order against Rytr, Seller of an AI Testimonial & Review Service - Federal Trade Commission",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2024/12/ftc-approves-final-order-against-rytr-seller-ai-testimonial-review-service-providing-subscribers",
+        "date": "2024-12-18"
+      },
+      {
+        "title": "FTC Reopens and Sets Aside Rytr Final Order - Federal Trade Commission",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2025/12/ftc-reopens-sets-aside-rytr-final-order-response-trump-administrations-ai-action-plan",
+        "date": "2025-12-22"
+      }
+    ],
+    "satireNote": "一つの行政命令の承認と取消しが元ネタ。お菓子店の架空の投稿と金額は創作で、実在の事業者・投稿についての断定ではありません。",
+    "weight": 4,
+    "minYear": 1,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "char:candy_witch",
+        "text": "開店前なのに、店の評判は星が満開よ。まだお客が一人も来ていないのにね。"
+      },
+      {
+        "speaker": "char:gretel",
+        "text": "お菓子を焼くよりも、褒め言葉を大量生産するほうが安く済むのね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "個別企業への命令は翌年に取り消されました。もっとも、架空の行列が許されたわけではありません。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "試食会を開く",
+        "detail": "現金-13億。食品の収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -13
+          },
+          {
+            "op": "industry_mod",
+            "industry": "food",
+            "mult": 1.28,
+            "years": 2,
+            "label": "本物の試食会"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:gretel",
+            "text": "本物の客に食べてもらうなんて一番遠回りね。でも、嘘の星より長く稼げるやり方よ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "出どころを表示",
+        "detail": "現金+10億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:candy_witch",
+            "text": "誰が書いたか名前を並べろですって？ じゃあ正直な宣伝だと言い張るしかないわね。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "拍手を大量発注",
+        "detail": "45%で+44億、55%で-25億。",
+        "effects": [
+          {
+            "op": "gamble",
+            "chance": 0.45,
+            "win": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": 44
+              }
+            ],
+            "lose": [
+              {
+                "op": "cash",
+                "who": "self",
+                "amount": -25
+              }
+            ]
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "機械が打った拍手が鳴り響いています。偽の行列が本物を呼ぶか、見抜かれて散るかは賭け次第です。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "news-jp-app-store-doors",
+    "image": "assets/events/news-jp-app-store-doors.webp",
+    "title": "アプリ売り場に別の入口、門番は案内所を開設",
+    "kind": "news",
+    "fact": "日本では2025年12月18日、指定事業者を対象にスマートフォンの基本ソフトやアプリ流通での競争を促す法律が全面施行された。これに合わせ、対象企業の一つが日本で別のアプリストアを利用できるようにする変更を発表した。",
+    "sources": [
+      {
+        "title": "スマートフォンにおいて利用される特定ソフトウェアに係る競争の促進に関する法律 - e-Gov法令検索",
+        "url": "https://laws.e-gov.go.jp/law/506AC0000000058",
+        "date": "2025-12-18"
+      },
+      {
+        "title": "Apple announces changes to iOS in Japan - Apple Newsroom",
+        "url": "https://www.apple.com/newsroom/2025/12/apple-announces-changes-to-ios-in-japan",
+        "date": "2025-12-17"
+      }
+    ],
+    "satireNote": "指定分野の競争促進と日本向けの変更が元ネタ。門番、東京の倍率、手数料はゲーム用の創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:troll",
+        "text": "法律とやらで別の入口も開けてやったぜ。ただし、そこへ行く地図はオレの関所で買えよな。"
+      },
+      {
+        "speaker": "char:issun",
+        "text": "入口が増えても、道案内を同じ門番が握っているなら交渉の余地だらけだね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "競争を促す法律が施行されました。ただ、新しい入口へ向かう矢印の向きだけは、門番が決めています。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "別の売り場を作る",
+        "detail": "現金-16億。ITの収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -16
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tech",
+            "mult": 1.3,
+            "years": 2,
+            "label": "別のアプリ売り場"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:issun",
+            "text": "大きな門の下に、僕でも通れる裏口を掘ったよ。元手はかかったけど、客が集まるさ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "道案内を掲示",
+        "detail": "現金+12億。東京の好況（物件価格・収益 ×1.10、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "city_mod",
+            "city": "tokyo",
+            "mult": 1.1,
+            "years": 2,
+            "label": "売り場の案内所",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:troll",
+            "text": "案内板はタダで立ててやったぜ。もっとも、その案内所を覗くたびに見学料を取るがな。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "手数料を見直す",
+        "detail": "現金+14億。魔法の鏡の異議申立てカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 14
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "mirror_objection",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:alice",
+            "text": "手数料を鏡に映して比べたら、どの入口を通っても同じ人の財布につながっていたのね。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-window-tax-bricks",
+    "image": "assets/events/hist-window-tax-bricks.webp",
+    "title": "窓に課税、節税で日当たりを売却",
+    "kind": "history",
+    "fact": "イングランドでは1696年に窓の数に応じた窓税が導入され、1851年まで続いた。負担を軽くするため窓を塞ぐ例があり、採光や換気への影響も議会で問題になった。",
+    "sources": [
+      {
+        "title": "Key dates - UK Parliament",
+        "url": "https://www.parliament.uk/about/living-heritage/transformingsociety/private-lives/taxation/keydates/",
+        "date": "2025"
+      },
+      {
+        "title": "Window Tax - UK Parliament",
+        "url": "https://www.parliament.uk/about/living-heritage/transformingsociety/towncountry/towns/tyne-and-wear-case-study/about-the-group/housing/window-tax/",
+        "date": "2025"
+      }
+    ],
+    "satireNote": "窓の数に応じた課税と塞いだ例は史実。家主の台詞、地代や光の値段、効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:baba_yaga",
+        "text": "窓を煉瓦で塞いだら、税金が軽くなったのさ。太陽なんて贅沢品、うちの借家には要らないよ。"
+      },
+      {
+        "speaker": "char:vasilisa",
+        "text": "その代わり、昼間からろうそく代がかさむのね。お日様を売って闇を買ったみたい。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "窓の数だけ課税する仕組みが生んだのは、真っ暗な節税対策でした。数える場所を間違えた例です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "窓は残す",
+        "detail": "現金-12億。観光の収益×1.25（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "tourism",
+            "mult": 1.25,
+            "years": 2,
+            "label": "日当たりのよい宿"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:vasilisa",
+            "text": "税金を払ってでも日当たりを残したわ。今じゃ昼の光まで、高い宿の名物ね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "煉瓦を卸す",
+        "detail": "現金+12億。工業物件1件につき+3億（持っていなければ0）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "industry",
+            "perProperty": 3
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:baba_yaga",
+            "text": "光に税金が掛かるおかげで、窓を塞ぐ煉瓦が飛ぶように売れるのさ。おかしな景気対策だね。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "採光のよい宿へ",
+        "detail": "現金+5億。魔法のじゅうたんカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 5
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "carpet",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "節税で真っ暗な宿を抜け出し、日の当たる宿へ移りました。日光が特別な贅沢だった時代です。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-salad-oil-warehouse-receipts",
+    "image": "assets/events/hist-salad-oil-warehouse-receipts.webp",
+    "title": "担保の油、帳簿のなかだけ満タン",
+    "kind": "history",
+    "fact": "1963年、米国で食用油の在庫を示す倉荷証券を担保にした融資が、実在庫の過大計上が表面化して行き詰まった。債権者は帳簿にあるとされる油の担保価値を確かめられず、損失や訴訟が生じた。",
+    "sources": [
+      {
+        "title": "The Vanishing Salad Oil: A $100 Million Mystery - The New York Times",
+        "url": "https://www.nytimes.com/1964/01/06/archives/the-vanishing-salad-oil-a-100-million-mystery.html",
+        "date": "1964-01-06"
+      },
+      {
+        "title": "The Fiftieth Anniversary of JFK and the Great Salad Oil Swindle - Finaeon",
+        "url": "https://finaeon.com/the-fiftieth-anniversary-of-jfk-and-the-great-salad-oil-swindle/",
+        "date": "2013-11-19"
+      }
+    ],
+    "satireNote": "食用油の在庫証券問題が史実。満タンの帳簿・架空の貸し手と効果は創作で、実際の欺き方の手順は描写しません。",
+    "weight": 5,
+    "minYear": 2,
+    "once": true,
+    "lines": [
+      {
+        "speaker": "npc:banker_pig",
+        "text": "タンクの中身など見る必要はありません。担保の証券には、満タンと印刷してありますから。"
+      },
+      {
+        "speaker": "char:morgiana",
+        "text": "紙の上でどれだけ溢れていても、倉庫の蓋を開けなければ油は一滴も出ないわ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "証券のハンコだけを信じた融資は、実在庫と合いませんでした。帳簿の油では揚げ物もできません。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "現物を検査する",
+        "detail": "現金-10億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -10
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:morgiana",
+            "text": "検査員を連れて倉庫の中を調べたら、タンクに響いたのは空っぽの音だけだったわ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "台所に実物を売る",
+        "detail": "現金+6億。食品物件1件につき+5億（持っていなければ0）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 6
+          },
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "food",
+            "perProperty": 5
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:gretel",
+            "text": "証券じゃなくて本物の食用油なら、お菓子の家の揚げ物にも使えるし、しっかり売れるわね。"
+          }
+        ],
+        "cpuWeight": 0.95
+      },
+      {
+        "label": "倉庫の評価を見直す",
+        "detail": "現金+20億。金融の収益×0.88（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 20
+          },
+          {
+            "op": "industry_mod",
+            "industry": "finance",
+            "mult": 0.88,
+            "years": 2,
+            "label": "担保評価の見直し"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "npc:banker_pig",
+            "text": "紙の油を現金に引き直したら、金融界の信用が少々目減りしました。仕方ないですね。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "hist-sewing-machine-patent-pool",
+    "image": "assets/events/hist-sewing-machine-patent-pool.webp",
+    "title": "ミシンの部品ごとに特許、縫う前に契約",
+    "kind": "history",
+    "fact": "19世紀半ばの米国では、ミシンの部品や仕組みに関する特許が重なり、メーカー間で紛争が起きた。1856年10月、主要な関係者が特許をまとめて許諾する仕組みを作った。",
+    "sources": [
+      {
+        "title": "The Rise and Fall of the First American Patent Thicket: The Sewing Machine War of the 1850s - Arizona Law Review",
+        "url": "https://journals.librarypublishing.arizona.edu/arizlrev/article/id/7205/",
+        "date": "2011-03-10"
+      },
+      {
+        "title": "Do Patent Pools Encourage Innovation? Evidence from the 19th-Century Sewing Machine Industry - NBER Working Paper 15061",
+        "url": "https://www.nber.org/system/files/working_papers/w15061/w15061.pdf",
+        "date": "2009-06"
+      }
+    ],
+    "satireNote": "関係者が特許を束ねたことは史実。針と糸の個別窓口、報酬、収益は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:rumpel",
+        "text": "針の上下は僕の特許、糸を引くのは隣の窓口さ。両方払わないと一針も縫えないよ。"
+      },
+      {
+        "speaker": "char:cinderella",
+        "text": "ドレスを縫う前に、弁護士と契約書を山ほど縫い合わせなきゃいけないのね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "部品ごとの特許が絡み合い、ミシンが止まりました。布より先に書類が縫い合わされた時代です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "許可を一つにまとめる",
+        "detail": "現金-15億。工業の収益×1.32（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.32,
+            "years": 2,
+            "label": "特許の一括許諾"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:rumpel",
+            "text": "元手は掛かったけれど、特許を一本に束ねたら工場が一斉に回り始めたよ。お見事だね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "修繕一本で働く",
+        "detail": "現金+12億。謎の補助金カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 12
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "subsidy",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:cinderella",
+            "text": "新しい特許の網をくぐるより、古い服を直すほうがよっぽど気楽に稼げるわ。"
+          }
+        ],
+        "cpuWeight": 0.95
+      },
+      {
+        "label": "個別窓口を維持",
+        "detail": "現金+24億。工業の収益×0.90（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 24
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 0.9,
+            "years": 2,
+            "label": "特許窓口の乱立"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:rumpel",
+            "text": "窓口ごとに通行料を取れば目先は潤うよ。工場が止まっても、僕のせいじゃないさ。"
+          }
+        ],
+        "cpuWeight": 0.9
+      }
+    ]
+  },
+  {
+    "id": "hist-mars-orbiter-units",
+    "image": "assets/events/hist-mars-orbiter-units.webp",
+    "title": "火星探査の計算が不一致、換算表の費用を惜しむな",
+    "kind": "history",
+    "fact": "米国の火星探査機は1999年9月23日、火星への到着時に交信を失った。調査は、地上側のソフトが英単位、機体側がメートル単位で動き、換算の不一致が軌道計算に誤差を積み上げたことを原因として示した。",
+    "sources": [
+      {
+        "title": "Mars Climate Orbiter Team Finds Likely Cause of Loss - NASA JPL",
+        "url": "https://www.jpl.nasa.gov/news/mars-climate-orbiter-team-finds-likely-cause-of-loss/",
+        "date": "1999-09-30"
+      },
+      {
+        "title": "Mars Climate Orbiter - NASA Science",
+        "url": "https://science.nasa.gov/mission/mars-climate-orbiter",
+        "date": "2025"
+      }
+    ],
+    "satireNote": "無人探査機の単位不一致は史実。換算表の予算を惜しむ描写は創作で、実際の事故原因を予算不足と断定しません。",
+    "weight": 5,
+    "minYear": 1,
+    "realms": [
+      "space"
+    ],
+    "lines": [
+      {
+        "speaker": "char:kaguya",
+        "text": "お月様まで届く立派な計算表ね。ところで、数字の後ろに単位は書き添えたのかしら。"
+      },
+      {
+        "speaker": "char:geppetto",
+        "text": "数字を揃える会議だけで予算を使い切ったぞ。単位を合わせる紙代は来年回しだ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "地上と機体の単位の取り違えで、無人探査機は沈黙しました。小さな換算表が、一番高価だったのです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "単位を突き合わせる",
+        "detail": "現金-11億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -11
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:kaguya",
+            "text": "二つの物差しを最初から並べておけば、こんな高いお勉強代は払わずに済んだわね。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "換算器を納品",
+        "detail": "現金+8億。工業の収益×1.19（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 8
+          },
+          {
+            "op": "industry_mod",
+            "industry": "industry",
+            "mult": 1.19,
+            "years": 2,
+            "label": "単位換算の納品"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:geppetto",
+            "text": "定規を一本作り直しただけで、工場まで勢いづいたぞ。道具をケチるものじゃないな。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "作業をいったん止める",
+        "detail": "現金+30億。次の手番1回休み。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 30
+          },
+          {
+            "op": "skip",
+            "who": "self",
+            "turns": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:white_rabbit",
+            "text": "全員止まれ！ 打ち上げを止めて予算は浮いたが、私もここでひとまずお休みだ！"
+          }
+        ],
+        "cpuWeight": 0.85
+      }
+    ]
+  },
+  {
+    "id": "hist-ideal-x-container",
+    "image": "assets/events/hist-ideal-x-container.webp",
+    "title": "貨物を箱ごと積む、港で開けるのは帳簿だけ",
+    "kind": "history",
+    "fact": "1956年4月26日、改装したタンカーが米ニューアークから58個の貨物箱を積んでヒューストンへ向かった。この事業は、同じ荷箱のまま船と陸上輸送の間を移す現代的なコンテナ輸送の先駆けとなった。",
+    "sources": [
+      {
+        "title": "Port Authority Marks 50th Anniversary of Containerization at Port of New York and New Jersey - Port Authority of NY & NJ",
+        "url": "https://www.panynj.gov/port-authority/en/press-room/press-release-archives/2006_press_releases/port_authority_marks50thanniversaryofcontainerizationatportofnew.html",
+        "date": "2006-04-25"
+      },
+      {
+        "title": "Shipping Containerization, Born at Port Newark, Marks 70 Years - Port Authority of NY & NJ",
+        "url": "https://www.panynj.gov/port-authority/en/blogs/sea/shipping-containerization--born-at-port-newark--marks-70-years.html",
+        "date": "2026"
+      }
+    ],
+    "satireNote": "1956年の航海と輸送の変化が史実。童話の商談・箱の利得・都市倍率は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:sinbad",
+        "text": "荷物は絶対に出すなよ。箱に詰めたまま、船から貨車へ丸ごと放り込むんだ。"
+      },
+      {
+        "speaker": "char:otohime",
+        "text": "あら、中身が真珠でも石ころでも、箱の寸法で値段が付くようになりますわね。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "開けない箱が世界の物流を変えました。経営陣が見るのは、中身ではなく容積と効率だけです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "荷役設備を改める",
+        "detail": "現金-20億。物流の収益×1.35（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -20
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.35,
+            "years": 2,
+            "label": "箱を吊るクレーン"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:sinbad",
+            "text": "でかいクレーンの投資は痛いが、箱ごと吊り上げれば海運の儲けが桁違いになるぞ。"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "箱を作る",
+        "detail": "現金+7億。工業物件1件につき+5億（持っていなければ0）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 7
+          },
+          {
+            "op": "per_property",
+            "who": "self",
+            "industry": "industry",
+            "perProperty": 5
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:geppetto",
+            "text": "中身が何だろうと同じ規格の鉄箱を作るだけだ。職人の腕より寸法がものを言うぞ。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "港の倉庫を改装",
+        "detail": "現金-11億。ヒューストンの好況（物件価格・収益 ×1.13、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -11
+          },
+          {
+            "op": "city_mod",
+            "city": "houston",
+            "mult": 1.13,
+            "years": 2,
+            "label": "箱に合わせた倉庫",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:otohime",
+            "text": "港の倉庫も箱に合わせて作り替えたわ。中身を見ないほうが、街はよく回るのね。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-railroad-standard-time",
+    "image": "assets/events/hist-railroad-standard-time.webp",
+    "title": "駅の時計を統一、遅刻の言い訳が一本化",
+    "kind": "history",
+    "fact": "北米の鉄道会社は1883年11月18日、地域ごとにばらばらだった時刻の代わりに標準時帯を使う運用を始めた。米国で時帯が連邦法に基づくものになるのは1918年だった。",
+    "sources": [
+      {
+        "title": "Whose Time is it Anyway? A Brief History of Standardized Time Zones in the United States - Library of Congress",
+        "url": "https://blogs.loc.gov/law/2024/11/whose-time-is-it-anyway-a-brief-history-of-standardized-time-zones-in-the-united-states/",
+        "date": "2024-11-01"
+      },
+      {
+        "title": "History of Time Zones and Daylight Saving Time - Bureau of Transportation Statistics",
+        "url": "https://www.bts.dot.gov/explore-topics-and-geography/geography/geospatial-portal/history-time-zones-and-daylight-saving",
+        "date": "2026-07-21"
+      }
+    ],
+    "satireNote": "鉄道による標準時の採用と後の法制化が史実。競走の言い訳や料金、効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:race_hare",
+        "text": "おい待ってよ！ 隣町の太陽に合わせれば、まだ発車時刻の前だったんだ！"
+      },
+      {
+        "speaker": "char:tortoise",
+        "text": "今日から線路の時計がひとつに揃いましたよ。これからは同じ言い訳でどうぞ。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "法律より先に、鉄道会社が時計の針を揃えました。遅刻の言い訳も、全国共通に統一です。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "時計を合わせる",
+        "detail": "現金+9億。超特急きっぷカード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 9
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "express3",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:race_hare",
+            "text": "時計を揃えたら超特急の切符まで手に入ったよ！ もう隣町の時間のせいにはできないね！"
+          }
+        ],
+        "cpuWeight": 1.1
+      },
+      {
+        "label": "時刻表を印刷",
+        "detail": "現金-12億。メディアの収益×1.28（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -12
+          },
+          {
+            "op": "industry_mod",
+            "industry": "media",
+            "mult": 1.28,
+            "years": 2,
+            "label": "標準時の時刻表"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:mad_hatter",
+            "text": "会社が決めた時間に合わせて、町じゅうの時計と時刻表を刷り直すんだ。最高の出版事業だよ。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "連絡便を増やす",
+        "detail": "現金-16億。物流の収益×1.30（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -16
+          },
+          {
+            "op": "industry_mod",
+            "industry": "shipping",
+            "mult": 1.3,
+            "years": 2,
+            "label": "定時連絡便"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:tortoise",
+            "text": "時計が揃えば乗り継ぎも噛み合いますね。走るより、時刻通り届くほうが稼げますよ。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
+  },
+  {
+    "id": "hist-brazil-real-unit-first",
+    "image": "assets/events/hist-brazil-real-unit-first.webp",
+    "title": "先に物差しを替え、あとから財布を替える",
+    "kind": "history",
+    "fact": "ブラジルは1994年、物価安定策の一段階として旧通貨での支払いを続けながら、値札などに価値の基準となる単位URVを導入した。同年7月1日に新通貨レアルが流通を始めた。",
+    "sources": [
+      {
+        "title": "Lei nº 8.880, de 27 de maio de 1994 - Presidência da República",
+        "url": "https://www.planalto.gov.br/ccivil_03/leis/l8880.htm",
+        "date": "1994-05-27"
+      },
+      {
+        "title": "Unidade Real de Valor - Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Unidade_Real_de_Valor",
+        "date": "2025"
+      },
+      {
+        "title": "Plano Real - Banco Central do Brasil",
+        "url": "https://bcb.gov.br/controleinflacao/planoreal?modalAberto=30anosreal_noticia2",
+        "date": "2024"
+      }
+    ],
+    "satireNote": "価値尺度を先に使い、後から新通貨を流通させたのは史実。値札を飛ばす描写と金銭効果は創作です。",
+    "weight": 5,
+    "minYear": 1,
+    "lines": [
+      {
+        "speaker": "char:saci",
+        "text": "値札の追いかけっこを止めるのに、もう一本別の物差しを増やしたってよ！"
+      },
+      {
+        "speaker": "char:pedrinho",
+        "text": "値札を比べるのは新しい単位で、実際に払う財布は古いお金のままという訳だな。"
+      },
+      {
+        "speaker": "narrator",
+        "text": "通貨を替える前に、まず計算上の物差しだけが導入されました。帳簿のほうが財布より先回りです。"
+      }
+    ],
+    "choices": [
+      {
+        "label": "値札を併記",
+        "detail": "現金+9億。食品の収益×1.19（2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 9
+          },
+          {
+            "op": "industry_mod",
+            "industry": "food",
+            "mult": 1.19,
+            "years": 2,
+            "label": "二つの値札"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:saci",
+            "text": "二つの値段を並べておけば、店も帳簿もどっちを信じるか目を回すぜ！"
+          }
+        ],
+        "cpuWeight": 1.05
+      },
+      {
+        "label": "換算を点検",
+        "detail": "現金+13億。弁護士軍団カード1枚。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": 13
+          },
+          {
+            "op": "card",
+            "who": "self",
+            "card": "shield",
+            "count": 1
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "char:pedrinho",
+            "text": "物差しが二本あるなら、換算の抜け道を見張る仕事がいちばん手堅いな。"
+          }
+        ],
+        "cpuWeight": 1
+      },
+      {
+        "label": "両替の準備",
+        "detail": "現金-15億。サンパウロの好況（物件価格・収益 ×1.13、2年）。",
+        "effects": [
+          {
+            "op": "cash",
+            "who": "self",
+            "amount": -15
+          },
+          {
+            "op": "city_mod",
+            "city": "sao-paulo",
+            "mult": 1.13,
+            "years": 2,
+            "label": "両替窓口の整備",
+            "kind": "boom"
+          }
+        ],
+        "reply": [
+          {
+            "speaker": "narrator",
+            "text": "新通貨への切り替えを見越して両替所が賑わいます。先に街の看板だけが新しくなりました。"
+          }
+        ],
+        "cpuWeight": 0.95
+      }
+    ]
   }
 ]

@@ -106,6 +106,9 @@ MAX_SHEET_REFS = 9   # 絵柄 1 + キャラクター 8
 
 def char_name(path: str) -> str:
     stem = Path(path).stem
+    overrides = {"public/assets/npcs/banker_pig.webp": "銀行家のブタ"}
+    if path in overrides:
+        return overrides[path]
     names = NAME_CACHE.get("map")
     if names is None:
         names = {}
@@ -148,9 +151,14 @@ def _sheet_job(sheet_id: str, style: str, sheet_rows: list[dict], data: dict) ->
         refs.append(r)
     ref_no = {r: i + 2 for i, r in enumerate(refs[1:])}  # 1 = 絵柄の参照
     panels = [panel_brief(r, data, ref_no) for r in sheet_rows]
+    style_note = {
+        "photoreal": "報道写真の光・質感・色",
+        "engraving": "銅版画のタッチ・紙・配色",
+        "chibi": "明るいセル塗りの絵柄・配色",
+    }.get(style, "絵柄")
     legend = []
     if refs:
-        legend.append("参照画像 1 = 絵柄（銅版画のタッチ・紙・配色）の見本。")
+        legend.append(f"参照画像 1 = 絵柄（{style_note}）の見本。")
     for r in refs[1:]:
         legend.append(f"参照画像 {ref_no[r]} = {char_name(r)}（このキャラクターはこの見た目のまま描く）。")
     prompt = (
@@ -422,7 +430,7 @@ def cmd_cut(only: list[str], force: bool = False, out_dir: Path | None = None,
         src = RAW / f"{sheet_id}.png"
         if not src.exists():
             continue
-        sheet_rows = sorted([r for r in rows if r["sheet"] == sheet_id and (not ids or r["eventId"] in ids)],
+        sheet_rows = sorted([r for r in rows if r.get("sheet") == sheet_id and (not ids or r["eventId"] in ids)],
                             key=lambda r: r["slot"])
         pending = [r for r in sheet_rows if force or not (out / f"{r.get('target') or r['eventId']}.webp").exists()]
         if not pending:

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REALMS } from '../core/realm';
 import type { RealmId } from '../core/types';
 import { GAME_DATA } from '../data/index';
+import { EVENT_IMAGE_IDS } from './assetManifest';
 import { assetPathsForTier, type AssetTier } from './assetPreload';
 
 const PUBLIC = fileURLToPath(new URL('../../public/', import.meta.url));
@@ -61,7 +62,12 @@ describe('boot preloader paths', () => {
     const idle = new Set(assetPathsForTier('idle'));
     const expected: string[] = [];
     for (const id of Object.keys(REALMS) as RealmId[]) expected.push(REALMS[id].background);
-    for (const event of GAME_DATA.events) if (event.image) expected.push(event.image);
+    for (const event of GAME_DATA.events) {
+      if (!event.image) continue;
+      const stem = event.image.split('/').pop()?.replace(/\.[a-z]+$/i, '');
+      // 画面（eventPanel）は manifest 未登録の絵を描かず、先読みもしない。
+      if (stem && EVENT_IMAGE_IDS.has(stem)) expected.push(event.image);
+    }
     for (const npc of GAME_DATA.npcs) if (npc.sprite) expected.push(npc.sprite);
     expect(expected.filter((path) => !idle.has(path))).toEqual([]);
   });
