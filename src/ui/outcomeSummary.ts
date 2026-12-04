@@ -75,9 +75,15 @@ export function outcomeHoldMs(
   backlog = 0,
 ): number {
   const base = compact ? 900 : level === 'brisk' ? 1400 : level === 'calm' || level === 'step' ? 2800 : 2000;
-  const ms = Math.max(700, Math.round(base / Math.min(2, Math.max(1, speed))));
-  // 次の更新が待っているなら、次の帯（ターン・首位交代）と重ならないよう短くする。
-  return backlog > 0 ? Math.min(ms, 900) : ms;
+  // 4x 以上の早送り中は、結果の帯を「読む」時間ではなく「見えたことが分かる」時間にする。
+  // 1 回 1 秒でも、イベント/固有技が 20 回あれば 20 秒になり、8x の対局では待ちが目立つ。
+  // 350ms あれば帯の 2 行は認識でき、次の演出とも重ならない。
+  const fastForward = speed >= 4;
+  const ms = fastForward
+    ? 350
+    : Math.max(700, Math.round(base / Math.min(2, Math.max(1, speed))));
+  if (backlog > 0) return Math.min(ms, fastForward ? 350 : 900);
+  return ms;
 }
 
 /** 帯の1行に収まるかの目安。日本語1文字=1、ASCII=0.55。 */

@@ -332,4 +332,18 @@ describe('summarizeOutcome: 固有技・イベントの結果', () => {
     expect(outcomeHoldMs('standard', false, 2)).toBe(1000);
     expect(outcomeHoldMs('standard', false, 1, 2)).toBe(900);
   });
+
+  it('4x 以上の早送りでは結果の帯を短くし、20 回で 20 秒待たない', () => {
+    // 8x の対局で帯を 1 秒ずつ出し続けると、イベント/固有技 20 回で 20 秒の待ちになる。
+    // 早送り中は「見えたことが分かる」350ms に統一する。
+    for (const level of ['brisk', 'standard', 'calm', 'step'] as const) {
+      expect(outcomeHoldMs(level, false, 4)).toBe(350);
+      expect(outcomeHoldMs(level, false, 8)).toBe(350);
+      expect(outcomeHoldMs(level, true, 8)).toBe(350);
+      expect(outcomeHoldMs(level, false, 8, 2)).toBe(350);
+    }
+    // 等倍・2x は従来どおり（読み終わる時間を残す）。
+    expect(outcomeHoldMs('standard', false, 2)).toBe(1000);
+    expect(outcomeHoldMs('standard', false, 3)).toBe(1000);
+  });
 });

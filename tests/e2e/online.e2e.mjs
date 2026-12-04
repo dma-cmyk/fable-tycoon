@@ -41,7 +41,9 @@ const SKIP_AFTER_MS = SKIP_AFTER_MS_RAW === '' ? 15_000 : Math.max(0, Number(SKI
 if (!Number.isFinite(SKIP_AFTER_MS)) {
   throw new Error(`E2E_SKIP_AFTER_MS must be a non-negative number (got "${process.env.E2E_SKIP_AFTER_MS}")`);
 }
-const RESULT_TIMEOUT_MS = Number(process.env.E2E_RESULT_TIMEOUT_MS || 12 * 60 * 1000);
+// 15 分: 1 年ゲームの所要はイベント・特殊演出の回数で 135〜210 秒ぶれる（止まりではない、179a）。
+// 12 分だと演出の多い回が数秒〜20 秒超えるため、締切だけ 15 分に広げる（やり直しは足さない）。
+const RESULT_TIMEOUT_MS = Number(process.env.E2E_RESULT_TIMEOUT_MS || 15 * 60 * 1000);
 const MIGRATION_TIMEOUT_MS = Number(process.env.E2E_MIGRATION_TIMEOUT_MS || 45 * 1000);
 /**
  * Mobile emulation DPR: `native` (default) uses the real device descriptor

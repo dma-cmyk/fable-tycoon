@@ -145,7 +145,8 @@ export class OutcomeShow {
         for (let index = 0; index < groups.length; index += 1) {
           const group = groups[index];
           await map.frameNodes(group, {
-            ms: options.reducedMotion ? 0 : index === 0 ? 420 : 320,
+            // 早送り中はカメラの移動アニメも結果の帯の待ちに含まれてしまうので、即座に寄せる。
+            ms: options.reducedMotion || options.control.speed >= 4 ? 0 : index === 0 ? 420 : 320,
           });
           if (closed) break;
           this.paintLines(summary.lines, group, state, map, index === 0);
