@@ -74,15 +74,24 @@ export const CHARACTER_ROSTER_REVISION = 2;
  */
 export const EVENT_POOL_REVISION = 2;
 
-export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e${EVENT_POOL_REVISION}`;
+/**
+ * Skill-rules revision: bump whenever a character skill's effects change in a way an older build
+ * cannot reproduce. The board hash and the roster revision cover ids, perks and voices but not
+ * skill effects, which move money and properties inside a seeded game.
+ * 1 = 乙姫の「竜宮の船便」を作り直した (2026-12-04, report 180a).
+ */
+export const SKILL_RULES_REVISION = 1;
+
+export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e${EVENT_POOL_REVISION}-s${SKILL_RULES_REVISION}`;
 
 /**
  * Same-board keys whose rules we can explicitly upgrade on load, newest last. Only the revisions
  * of THIS board that were actually published: the bare hash is the 15-card build, `-c1` is the
  * 23-card build without year facts, `-c1-y1` is the 60-character build, `-c1-y1-r1` is the
  * 68-character build before the remaining 23, `-c1-y1-r2` is the 91-character build before the
- * 16 new articles, and `-c1-y1-r2-e1` is the same roster with the first 16 articles. After the
- * event-pool suffix `-e2`, saves from all of these are upgraded.
+ * 16 new articles, `-c1-y1-r2-e1` is the same roster with the first 16 articles, and
+ * `-c1-y1-r2-e2` is the same roster with the full event pool before the skill rework. After the
+ * skill-rules suffix `-s1`, saves from all of these are upgraded.
  */
 const MIGRATABLE_BOARD_VERSIONS: readonly string[] = [
   BOARD_HASH,
@@ -91,6 +100,7 @@ const MIGRATABLE_BOARD_VERSIONS: readonly string[] = [
   `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r1`,
   `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}`,
   `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e1`,
+  `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e${EVENT_POOL_REVISION}`,
 ];
 
 export function isMigratableBoardVersion(version: string): boolean {

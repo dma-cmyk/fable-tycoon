@@ -160,6 +160,53 @@ describe('固有技: 実データ全 60 人', () => {
   });
 });
 
+describe('固有技: 乙姫の竜宮の船便', () => {
+  function otohimeState(month = 5): GameState {
+    const state = createGame(
+      GAME_DATA,
+      config(['otohime', 'momotaro', 'sinbad', 'alice'], 3, 23),
+    ).state;
+    state.phase = { t: 'turn_start' };
+    state.current = 0;
+    state.month = month;
+    state.players[0].skillUsedYear = undefined;
+    return state;
+  }
+
+  it('海運を1件も持っていなくても35億円を得て、相手は何も得ない', () => {
+    const state = otohimeState();
+    const before = state.players.map((player) => player.cash);
+    const used = step(GAME_DATA, state, 0, { t: 'use_skill' });
+    expect(used.state.players[0].cash).toBeCloseTo(before[0] + 35, 5);
+    expect(used.state.players.slice(1).map((player) => player.cash)).toEqual(before.slice(1));
+    expect(used.state.industryMods).toHaveLength(0);
+  });
+
+  it('自分の海運物件1件につき10億円を足し、相手の海運物件は数えない', () => {
+    const state = otohimeState();
+    state.owner['yokohama-2'] = 0; // shipping
+    state.owner['nagoya-2'] = 1; // 相手の shipping は本人の収入にならない
+    const before = state.players.map((player) => player.cash);
+    const used = step(GAME_DATA, state, 0, { t: 'use_skill' });
+    expect(used.state.players[0].cash).toBeCloseTo(before[0] + 35 + 10, 5);
+    expect(used.state.players[1].cash).toBe(before[1]);
+    expect(used.state.players[2].cash).toBe(before[2]);
+    expect(used.state.players[3].cash).toBe(before[3]);
+  });
+
+  it('現金と物件1件あたりの額は年度倍率（3年目 ×1.7）に従う', () => {
+    const state = otohimeState();
+    state.year = 3;
+    state.owner['yokohama-2'] = 0; // shipping 1件
+    state.owner['nagoya-2'] = 0; // shipping 2件目
+    const before = state.players.map((player) => player.cash);
+    const used = step(GAME_DATA, state, 0, { t: 'use_skill' });
+    // (35 + 10 × 2件) × 1.7
+    expect(used.state.players[0].cash).toBeCloseTo(before[0] + 55 * 1.7, 5);
+    expect(used.state.players.slice(1).map((player) => player.cash)).toEqual(before.slice(1));
+  });
+});
+
 describe('固有技: ゼペットの対象なし', () => {
   const base = createGame(GAME_DATA, config(['geppetto', 'momotaro', 'alice', 'red_hood'], 1, 11)).state;
 

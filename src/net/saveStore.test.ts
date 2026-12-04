@@ -1079,7 +1079,7 @@ describe('card-rule revision saves', () => {
       context: { mode: 'solo', years: 20, label: '' },
     });
     expect(written.ok).toBe(true);
-    const previousKey = BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-s\d+$/, '').replace(/-e\d+$/, '').replace(/-r\d+$/, '');
     const id = manualSaveId(1);
     const key = `${SAVE_KEY_PREFIX}${id}`;
     const payload = JSON.parse(fake.map.get(key) as string) as { summary: { boardVersion: string } };
@@ -1123,7 +1123,7 @@ describe('card-rule revision saves', () => {
       summary: { boardVersion: string };
       room: string;
     };
-    const previousKey = BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, '');
+    const previousKey = BOARD_VERSION.replace(/-s\d+$/, '').replace(/-e\d+$/, '').replace(/-r\d+$/, '');
 
     const other = structuredClone(payload);
     other.summary.boardVersion = 'b-deadbeef';
@@ -1149,23 +1149,33 @@ describe('card-rule revision saves', () => {
 
 describe('character roster revision saves', () => {
   const olderKeys = (): string[] => {
-    // 記事プール追加前の 91 人版（-r2）と、実際に公開した 68 人版（-r1）。
-    const publishedBeforeEvents = BOARD_VERSION.replace(/-e\d+$/, '');
+    // 技の作り直し前（-e2）と記事プール追加前の 91 人版（-r2）、実際に公開した 68 人版（-r1）。
+    const publishedBeforeSkills = BOARD_VERSION.replace(/-s\d+$/, '');
+    const publishedBeforeEvents = publishedBeforeSkills.replace(/-e\d+$/, '');
     const withoutRoster = publishedBeforeEvents.replace(/-r\d+$/, '');
     const publishedRoster = `${withoutRoster}-r1`;
     const withoutYearFacts = withoutRoster.replace(/-y\d+$/, '');
     const bare = withoutYearFacts.replace(/-c\d+$/, '');
-    return [publishedBeforeEvents, publishedRoster, withoutRoster, withoutYearFacts, bare];
+    return [
+      publishedBeforeSkills,
+      `${publishedBeforeEvents}-e1`,
+      publishedBeforeEvents,
+      publishedRoster,
+      withoutRoster,
+      withoutYearFacts,
+      bare,
+    ];
   };
 
-  it('upgrades every published same-board key, including the bare, -c1, -y1, -r1 and -r2 builds', () => {
+  it('upgrades every published same-board key, including the bare, -c1, -y1, -r1, -r2, -e1 and -e2 builds', () => {
     const fake = installStorage();
     const keys = olderKeys();
     keys.forEach((boardVersion, index) => {
-      const slot = index + 1;
+      // 手動スロットは 5 つだけなので、1 つずつ書いては消し、全部のキーを読み直す。
+      const slot = 1;
       writeManualSave({
         slot,
-        gameId: `migrate-roster-${slot}`,
+        gameId: `migrate-roster-${index}`,
         room: fakeRoom(),
         state: fakeState(),
         context: { mode: 'solo', years: 20, label: '' },
@@ -1184,6 +1194,7 @@ describe('character roster revision saves', () => {
       if (!read.ok) return;
       expect(read.migratedFrom).toBe(boardVersion);
       expect(read.payload.summary.boardVersion).toBe(BOARD_VERSION);
+      deleteSave(id);
     });
   });
 
@@ -1201,7 +1212,7 @@ describe('character roster revision saves', () => {
     const payload = JSON.parse(fake.map.get(key) as string) as {
       summary: { boardVersion: string; protocolVersion: number };
     };
-    payload.summary.boardVersion = BOARD_VERSION.replace(/-e\d+$/, '').replace(/-r\d+$/, '');
+    payload.summary.boardVersion = BOARD_VERSION.replace(/-s\d+$/, '').replace(/-e\d+$/, '').replace(/-r\d+$/, '');
     payload.summary.protocolVersion = PROTOCOL_VERSION - 1;
     fake.map.set(key, JSON.stringify(payload));
 

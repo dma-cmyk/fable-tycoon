@@ -3034,14 +3034,18 @@
     },
     "skill": {
       "name": "竜宮の船便",
-      "desc": "全員の物流・海運物件の決算収益 ×1.4（1年）",
+      "desc": "自分は35億円を得る。さらに自分の物流・海運物件1件につき10億円を得る（持っていなければ35億円のみ。年々スケール）",
       "effects": [
         {
-          "op": "industry_mod",
+          "op": "cash",
+          "who": "self",
+          "amount": 35
+        },
+        {
+          "op": "per_property",
+          "who": "self",
           "industry": "shipping",
-          "mult": 1.4,
-          "years": 1,
-          "label": "竜宮の船便"
+          "perProperty": 10
         }
       ],
       "cpuHint": "early"
