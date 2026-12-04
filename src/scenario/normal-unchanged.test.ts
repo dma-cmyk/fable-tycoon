@@ -32,7 +32,9 @@ const CONFIG: GameConfig = {
   ],
 };
 
-const BASELINE_HASH = 'bb23b9fb174f86d31e05c520ef2a52bab19c8f23bd219e8fc79ca8b0837d5902';
+// 177r で号外の口上（toast）に端数があるときだけ「約」を付けたため、Fx の文面が変わり
+// 取り直した。抽選・状態・乱数の消費と歩数（449）は変わっていない。
+const BASELINE_HASH = 'ade910b27a57d9f3ce1ec74719d7c660956991da8585fad5daaae1df3f54d08b';
 /** 第1段階までに公開した名簿（この後に追加したキャラは先頭60人より後ろに並ぶ）。 */
 const BASELINE_ROSTER_SIZE = 60;
 /** 公開版 main の名簿（68人）。次の弾はこの後ろにだけ増える。 */

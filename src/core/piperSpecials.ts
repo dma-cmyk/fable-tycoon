@@ -27,7 +27,7 @@ import {
 
 /** 開いた時点で固定する最小の数値。解決時に消す。 */
 export interface PiperSpecialFlags {
-  /** P02: 失う札の枚数（既存の randInt 1〜2 を固定） */
+  /** P02: 失う札の枚数（既存の piperDiscardCount() の抽選結果を固定） */
   n?: number;
   /** P01 の返品手数料 / P02 の保管料 / P03 の 0.6D / P04 の 0.75D / P06 の現金案 */
   fee?: number;
@@ -461,6 +461,14 @@ function cityName(data: GameData, cityId: string): string {
 }
 
 /**
+ * 実額に端数があるときだけ「約」を付ける。表示は整数の億へ丸めるので、約が無いと
+ * 「62億円」と端数つきの決済額（61.5）が食い違って見える。
+ */
+function okuApprox(n: number): string {
+  return Math.abs(n - Math.round(n)) < 1e-9 ? formatOku(n) : `約${formatOku(n)}`;
+}
+
+/**
  * 選択肢の詳細文（開いた時点の実額）。EventPanel が event.id で引き、押す前に
  * 「いくら払うか・何を失うか・手番が終わるか」を出す。フラグが無ければ null（静的な文）。
  */
@@ -470,7 +478,7 @@ export function piperSpecialChoiceDetails(
   state: StateView,
 ): readonly [string, string] | null {
   const flags = readPiperSpecialFlags(state);
-  const oku = formatOku;
+  const oku = okuApprox;
   switch (eventId) {
     case PIPER_WRISTBAND_RETURN_EVENT_ID: {
       if (flags.cost === undefined || flags.fee === undefined) return null;
@@ -524,7 +532,7 @@ export function piperSpecialChoiceDetails(
         return null;
       }
       return [
-        `対象 ${flags.count} 件（時価合計 ${oku(flags.total)}）を二束三文で処分し、${oku(flags.amount)} を失う。この手番は続く。`,
+        `対象 ${flags.count} 件（時価合計 ${oku(flags.total)}）を二束三文で処分する。手取り ${oku(flags.total * 0.2)} は手元現金に残り、純資産は ${oku(flags.amount)} 減る。この手番は続く。`,
         `現金 ${oku(flags.amount)} を払って対象 ${flags.count} 件を守る。独占も維持。この手番は続く。`,
       ];
     }
@@ -550,7 +558,7 @@ export function piperSpecialOfferText(
   state: StateView,
 ): string {
   const flags = readPiperSpecialFlags(state);
-  const oku = formatOku;
+  const oku = okuApprox;
   switch (eventId) {
     case PIPER_WRISTBAND_RETURN_EVENT_ID:
       return `取り立て屋の要求：現金 ${oku(flags.cost ?? 0)}、または「急行ゴブリン便」1枚と ${oku(flags.fee ?? 0)}。`;

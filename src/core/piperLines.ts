@@ -389,7 +389,7 @@ export const PIPER_CITY_LIQUIDATION_STAY_EVENT: GameEventDef = {
   choices: [
     {
       label: '買い上げに応じる',
-      detail: '対象の店を二束三文で処分する（キングの既存ルール）。この手番は続く。',
+      detail: '対象の店を二束三文で処分する。手取りは手元現金に残る（キングの既存ルール）。この手番は続く。',
       effects: [],
       cpuWeight: 1,
     },

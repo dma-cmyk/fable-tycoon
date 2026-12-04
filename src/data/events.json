@@ -20078,7 +20078,6 @@
     ],
     "satireNote": "米国の連邦規則改正・取消し・文面復元が元ネタ。迷路の契約、台詞、金銭効果は架空で、ほかの消費者保護法が消えたという意味ではありません。",
     "weight": 5,
-    "minYear": 1,
     "once": true,
     "lines": [
       {
@@ -20201,7 +20200,6 @@
     ],
     "satireNote": "売れ残りを廃棄することへの規制が元ネタ。靴の格付けと再利用便の収益は創作で、あらゆる廃棄を禁止する話ではありません。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:stepsister",
@@ -20313,7 +20311,6 @@
     ],
     "satireNote": "総額表示の対象と趣旨は実際の規則に基づきます。架空の興行主、手数料、効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:bunbuku_showman",
@@ -20426,7 +20423,6 @@
     ],
     "satireNote": "勤務時間外の連絡に関する豪州の権利が元ネタ。架空の上司の用件とゲーム効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:white_rabbit",
@@ -20538,7 +20534,6 @@
     ],
     "satireNote": "流通用硬貨の製造終了と原価が元ネタ。王国の造幣所・記念品・効果は架空です。",
     "weight": 5,
-    "minYear": 1,
     "once": true,
     "months": [
       10,
@@ -20662,7 +20657,6 @@
     ],
     "satireNote": "当局が事業者の約束を拘束力あるものにした事例です。会議の連鎖と効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:white_rabbit",
@@ -20744,8 +20738,8 @@
         ],
         "reply": [
           {
-            "speaker": "char:mad_hatter",
-            "text": "今日の議題は会議を減らす件、明日は議事録を読む会議さ。休む暇がないほど儲かるよ。"
+            "speaker": "char:white_rabbit",
+            "text": "今日の議題は会議を減らす件、明日は議事録を読む会議だ！ 休む暇がないほど儲かるぞ！"
           }
         ],
         "cpuWeight": 0.8
@@ -20772,7 +20766,6 @@
     ],
     "satireNote": "登記当局の本人確認制度が元ネタ。架空の侯爵や部署の台詞・金額・都市効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:carabas",
@@ -20885,7 +20878,6 @@
     ],
     "satireNote": "一つの行政命令の承認と取消しが元ネタ。お菓子店の架空の投稿と金額は創作で、実在の事業者・投稿についての断定ではありません。",
     "weight": 4,
-    "minYear": 1,
     "once": true,
     "lines": [
       {
@@ -21004,7 +20996,6 @@
     ],
     "satireNote": "指定分野の競争促進と日本向けの変更が元ネタ。門番、東京の倍率、手数料はゲーム用の創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:troll",
@@ -21089,8 +21080,8 @@
         ],
         "reply": [
           {
-            "speaker": "char:alice",
-            "text": "手数料を鏡に映して比べたら、どの入口を通っても同じ人の財布につながっていたのね。"
+            "speaker": "char:issun",
+            "text": "手数料を比べてみたら、どの入口を通っても同じ人の財布につながっていたね。"
           }
         ],
         "cpuWeight": 0.95
@@ -21117,7 +21108,6 @@
     ],
     "satireNote": "窓の数に応じた課税と塞いだ例は史実。家主の台詞、地代や光の値段、効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:baba_yaga",
@@ -21340,7 +21330,6 @@
     ],
     "satireNote": "関係者が特許を束ねたことは史実。針と糸の個別窓口、報酬、収益は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:rumpel",
@@ -21452,7 +21441,6 @@
     ],
     "satireNote": "無人探査機の単位不一致は史実。換算表の予算を惜しむ描写は創作で、実際の事故原因を予算不足と断定しません。",
     "weight": 5,
-    "minYear": 1,
     "realms": [
       "space"
     ],
@@ -21537,8 +21525,8 @@
         ],
         "reply": [
           {
-            "speaker": "char:white_rabbit",
-            "text": "全員止まれ！ 打ち上げを止めて予算は浮いたが、私もここでひとまずお休みだ！"
+            "speaker": "char:geppetto",
+            "text": "打ち上げを止めて予算は浮いたが、わしもここでひとまず休ませてもらうぞ。"
           }
         ],
         "cpuWeight": 0.85
@@ -21565,7 +21553,6 @@
     ],
     "satireNote": "1956年の航海と輸送の変化が史実。童話の商談・箱の利得・都市倍率は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:sinbad",
@@ -21678,7 +21665,6 @@
     ],
     "satireNote": "鉄道による標準時の採用と後の法制化が史実。競走の言い訳や料金、効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:race_hare",
@@ -21795,7 +21781,6 @@
     ],
     "satireNote": "価値尺度を先に使い、後から新通貨を流通させたのは史実。値札を飛ばす描写と金銭効果は創作です。",
     "weight": 5,
-    "minYear": 1,
     "lines": [
       {
         "speaker": "char:saci",
@@ -22008,7 +21993,7 @@
     "image": "assets/events/news-noncompete-vacatur.webp",
     "title": "転職の扉を開く規則、入口の鍵が合わず",
     "kind": "news",
-    "fact": "米連邦取引委員会は2024年、退職後の競業を制限する契約を広範に禁止する規則を公表した。連邦地裁が2024年8月に規則を無効とし、委員会は2025年9月に控訴を取り下げる手続を取り、2026年2月に規則集から削除した。",
+    "fact": "米連邦取引委員会は2024年、退職後の競業を制限する契約を広範に禁止する規則を公表した。連邦地裁が2024年8月に規則を無効とし、委員会は2025年9月に控訴を取り下げる手続を取り、2026年2月12日の官報に規則集からの削除が掲載された。",
     "sources": [
       {
         "title": "Federal Trade Commission Files to Accede to Vacatur of Non-Compete Clause Rule - Federal Trade Commission",
@@ -23311,7 +23296,7 @@
     "image": "assets/events/news-exchange-twenty-three-hours.webp",
     "title": "取引所、眠る時間を一時間だけ確保へ",
     "kind": "news",
-    "fact": "米証券取引委員会は2026年4月10日、米取引所の一つが株式の取引時間を週5日、1日23時間に延ばす規則変更を承認した。取引所は12月6日の開始を案内しており、承認と実際の運用開始は別である。",
+    "fact": "米証券取引委員会は2026年4月10日、米取引所の一つが株式の取引時間を週5日、1日23時間に延ばす規則変更を承認した。取引所は同年12月6日の開始を案内しており、承認と実際の運用開始は別である。",
     "sources": [
       {
         "title": "Self-Regulatory Organizations; Nasdaq; Order Granting Accelerated Approval to Extend Trading Hours to 23 Hours a Day - Federal Register",
@@ -23625,7 +23610,7 @@
         "reply": [
           {
             "speaker": "char:saci",
-            "text": "監視システムに大金を突っ込んだら、仕組みを作るアイティー業がボロ儲けだぜ！ 風より速いな！"
+            "text": "監視システムに大金を突っ込んだら、仕組みを作る情報の業界がボロ儲けだぜ！ 風より速いな！"
           }
         ],
         "cpuWeight": 1.0
@@ -24748,7 +24733,7 @@
       },
       {
         "speaker": "narrator",
-        "text": "追加の利上げ予告はその日のうちに引っ込められ、参加停止へ。号令より早く、相場が先に出口を通りました。"
+        "text": "追加の利上げ予告はその日のうちに引っ込められ、参加を停止へ。号令より早く、相場が先に出口を通りました。"
       }
     ],
     "choices": [

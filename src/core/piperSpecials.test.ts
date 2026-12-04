@@ -13,7 +13,8 @@ import type { Fx, GameConfig, GameState } from './types';
 import { fixtureData as data } from './test-fixture';
 import { createGame, cpuDecide, sanitizeState, step } from './engine';
 import { runPiperTurnStart } from './piper';
-import { sellPrice } from './economy';
+import { currentPrice, netWorth, sellPrice, yearScale } from './economy';
+import { GAME_DATA } from '../data';
 import {
   PIPER_ARCHIVE_FEE_EVENT_ID,
   PIPER_CITY_LIQUIDATION_STAY_EVENT_ID,
@@ -401,6 +402,63 @@ describe('④ 二重の取り立て・二重の手番送り・二重の演出が
     expect(p08Cash - p08Next.state.players[0].cash).toBeCloseTo(
       (p08Flags.amount ?? 0) - sellPrice(data, p08.state, p08Flags.property ?? ''),
     );
+  });
+});
+
+describe('P07 を実データの既存物件で開く', () => {
+  it('買い上げ応諾と同額支払いで純資産が同じ額だけ減り、取り立ては二重にならない', () => {
+    const osaka = GAME_DATA.cities.find((city) => city.id === 'osaka');
+    expect(osaka).toBeDefined();
+    const properties = osaka?.properties ?? [];
+
+    let opened: FoundSpecial | null = null;
+    for (let seed = 1; seed <= 200 && !opened; seed += 1) {
+      const state = createGame(GAME_DATA, config([1, 1, 1, 1], seed)).state;
+      state.players[0].cash = 5000;
+      for (const property of properties) state.owner[property.id] = 0;
+      state.current = 0;
+      state.piper = { holder: 0, level: 3, heldTurns: 0 };
+      state.rng = seed;
+      state.players[0].isCpu = false;
+      const fx: Fx[] = [];
+      runPiperTurnStart(GAME_DATA, state, fx);
+      const isOpen = fx.some(
+        (f) => f.t === 'event_open' && f.eventId === PIPER_CITY_LIQUIDATION_STAY_EVENT_ID,
+      );
+      if (isOpen) opened = { state, fx, outcome: 'continue', seed };
+    }
+    expect(opened, 'P07 did not open with real data').not.toBeNull();
+    const { state } = opened as FoundSpecial;
+    const flags = readPiperSpecialFlags(state);
+
+    const prices = properties
+      .map((property) => ({ id: property.id, value: currentPrice(GAME_DATA, state, property.id) }))
+      .sort((a, b) => (a.value !== b.value ? a.value - b.value : a.id.localeCompare(b.id)));
+    const take = Math.max(1, Math.ceil(prices.length / 2));
+    const sold = prices.slice(0, take);
+    const kept = prices.slice(take);
+    const total = sold.reduce((sum, item) => sum + item.value, 0);
+    const proceeds = sold.reduce((sum, item) => sum + item.value * 0.2, 0);
+    const cashBefore = state.players[0].cash;
+    const worthBefore = netWorth(GAME_DATA, state, 0);
+    const demand = Math.min(total * 0.8, worthBefore * 0.35 * yearScale(state));
+    expect(flags.total).toBeCloseTo(total);
+    expect(flags.amount).toBeCloseTo(demand);
+
+    const accept = step(GAME_DATA, structuredClone(state), 0, { t: 'choose', index: 0 });
+    expect(worthBefore - netWorth(GAME_DATA, accept.state, 0)).toBeCloseTo(demand);
+    expect(accept.state.players[0].cash - cashBefore).toBeCloseTo(proceeds);
+    for (const item of sold) expect(accept.state.owner[item.id]).not.toBe(0);
+    for (const item of kept) expect(accept.state.owner[item.id]).toBe(0);
+    expect(accept.fx.some((f) => f.t === 'piper_disaster')).toBe(false);
+    expect(accept.fx.filter((f) => f.t === 'event_close')).toHaveLength(1);
+
+    const pay = step(GAME_DATA, structuredClone(state), 0, { t: 'choose', index: 1 });
+    expect(worthBefore - netWorth(GAME_DATA, pay.state, 0)).toBeCloseTo(demand);
+    expect(cashBefore - pay.state.players[0].cash).toBeCloseTo(demand);
+    expect(pay.fx.some((f) => f.t === 'sell' || f.t === 'piper_disaster')).toBe(false);
+    for (const item of prices) expect(pay.state.owner[item.id]).toBe(0);
+    expect(pay.fx.filter((f) => f.t === 'event_close')).toHaveLength(1);
   });
 });
 
