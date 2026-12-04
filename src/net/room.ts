@@ -116,6 +116,20 @@ export const YEAR_END_AUTO_ACK_MS = 6_000;
  * AFK client from stalling the room (after the cap the normal turn timer starts and can expire).
  */
 export const CATCH_UP_CAP_MS = 60_000;
+/**
+ * How long a position that a client has PRESENTED may stay unchanged before the room stops
+ * treating that client as "still catching up".
+ *
+ * A live client advances its reported position every update it adopts and repeats the newest one
+ * as a heartbeat (see `resendPlayed`). A client whose inbound link died can keep its outbound
+ * heartbeats and stale actions arriving, so `seatConnected()` stays true while its position is
+ * frozen for minutes — and the CPU's early release (`allConnectedHumansPlayed`) waited out the
+ * full fx budget on every decision (43 s for an event), while `holdForCatchUp` waited the whole
+ * cap on its turn. One such seat (a one-way relay outage) made a whole game take twice as long.
+ * The window is one catch-up cap: long enough for a slow 1x client to finish a long cutscene,
+ * short enough that a seat which stopped moving cannot pace the room forever.
+ */
+export const PROGRESS_STALE_MS = CATCH_UP_CAP_MS;
 export const IDLE_ROOM_MS = 30 * 60_000;
 
 /** Standard playback duration of one fx at 1x speed. Server uses the sum to pace autoplay. */
@@ -963,9 +977,10 @@ export class RoomController {
     seat.connId = conn.id;
     seat.disconnectedAt = null;
     seat.autoplay = false;
-    // A new connection has presented nothing yet; "unknown" never holds the turn timer.
+    // A new connection has presented nothing yet; "unknown" never holds the turn timer, and it
+    // gets a settle window before the CPU's early release stops waiting for it.
     seat.playedSeq = null;
-    seat.playedAt = 0;
+    seat.playedAt = this.deps.now();
     seat.chatBucket = initialBucket(this.deps.now(), COMM.chatBurst);
     seat.emoteBucket = initialBucket(this.deps.now(), COMM.emoteBurst);
     conn.seat = seat.index;
@@ -992,7 +1007,7 @@ export class RoomController {
     seat.autoplay = false;
     // A reconnected client starts again from its snapshot; do not treat the old position as live.
     seat.playedSeq = null;
-    seat.playedAt = 0;
+    seat.playedAt = this.deps.now();
     conn.seat = seat.index;
     conn.token = seat.token ?? conn.token;
     this.clearTask(`grace:${seat.index}`);
@@ -1074,6 +1089,7 @@ export class RoomController {
     seat.name = conn.name || `プレイヤー${msg.index + 1}`;
     seat.disconnectedAt = null;
     seat.autoplay = false;
+    seat.playedAt = this.deps.now();
     conn.seat = msg.index;
     if (this.hostSeat === null) this.hostSeat = msg.index;
     this.deps.send(conn.id, {
@@ -1566,9 +1582,10 @@ export class RoomController {
     if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0 || seq > this.seq) return;
     const now = this.deps.now();
     if (seat.playedSeq !== null && seq <= seat.playedSeq) {
-      // Heartbeat repeat of the same position (or a delayed older report): keep it as liveness
-      // only, never move the position backwards.
-      seat.playedAt = now;
+      // Heartbeat repeat of the same position (or a delayed older report): never move the
+      // position backwards, and do NOT refresh `playedAt`. A client that can no longer hear the
+      // host keeps repeating the last position it saw; counting that as fresh progress would let
+      // it block every CPU decision's early release forever (see `PROGRESS_STALE_MS`).
       return;
     }
     seat.playedSeq = seq;
@@ -1636,13 +1653,21 @@ export class RoomController {
   /**
    * True when at least one human seat is connected and every connected human has presented the
    * current decision. An all-CPU room has no client to ask, so it keeps the estimate.
+   *
+   * A connected seat only blocks while its report is credible: a position that has not advanced
+   * for {@link PROGRESS_STALE_MS}, or an unknown position (`playedSeq === null`) on a connection
+   * older than that, is treated as absent. Otherwise a client whose inbound relay died keeps its
+   * seat "connected" with outbound heartbeats and stale actions while it cannot present anything
+   * new, and every CPU decision (a 43 s event) has to wait out its full budget.
    */
   private allConnectedHumansPlayed(): boolean {
+    const now = this.deps.now();
     let humans = 0;
     for (const human of this.seats) {
       if (human.kind !== 'human' || !seatConnected(human)) continue;
       humans += 1;
-      if (human.playedSeq === null || human.playedSeq < this.seq) return false;
+      if (human.playedSeq !== null && human.playedSeq >= this.seq) continue;
+      if (now - human.playedAt < PROGRESS_STALE_MS) return false;
     }
     return humans > 0;
   }
@@ -1974,6 +1999,10 @@ export class RoomController {
       if (this.turnHoldCappedSeq === this.seq) return false;
       if (seat.autoplay || !seatConnected(seat)) return false;
       if (seat.playedSeq === null || seat.playedSeq >= this.seq) return false;
+      // The client has not advanced the position it presented for a whole catch-up cap: it is not
+      // presenting this decision, it simply cannot hear us (a one-way relay outage). Holding the
+      // turn timer for another full cap only delays the CPU takeover.
+      if (now - seat.playedAt >= PROGRESS_STALE_MS) return false;
       this.turnHoldSeq = this.seq;
       this.turnHoldCapAt = now + this.catchUpCapMs;
     }

@@ -236,3 +236,86 @@ describe('catch-up gate for the acting human turn timer', () => {
     expect(harness.room.debugSnapshot().tasks.some((task) => task.key === 'catchup')).toBe(false);
   });
 });
+
+/**
+ * A one-way relay outage looks like this from the host: the seat stays "connected" (its outbound
+ * heartbeats, retried actions and stale `progress` repeats arrive) while it can no longer hear any
+ * update. Its reported position therefore never advances. Before the bound, such a seat paced the
+ * whole room:
+ *
+ *  - every CPU decision waited out its full `turnFxMs` (43 s for an event) because the early release
+ *    requires every connected human to have presented the decision, and the zombie never can;
+ *  - when that seat became the actor it was held for the whole catch-up cap before its timer even
+ *    started, then another full turn.
+ *
+ * `PROGRESS_STALE_MS` (one catch-up cap) keeps the anti-frustration hold for genuinely slow clients
+ * but stops a frozen position from pacing the room.
+ */
+describe('a connected client whose presented position stopped advancing', () => {
+  /** Advance the fake clock in small steps until `condition` holds; tasks run on the way. */
+  function advanceUntil(
+    harness: Harness,
+    condition: () => boolean,
+    label: string,
+    maxMs = 4_000_000,
+    stepMs = 250,
+  ): void {
+    const start = harness.clock.nowMs;
+    while (!condition()) {
+      if (harness.clock.nowMs - start > maxMs) {
+        throw new Error(`timed out waiting for ${label}: ${JSON.stringify(harness.room.debugSnapshot())}`);
+      }
+      harness.clock.advance(stepMs);
+    }
+  }
+
+  it('does not make every CPU decision wait out its full fx budget', () => {
+    const harness = makeHarness({ cpuDelayMs: 120, fxScale: 40, catchUpCapMs: 60_000 });
+    const started = startTwoHumans(harness, 20);
+    progress(harness, 'a', started.seq);
+    progress(harness, 'b', started.seq);
+
+    // Both clients stay connected but stop presenting; their turns expire into CPU autoplay. The
+    // last expiry hands the turn back to an autoplay seat, so the next decision is the CPU's.
+    advanceUntil(
+      harness,
+      () => harness.room.lobbyView().seats[0].autoplay && harness.room.lobbyView().seats[1].autoplay,
+      'both seats on CPU autoplay',
+    );
+    expect(harness.room.turnFxBudgetMs).toBeGreaterThan(5_000);
+
+    const cpu = harness.room.debugSnapshot().tasks.find((task) => task.key === 'cpu');
+    expect(cpu).toBeDefined();
+    // Every connected client has been silent for more than a catch-up cap: the CPU may act after
+    // its usual beat instead of waiting for a position that can never move.
+    expect(cpu?.inMs).toBeLessThanOrEqual(120 + 50);
+  });
+
+  it('does not start a fresh catch-up hold when that seat becomes the actor', () => {
+    const harness = makeHarness({ cpuDelayMs: 120, fxScale: 40, catchUpCapMs: 60_000 });
+    const started = startTwoHumans(harness, 20);
+    progress(harness, 'a', started.seq);
+    progress(harness, 'b', started.seq);
+
+    // Seat 0's client goes silent and its turn expires into autoplay; the CPU then plays seat 0's
+    // whole turn while seat 1's client also stays silent. Only then does seat 1 become the actor.
+    advanceUntil(
+      harness,
+      () => harness.room.publicState() !== null && actorOf(harness.room.publicState() as PublicState) === 1,
+      'seat 1 becomes the actor',
+    );
+
+    // Seat 1's position has been frozen for far longer than one cap: start its turn timer now
+    // instead of holding it for another cap (the old behaviour) and then 20 more seconds.
+    expect(harness.room.currentDeadline).not.toBeNull();
+    const tasks = harness.room.debugSnapshot().tasks;
+    expect(tasks.some((task) => task.key === 'catchup')).toBe(false);
+    expect(tasks.some((task) => task.key === 'turn')).toBe(true);
+
+    // A zombie that keeps repeating its stale position cannot refresh the bound either.
+    progress(harness, 'b', started.seq);
+    const deadline = harness.room.currentDeadline;
+    expect(deadline).not.toBeNull();
+    expect((deadline as number) - harness.clock.now()).toBeLessThanOrEqual(harness.room.turnFxBudgetMs + 20_000);
+  });
+});
