@@ -25,7 +25,7 @@ import {
   ALLOWED_YEARS,
   type GameSetupOverrides,
 } from '../core/engine';
-import { COMM, MAX_SEATS, PROTOCOL_VERSION } from './protocol';
+import { COMM, EMOTE_RATE_LIMITED_MESSAGE, MAX_SEATS, PROTOCOL_VERSION } from './protocol';
 import {
   createDramaLedger,
   HOST_BUDGET_LEVEL,
@@ -455,6 +455,12 @@ export class RoomController {
     number,
     { seat: number; actionKey: string; update: Extract<ServerMsg, { t: 'update' }> }
   >();
+  /**
+   * Last accepted emote per (seat, emoteId), kept for {@link COMM.emoteResendWindowMs}. A client
+   * repeats a lost emote request; the repeat must re-broadcast the SAME event (receivers drop the
+   * duplicate by id) rather than mint a new id or hit the cooldown bucket.
+   */
+  private recentEmotes = new Map<string, { event: EmoteEvent; repeats: number }>();
 
   constructor(deps: RoomDeps) {
     this.deps = deps;
@@ -1508,8 +1514,22 @@ export class RoomController {
     }
     const def = this.deps.data.emotes.find((candidate) => candidate.id === msg.emoteId) as EmoteDef;
     const target = def.targeted && typeof msg.target === 'number' ? msg.target : null;
+    const now = this.deps.now();
+    // A repeat of the same request within the resend window is a client recovering a lost packet.
+    // Re-broadcast the original event (same id) so clients that missed it can still show it and
+    // clients that saw it drop the duplicate; neither spends the cooldown bucket twice. The repeat
+    // cap keeps a misbehaving tab from turning this path into a broadcast amplifier.
+    const key = `${seat.index}:${def.id}`;
+    const recent = this.recentEmotes.get(key);
+    if (recent && recent.event.target === target && now - recent.event.at <= COMM.emoteResendWindowMs) {
+      if (recent.repeats < 4) {
+        recent.repeats += 1;
+        this.deps.broadcast({ t: 'emote', emote: recent.event });
+      }
+      return;
+    }
     if (!this.consumeEmoteLimits(seat, def)) {
-      this.sendError(conn.id, 'rate_limited', 'エモートが速すぎます');
+      this.sendError(conn.id, 'rate_limited', EMOTE_RATE_LIMITED_MESSAGE);
       return;
     }
     const emote: EmoteEvent = {
@@ -1517,8 +1537,14 @@ export class RoomController {
       seat: seat.index,
       emoteId: def.id,
       target,
-      at: this.deps.now(),
+      at: now,
     };
+    this.recentEmotes.set(key, { event: emote, repeats: 0 });
+    if (this.recentEmotes.size > 16) {
+      for (const [candidate, entry] of this.recentEmotes) {
+        if (now - entry.event.at > COMM.emoteResendWindowMs) this.recentEmotes.delete(candidate);
+      }
+    }
     this.deps.broadcast({ t: 'emote', emote });
   }
 

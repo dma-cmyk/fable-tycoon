@@ -523,20 +523,48 @@ describe('RoomController communication', () => {
     harness.room.message('a', { t: 'emote', emoteId: 'u_momotaro', target: 2 });
     expect(errorsOf(harness, 'a')).toContain('bad_request'); // open seat
     harness.room.message('a', { t: 'emote', emoteId: 'u_momotaro', target: 1 });
-    expect(harness.broadcasts.filter((msg) => msg.t === 'emote').length).toBe(1);
+    const emotes = () =>
+      harness.broadcasts.filter(
+        (msg): msg is Extract<ServerMsg, { t: 'emote' }> => msg.t === 'emote',
+      );
+    expect(emotes().length).toBe(1);
+    const firstId = emotes()[0].emote.id;
 
+    // A lost packet is recovered by repeating the identical request: the SAME event is re-broadcast
+    // (receivers drop the duplicate by id) and no cooldown token is spent or error shown.
+    harness.clock.advance(800);
+    harness.room.message('a', { t: 'emote', emoteId: 'u_momotaro', target: 1 });
+    expect(emotes().map((msg) => msg.emote.id)).toEqual([firstId, firstId]);
+    expect(errorsOf(harness, 'a')).not.toContain('rate_limited');
+
+    // Outside the resend window but inside the cooldown: a deliberate repeat is rate-limited.
+    harness.clock.advance(3_000);
     harness.room.message('a', { t: 'emote', emoteId: 'u_momotaro', target: 1 });
     expect(errorsOf(harness, 'a')).toContain('rate_limited');
-    expect(harness.broadcasts.filter((msg) => msg.t === 'emote').length).toBe(1);
+    expect(emotes().length).toBe(2);
+
+    harness.clock.advance(9_500);
+    harness.room.message('a', { t: 'emote', emoteId: 'u_momotaro', target: 1 });
+    expect(emotes().length).toBe(3);
+    expect(emotes()[2].emote.id).toBe(firstId + 1);
 
     harness.clock.advance(13_000);
     harness.room.message('b', { t: 'emote', emoteId: 'u_alice' });
-    expect(harness.broadcasts.filter((msg) => msg.t === 'emote').length).toBe(2);
+    expect(emotes().length).toBe(4);
 
     harness.clock.advance(3_100);
     harness.room.message('a', { t: 'emote', emoteId: 'joy' });
+    const joyId = emotes().at(-1)?.emote.id;
     harness.room.message('a', { t: 'emote', emoteId: 'joy' });
-    expect(errorsOf(harness, 'a')).toContain('rate_limited');
+    expect(emotes().slice(-2).map((msg) => msg.emote.id)).toEqual([joyId, joyId]);
+
+    // Just outside the resend window but inside the 3 s 'joy' cooldown: rate-limited, no broadcast.
+    const errorsBefore = errorsOf(harness, 'a').length;
+    harness.clock.advance(2_900);
+    harness.room.message('a', { t: 'emote', emoteId: 'joy' });
+    expect(errorsOf(harness, 'a').length).toBe(errorsBefore + 1);
+    expect(errorsOf(harness, 'a').at(-1)).toBe('rate_limited');
+    expect(emotes()).toHaveLength(6);
   });
 
   it('flags a seat after two distinct reporters and stores report evidence', () => {

@@ -53,6 +53,13 @@ export const COMM = {
   chatBurst: 3, // token bucket size
   emoteMinIntervalMs: 2500, // per seat, any emote
   emoteBurst: 2,
+  /**
+   * Identical (seat, emoteId, target) inside this window is a retried request (the sender repeats
+   * a lost packet): the authority re-broadcasts the SAME EmoteEvent id instead of minting a new
+   * one, so every receiver shows it once and no cooldown bucket is spent. Must stay below the
+   * smallest per-emote cooldown (3000 ms) so a deliberate repeat still becomes a new emote.
+   */
+  emoteResendWindowMs: 2800,
   duplicateWindowMs: 10000, // identical chat text from the same seat is dropped within this window
   historySize: 60, // chat lines kept for snapshot / reconnect
 } as const;
@@ -162,3 +169,10 @@ export type ServerMsg =
 export type ErrorCode =
   | 'bad_version' | 'no_room' | 'room_full' | 'not_host' | 'not_your_turn' | 'stale' | 'illegal'
   | 'bad_request' | 'rate_limited' | 'already_started' | 'character_taken';
+
+/**
+ * `error.message` the room sends when an emote is refused by its cooldown. The sender repeats a
+ * lost emote; an authority that predates the idempotent re-broadcast rejects each repeat with this
+ * notice, which the sender must keep to itself (the user did not press again).
+ */
+export const EMOTE_RATE_LIMITED_MESSAGE = 'エモートが速すぎます';

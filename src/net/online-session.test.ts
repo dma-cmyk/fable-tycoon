@@ -34,6 +34,7 @@ import {
   roomExists,
   setBlockedPeersForTests,
   setNetworkPartitionForTests,
+  pendingEmoteResendsForTests,
   transportInfo,
 } from './online-session';
 
@@ -238,6 +239,8 @@ function restoreSharedNetwork(brokerPort: number): void {
       'guest2-rejoin': 'test-guest2',
       'smoke-host': 'smoke-host',
       'smoke-guest': 'smoke-guest',
+      'emote-host': 'emote-host',
+      'emote-guest': 'emote-guest',
       'late-host': 'late-host',
       'late-guest': 'late-guest',
       'resync-host': 'resync-host',
@@ -1872,6 +1875,46 @@ async function createSplitRoom(
     expect(again.t).toBe('welcome');
     expect(guest.session.lobby()?.seats[1].connected).toBe(true);
   }, 90_000);
+
+  it('resends a lost emote request and shows the recovered emote once', async () => {
+    const hostSession = await createOnlineRoom('emote-host');
+    const host = new Peer(hostSession, 'emote-host', true);
+    active.push(host);
+    const hostWelcome = host.waitForNew(
+      (msg) => msg.t === 'welcome' && msg.seat === 0,
+      20_000,
+      'emote host seat',
+    );
+    hostSession.send({ t: 'take_seat', index: 0 });
+    await hostWelcome;
+    hostSession.send({ t: 'pick_character', characterId: PROFILE[0] });
+
+    const guest = new Peer(joinOnlineRoom(hostSession.roomId, 'emote-guest'), 'emote-guest', true);
+    active.push(guest);
+    await guest.waitFor((msg) => msg.t === 'welcome', 20_000, 'emote guest welcome');
+    await takeSeats(host, [guest], 1);
+
+    guest.session.send({ t: 'emote', emoteId: 'joy' });
+    expect(pendingEmoteResendsForTests(guest.session)).toBe(1);
+    // The watchdog repeats the request (800 ms cadence, two extra copies) and then gives up.
+    await waitUntil(
+      () => pendingEmoteResendsForTests(guest.session) === 0,
+      10_000,
+      'emote resends drained',
+    );
+    await waitUntil(
+      () => guest.history.some((msg) => msg.t === 'emote'),
+      5_000,
+      'emote shown',
+    );
+    // Live MQTT plus the session's real 800 ms watchdog: this integration test deliberately runs
+    // on the platform clock, and the final copy may still be in flight when the queue drains.
+    const grace = Promise.withResolvers<void>();
+    setTimeout(grace.resolve, 1_000);
+    await grace.promise;
+    expect(guest.history.filter((msg) => msg.t === 'emote')).toHaveLength(1);
+    expect(host.history.filter((msg) => msg.t === 'emote')).toHaveLength(1);
+  }, 60_000);
 
   it('orders host state by generation then seq', () => {
     expect(isNewerStateOrder(1, 5, 1, 5)).toBe(false);

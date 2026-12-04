@@ -17,6 +17,7 @@ import type {
   ServerMsg,
 } from './protocol';
 import { COMM, PROTOCOL_VERSION } from './protocol';
+import { EmoteInbox, EmoteResender, emoteExpired, isRepeatCooldownNotice } from './emote-resend';
 import type { ConnectionState, ReplayedSnapshot, Session } from './session-types';
 import { GAME_DATA } from '../data/index';
 import { BOARD_VERSION } from './board-version';
@@ -682,8 +683,14 @@ export class OnlineSession implements Session {
   private lastHostHeartbeatAt = 0;
   private peerSeen = new Map<string, number>();
   private guestSeen = new Map<string, number>();
-  private queue: ClientMsg[] = [];
+  private queue: { message: ClientMsg; at: number }[] = [];
   private shadow = emptyShadow();
+  /** Bounded resends of lost emotes/pokes, driven by the watchdog. */
+  private readonly emoteResender = new EmoteResender();
+  /** Dedupe/age gate so a recovered emote shows once and a late copy never pops up. */
+  private readonly emoteInbox = new EmoteInbox();
+  /** Host clock minus this client's clock (from heartbeats); null until the first one arrives. */
+  private hostClockOffsetMs: number | null = null;
 
   private readonly listeners = new Set<(msg: ServerMsg) => void>();
   private readonly connectionListeners = new Set<(state: ConnectionState) => void>();
@@ -880,6 +887,10 @@ export class OnlineSession implements Session {
     this.controller?.clearProgressTasksForTests();
   }
 
+  pendingEmoteResends(): number {
+    return this.emoteResender.size;
+  }
+
   reportVotes(): Record<string, string[]> {
     return { ...this.shadow.reportVotes };
   }
@@ -1074,6 +1085,9 @@ export class OnlineSession implements Session {
         return;
       }
       this.controller.message(this.loopbackId, msg);
+      // Cosmetic messages are fire-and-forget on the wire; repeat them from the same bounded
+      // queue the guest path uses (the room re-broadcasts the identical event).
+      if (msg.t === 'emote') this.emoteResender.enqueue(msg, 'host', Date.now());
       return;
     }
     if (this.role === 'guest') {
@@ -1101,7 +1115,8 @@ export class OnlineSession implements Session {
         this.pendingAction = null;
       }
     }
-    this.deliverToHost(msg);
+    const delivered = this.deliverToHost(msg);
+    if (delivered && msg.t === 'emote') this.emoteResender.enqueue(msg, 'guest', Date.now());
   }
 
   private deferAction(gen: number, seq: number, action: Action): void {
@@ -1142,7 +1157,8 @@ export class OnlineSession implements Session {
     this.onServerMsg({ t: 'error', code: 'stale', message });
   }
 
-  private deliverToHost(msg: ClientMsg): void {
+  /** True when the message went out on the live transport; false when it was queued for later. */
+  private deliverToHost(msg: ClientMsg): boolean {
     const transport = this.transport;
     if (
       this.hostPeerId &&
@@ -1150,9 +1166,10 @@ export class OnlineSession implements Session {
       (transport.status() === 'open' || transport.p2pPeers() > 0)
     ) {
       void transport.send(this.hostPeerId, msg);
-      return;
+      return true;
     }
-    if (this.queue.length < 100) this.queue.push(msg);
+    if (this.queue.length < 100) this.queue.push({ message: msg, at: Date.now() });
+    return false;
   }
 
   close(): void {
@@ -2386,6 +2403,8 @@ export class OnlineSession implements Session {
       return;
     }
     this.lastHostReplyAt = Date.now();
+    // Same-clock anchor for emote age checks (heartbeats are frequent; latency error is small).
+    this.hostClockOffsetMs = control.at - Date.now();
     this.rotationsSinceHostReply = 0;
     this.brokerMisses.clear();
     this.ensureGuestMirrors();
@@ -2540,6 +2559,8 @@ export class OnlineSession implements Session {
     this.switchingAuthority = true;
     this.generation = control.gen;
     this.lastHostHeartbeatAt = Date.now();
+    // A new authority may live on a device with a different clock; re-anchor the emote age check.
+    this.hostClockOffsetMs = control.at - Date.now();
     this.probeStartedAt = 0;
     this.shadow.hostSeat = control.hostSeat;
     this.shadow.seatKeys = { ...control.seatKeys };
@@ -2839,7 +2860,13 @@ export class OnlineSession implements Session {
     if (transport.status() !== 'open' && transport.p2pPeers() === 0) return;
     const queued = this.queue;
     this.queue = [];
-    for (const message of queued) void transport.send(this.hostPeerId, message);
+    const now = Date.now();
+    for (const entry of queued) {
+      // A poke that waited out a long reconnect must not pop up as if it were new (same bound as
+      // the receiver-side age gate); chat and actions keep their existing queue semantics.
+      if (entry.message.t === 'emote' && emoteExpired(entry.at, now)) continue;
+      void transport.send(this.hostPeerId, entry.message);
+    }
   }
 
   private updateShadowVote(target: number, voter: string): void {
@@ -3032,6 +3059,7 @@ export class OnlineSession implements Session {
   private watchdog(): void {
     if (this.closed || this.crashed) return;
     const now = Date.now();
+    this.retryPendingEmotes(now);
     if (this.role === 'host') {
       this.updateHostQuorum();
       if ((!this.authorityReady || !this.promotionConfirmed) && this.promotedAt > 0) {
@@ -3186,6 +3214,29 @@ export class OnlineSession implements Session {
     );
     this.controller.rearmTurn();
     this.debug('host stall rearm complete', this.debugSnapshot());
+  }
+
+  /**
+   * Emotes have no history replay, so a single lost packet would silently drop a poke. Repeat the
+   * request on the same bounded cadence as lobby requests (800 ms, 2 extra copies, hard stop at
+   * 2.4 s). The room turns an identical repeat into a re-broadcast of the same event id, so extra
+   * copies cost no cooldown and receivers show it once. Hosts repeat through the loopback port;
+   * guests use the normal host path.
+   */
+  private retryPendingEmotes(now: number): void {
+    for (const msg of this.emoteResender.due(now, this.role)) {
+      if (this.role === 'host') {
+        this.controller?.message(this.loopbackId, msg);
+      } else {
+        this.deliverToHost(msg);
+      }
+    }
+  }
+
+  /** Host-clock estimate for emote age checks; null until a heartbeat/heartbeat claim gives one. */
+  private hostNow(): number | null {
+    if (this.role === 'host') return Date.now();
+    return this.hostClockOffsetMs === null ? null : Date.now() + this.hostClockOffsetMs;
   }
 
   /**
@@ -3463,7 +3514,16 @@ export class OnlineSession implements Session {
   // ---------------------------------------------------------------- server messages / replay
 
   private onServerMsg(message: ServerMsg): void {
+    // Cosmetic messages: drop a re-broadcast of an event already shown and any stale relayed copy
+    // before it reaches the lobby/game screens (idempotent recovery must not double the bubble).
+    if (message.t === 'emote' && !this.emoteInbox.accept(message.emote, this.hostNow())) return;
     this.lastLivenessAt = Date.now();
+    // An authority that predates the idempotent re-broadcast rejects our automatic repeat copies
+    // with the emote cooldown notice. The user did not press again, so keep those notices silent;
+    // the first copy's notice (no retry has been sent yet) still reaches the UI as before.
+    if (message.t === 'error' && isRepeatCooldownNotice(message, this.emoteResender, Date.now())) {
+      return;
+    }
     this.record(message);
     for (const listener of this.listeners) listener(message);
     if (this.role === 'host') {
@@ -3838,6 +3898,11 @@ export function setBlockedPeersForTests(session: Session, peerIds: readonly stri
 
 export function clearRoomTasksForTests(session: Session): void {
   if (session instanceof OnlineSession) session.clearRoomTasksForTests();
+}
+
+/** Test hook: how many emotes still have repeat copies queued (0 once delivery was given up). */
+export function pendingEmoteResendsForTests(session: Session): number {
+  return session instanceof OnlineSession ? session.pendingEmoteResends() : 0;
 }
 
 export function setNetworkPartitionForTests(session: Session, blocked: boolean): void {
