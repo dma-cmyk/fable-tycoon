@@ -70,6 +70,8 @@ import { DiceOverlay } from '../components/diceOverlay';
 import { PiperShow } from '../components/piperShow';
 import { piperFormScene, piperHandoverScene } from '../piperArt';
 import { SkillCutin, openSkillCommand, openSkillTargetDialog } from '../components/skillCutin';
+import { OutcomeShow } from '../components/outcomeShow';
+import { outcomeHoldMs, summarizeOutcome, type OutcomeSource } from '../outcomeSummary';
 import { PIPER_FORMS } from '../../core/piperLines';
 import { TurnTimer } from '../components/turnTimer';
 import { EventPanel } from '../components/eventPanel';
@@ -112,7 +114,7 @@ import {
 import { openPlayerMenu, openPlayerRoster, type PlayerView } from '../components/playerMenu';
 import { playEmoteVoice, resolveEmoteLines } from '../components/emotePlayback';
 import { ResultScreen } from './result';
-import { FxPlayer, type PlaybackControl, type StepPauseInfo } from '../fxPlayer';
+import { FxPlayer, type FxUpdate, type PlaybackControl, type StepPauseInfo } from '../fxPlayer';
 import { decideEventChoicePress, decidePendingChoiceFlush } from '../eventChoiceFlow';
 import { FxDirector } from '../fx/fxDirector';
 import { createFxAnchors } from '../fx/fxAnchor';
@@ -252,6 +254,13 @@ export class GameScreen implements ScreenHandle {
   private readonly dice: DiceOverlay;
   private readonly piperShow: PiperShow;
   private readonly skillCutin: SkillCutin;
+  /** 固有技・イベントの結果を盤面で見せる帯（マップ演出は OutcomeShow が行う）。 */
+  private readonly outcomeShow = new OutcomeShow();
+  /** 直前に再生した固有技が CPU の小さな帯だったか（結果表示も短くする）。 */
+  private lastSkillCompact = false;
+  /** 直近に開いたイベント id / 見出し（replay で before が無いとき用）。 */
+  private lastOpenedEventId: string | null = null;
+  private lastOpenedEventTitle: string | null = null;
   private skillButton: HTMLButtonElement | null = null;
   private readonly timer: TurnTimer;
   private readonly chat: ChatPanel;
@@ -342,6 +351,10 @@ export class GameScreen implements ScreenHandle {
   private eventResultCue: CueHandle | null = null;
   /** F11: the coronation cue; closed before the result screen / on destroy. */
   private coronationCue: CueHandle | null = null;
+  /** F06 の「首位交代」帯。結果の帯と重ならないよう、結果表示の直前に閉じる。 */
+  private leaderCue: CueHandle | null = null;
+  /** 結果の帯を出している間は「自分のコマへ」を出さない（スキップ案内との重なり防止）。 */
+  private outcomeShowing = false;
   /** F06: last total-assets leader seen (always updated, even when its banner is suppressed). */
   private leaderWatch: LeaderWatch | null = null;
   /** F18: round of the last rail horn (at most one per three rounds). */
@@ -1093,6 +1106,7 @@ export class GameScreen implements ScreenHandle {
       this.dice.el,
       this.piperShow.el,
       this.skillCutin.el,
+      this.outcomeShow.el,
       this.connBanner,
       this.gameBanner,
       this.handoffBackdrop,
@@ -1119,6 +1133,8 @@ export class GameScreen implements ScreenHandle {
       tempoLevel: () => this.playbackTempo(),
       handleFx: (fx, state, control) => this.handleFx(fx, state, control),
       applyState: (state, deadline, seq, gen) => this.applyState(state, deadline, seq, false, gen),
+      currentState: () => this.state,
+      showOutcome: (update, before, control) => this.showOutcome(update, before, control),
       setBusy: (busy) => {
         this.fxBusy = busy;
         if (busy) this.destArrow.hidden = true;
@@ -1132,6 +1148,7 @@ export class GameScreen implements ScreenHandle {
             // voice) has played; a bulk keeps the lock until its queue drains.
             if (this.purchase?.kind === 'single') this.finishPurchase();
           }
+          this.syncRecenterUi();
         }
       },
       setSkippable: (skippable) => {
@@ -1386,6 +1403,7 @@ export class GameScreen implements ScreenHandle {
     this.dice.destroy();
     this.piperShow.hide();
     this.skillCutin.hide();
+    this.outcomeShow.hide();
     this.closeCommChooser();
     this.finalYearBanner?.close();
     this.finalYearBanner = null;
@@ -1552,6 +1570,7 @@ export class GameScreen implements ScreenHandle {
     this.dice.cancel();
     this.piperShow.hide();
     this.skillCutin.hide();
+    this.outcomeShow.hide();
     this.closeCommChooser();
     this.finalYearBanner?.close();
     this.finalYearBanner = null;
@@ -1750,7 +1769,7 @@ export class GameScreen implements ScreenHandle {
     this.prefetchSayVoices(fx, msg.state);
     this.gameLog.ingest(fx, msg.state);
     this.chronicle.observe(this.gameLog.entries);
-    this.fxPlayer.enqueue({ seq: msg.seq, fx, state: msg.state, deadline: msg.deadline, gen });
+    this.fxPlayer.enqueue({ seq: msg.seq, fx, state: msg.state, deadline: msg.deadline, gen, fromSnapshot: true });
     this.updateHud();
   }
 
@@ -1993,14 +2012,15 @@ export class GameScreen implements ScreenHandle {
     });
     this.leaderWatch = next;
     if (!change) return;
-    const handle = this.fx.play({
+    this.leaderCue?.close();
+    this.leaderCue = this.fx.play({
       kind: 'leaderChange',
       fromId: change.fromId,
       toId: change.toId,
       isLocal: this.myPlayerIds().includes(change.toId),
     });
     // A declined cue (no room above the boards / no cast) must not burn the 8 s cooldown.
-    if (handle) this.leaderWatch = { ...next, shownAt: now };
+    if (this.leaderCue) this.leaderWatch = { ...next, shownAt: now };
   }
 
   private updateHud(): void {
@@ -2082,7 +2102,14 @@ export class GameScreen implements ScreenHandle {
     // Where the seat went first, then the last two things that happened (max 3 lines).
     const picked = rows.length <= 3 ? rows : [rows[0], ...rows.slice(-2)];
     const label = picked[picked.length - 1].actorLabel ?? this.playerName(previous);
-    this.turnDigest.show(label, picked.map((entry) => entry.text));
+    // 固有技・イベントの金額は行の text ではなく amounts（ダイアログの chips）に入る。
+    // 直前の手番のまとめにも金額を残さないと「何が起きたか」が抜ける。
+    const lineText = (entry: GameLogEntry): string => {
+      if ((entry.kind !== 'skill' && entry.kind !== 'event') || entry.amounts.length === 0) return entry.text;
+      const amounts = entry.amounts.map((row) => `${row.label} ${formatDelta(row.delta)}`).join('・');
+      return `${entry.text}（${amounts}）`;
+    };
+    this.turnDigest.show(label, picked.map(lineText));
   }
 
   /** Keep top turn badge, plate, wallet, ranking and portrait aligned with the speaker on turn handoff. */
@@ -4489,6 +4516,12 @@ export class GameScreen implements ScreenHandle {
 
   private syncRecenterUi(): void {
     if (this.destroyed) return;
+    // 結果をマップで見せている間、およびスキップ案内が出ている演出中は、
+    // 「自分のコマへ」を出さない（カメラを寄せた結果とスキップ案内が重なるため）。
+    if (this.outcomeShowing || (this.fxBusy && !this.skipHint.hidden)) {
+      this.hideRecenterUi();
+      return;
+    }
     const state = this.state;
     if (!state || !this.map || this.mapScreenOpen) {
       this.hideRecenterUi();
@@ -5966,6 +5999,88 @@ export class GameScreen implements ScreenHandle {
     return completed && !control?.skipped && !this.destroyed;
   }
 
+  // ---------------------------------------------------------------- outcome on the map
+
+  /**
+   * 固有技・イベント選択の結果を、状態が採用されたあとに盤面で見せる。
+   * 何が起きたかは `summarizeOutcome` が前後の公開状態と fx から作り、ここでは
+   * カメラ・金額の浮き文字・都市の波紋・短い紙の帯に振り分けるだけ。
+   */
+  private async showOutcome(
+    update: FxUpdate,
+    before: PublicState | null,
+    control: PlaybackControl,
+  ): Promise<void> {
+    const after = this.state;
+    if (this.destroyed || !after || control.skipped) return;
+    const skillIndex = update.fx.findIndex(
+      (item): item is Extract<Fx, { t: 'skill' }> => item.t === 'skill',
+    );
+    const closeIndex = update.fx.findIndex((item) => item.t === 'event_close');
+    if (skillIndex < 0 && closeIndex < 0) return;
+
+    let source: OutcomeSource;
+    let scoped: Fx[];
+    if (skillIndex >= 0) {
+      const skill = update.fx[skillIndex] as Extract<Fx, { t: 'skill' }>;
+      // 技の直後の台詞・効果だけ。手番送りや決算は同じ update に入らないが、念のため
+      // 種別フィルタは summarizeOutcome 側で行う。
+      scoped = update.fx.slice(skillIndex + 1);
+      source = { kind: 'skill', title: skill.name, actorId: skill.playerId };
+    } else {
+      // イベントの選択結果は event_close より前（選択の say・返答・効果）。
+      // 台詞と event_open は結果ではないので落とす。
+      scoped = update.fx
+        .slice(0, closeIndex)
+        .filter((item) => item.t !== 'event_open');
+      const eventId = before?.activeEventId ?? this.lastOpenedEventId;
+      const event = eventId ? eventsById.get(eventId) : undefined;
+      const actorId = update.by ?? after.current;
+      source = { kind: 'event', title: event?.title ?? this.lastOpenedEventTitle ?? 'イベント', actorId };
+    }
+
+    // 結果の帯と盤面を隠さないよう、読み終わった台詞の窓はここで片付ける
+    // （playSay が声/タップを待ってから次の fx に進むので、内容は失われない）。
+    this.msgWindow.clear();
+    this.transientMsgPending = false;
+    this.outcomeShowing = true;
+    this.hideRecenterUi();
+    const compact = skillIndex >= 0 && this.lastSkillCompact;
+    if (skillIndex >= 0) this.lastSkillCompact = false;
+    const summary = summarizeOutcome(before, after, scoped, source, {
+      myPlayerIds: this.myPlayerIds(),
+    });
+    const holdMs = outcomeHoldMs(this.playbackTempo(), compact, control.speed, control.backlog);
+    // 同じ更新の後半で出た「〇〇のターン！」「首位交代！」と重ねない。
+    // 次の帯が出た瞬間に閉じるのは showGameBanner / showTurnBanner 側でも行う。
+    this.hideGameBanner();
+    this.hideTurnBanner();
+    this.leaderCue?.close();
+    this.leaderCue = null;
+    control.setManualWait(true);
+    try {
+      await this.outcomeShow.show(summary, after, {
+        holdMs,
+        reducedMotion: motionReduced(),
+        control,
+        map: this.map,
+      });
+    } finally {
+      control.setManualWait(false);
+      // 結果を見せたあとは、自分の番なら自分のコマへ戻す（次のサイコロ・移動が画面外で
+      // 起きないように）。CPU の手番は次の turn fx が follow する。
+      if (
+        !this.destroyed &&
+        after.phase.t !== 'game_over' &&
+        this.myPlayerIds().includes(after.current)
+      ) {
+        this.recenterOnPlayer(after.current, { ms: 360 });
+      }
+      this.outcomeShowing = false;
+      this.syncRecenterUi();
+    }
+  }
+
   // ---------------------------------------------------------------- fx playback
 
   private async handleFx(fx: Fx, pending: PublicState, control: PlaybackControl): Promise<void> {
@@ -6204,6 +6319,7 @@ export class GameScreen implements ScreenHandle {
         const target = fx.targetId !== undefined ? pending.players[fx.targetId] : undefined;
         const targetCharacter = target ? charsById.get(target.characterId) : undefined;
         const compact = control.compact === 'skill';
+        this.lastSkillCompact = compact;
         // CPU だけの技（人間の金・物件・取り立て・休みに触れない小さい技）は短い帯だけ。
         // 予算は fxPacing が決めたもの（ホストの予算と同じ）を使い、声は待たない。
         if (compact) {
@@ -6258,6 +6374,8 @@ export class GameScreen implements ScreenHandle {
         this.eventChosenByHuman = false;
         const openedDef = eventsById.get(fx.eventId);
         this.eventHasChoices = (openedDef?.choices?.length ?? 0) > 0;
+        this.lastOpenedEventId = fx.eventId;
+        this.lastOpenedEventTitle = openedDef?.title ?? null;
         this.eventOpenedByCpu = pending.players[fx.playerId]?.isCpu === true;
         const openedEvent = eventsById.get(fx.eventId);
         if (openedEvent) this.prefetchEventVoices(openedEvent, pending, fx.playerId);
@@ -7078,6 +7196,8 @@ export class GameScreen implements ScreenHandle {
   }
 
   private showGameBanner(text: string | Node): void {
+    // 結果の帯が次の帯と重ならないよう、帯が出た瞬間に閉じる。
+    this.outcomeShow.close();
     // 画面だけ数字をアラビア数字にそろえる（報告書 169）。声・キーには触らない。
     const shown = typeof text === 'string' ? displayNumerals(text) : text;
     // ステージ中は絵の上にバナーを重ねない（閉じたら最新の 1 枚を流す）。
@@ -7103,6 +7223,7 @@ export class GameScreen implements ScreenHandle {
   }
 
   private showTurnBanner(playerId: number, state: PublicState): void {
+    this.outcomeShow.close();
     const player = state.players[playerId];
     const character = player ? charsById.get(player.characterId) : undefined;
     if (!player || !character) return;
@@ -7123,6 +7244,12 @@ export class GameScreen implements ScreenHandle {
       this.turnBanner.hidden = true;
       this.turnBanner.classList.remove('is-showing');
     }, 1300);
+  }
+
+  private hideTurnBanner(): void {
+    window.clearTimeout(this.turnBannerTimer);
+    this.turnBanner.hidden = true;
+    this.turnBanner.classList.remove('is-showing');
   }
 
   private startStepsCounter(): void {

@@ -283,6 +283,9 @@ interface FloatText {
   text: string;
   color: string;
   start: number;
+  /** 同じマスに複数の駒がいるとき、金額が重ならないための画面 px のずらし。 */
+  offsetX?: number;
+  offsetY?: number;
 }
 
 interface BubbleState {
@@ -573,6 +576,11 @@ export class MapView {
   private readonly priorityLabelSlots = new Map<string, { offX: number; offY: number; w: number; h: number }>();
   /** city_mod 発生時の「オーラが広がる」演出の開始時刻（cityId → performance.now()）。 */
   private readonly cityModBursts = new Map<string, number>();
+  /** 結果表示の都市の波紋（cityId → 開始時刻・色・短い札）。 */
+  private readonly cityFlashes = new Map<
+    string,
+    { start: number; color: string; text?: string; duration: number }
+  >();
   private overviewMode = false;
   /** 全体地図の見た目を使うか。プレイ画面は false、世界地図画面は true。 */
   private overviewEnabled = true;
@@ -1639,11 +1647,30 @@ export class MapView {
     this.requestRender();
   }
 
-  floatText(nodeId: string, text: string, color: string): void {
+  floatText(
+    nodeId: string,
+    text: string,
+    color: string,
+    offsets: { offsetX?: number; offsetY?: number } = {},
+  ): void {
     const target = this.nodeById.get(nodeId);
     if (!target || (target.realm ?? 'world') !== this.view) return;
-    this.floatTexts.push({ nodeId, text, color, start: performance.now() });
+    this.floatTexts.push({
+      nodeId,
+      text,
+      color,
+      start: performance.now(),
+      ...(offsets.offsetX !== undefined ? { offsetX: offsets.offsetX } : {}),
+      ...(offsets.offsetY !== undefined ? { offsetY: offsets.offsetY } : {}),
+    });
     if (this.floatTexts.length > 12) this.floatTexts.shift();
+    this.requestRender();
+  }
+
+  /** 結果表示の直前に、前の演出の浮き文字（イベント中に溜まった分を含む）を片付ける。 */
+  clearFloatTexts(): void {
+    if (this.floatTexts.length === 0) return;
+    this.floatTexts = [];
     this.requestRender();
   }
 
@@ -1719,6 +1746,17 @@ export class MapView {
     const fallback = preferSmall ? this.assets.cityTiles?.get(kind) : this.assets.cityTilesSmall?.get(kind);
     if (fallback && fallback.complete && fallback.naturalWidth > 0) return fallback;
     return null;
+  }
+
+  /** 結果表示の直前に、その駒の古い吹き出し（1回休み…など）を消す。 */
+  clearBubble(playerId: number): void {
+    if (!this.bubbles.delete(playerId)) return;
+    const timer = this.bubbleTimers.get(playerId);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      this.bubbleTimers.delete(playerId);
+    }
+    this.requestRender();
   }
 
   bubble(playerId: number, text: string, ms = 4000): void {
@@ -1803,6 +1841,118 @@ export class MapView {
       if (started !== undefined && performance.now() - started >= ms) this.cityModBursts.delete(cityId);
     }, ms + 60);
     this.requestRender();
+  }
+
+  /** 結果表示: 物件が動いた都市・倍率が掛かった都市を、持ち主の色の波紋で示す。 */
+  flashCity(cityId: string, color: string, text?: string, ms = 1900): void {
+    if (!cityId || !this.cityNodeId.has(cityId)) return;
+    this.cityFlashes.set(cityId, {
+      start: performance.now(),
+      color,
+      duration: Math.max(300, ms),
+      ...(text ? { text } : {}),
+    });
+    this.requestRender();
+  }
+
+  /**
+   * 影響を受けた複数ノードを HUD の空き領域に収める。1 ノードなら少し寄る。
+   * 世界が違うときは先頭のノードの世界へ切り替える（呼び出し側は同じ世界でまとめる）。
+   */
+  frameNodes(nodeIds: readonly string[], opts: { ms?: number } = {}): Promise<void> {
+    if (nodeIds.length === 0) return Promise.resolve();
+    const first = nodeIds.map((id) => this.nodeById.get(id)).find((node) => node !== undefined);
+    if (!first) return Promise.resolve();
+    const realm = first.realm ?? 'world';
+    if (realm !== this.view) this.switchView(realm);
+    const nodes = nodeIds
+      .map((id) => this.nodeById.get(id))
+      .filter((node): node is BoardNode => node !== undefined && (node.realm ?? 'world') === realm);
+    if (nodes.length === 0) return Promise.resolve();
+    this.followId = null;
+    this.overviewMode = false;
+    const cam = this.camera;
+    const free = this.freeBoardBox();
+    const padX = Math.min(52, Math.max(26, free.w * 0.09));
+    const padTop = Math.min(64, Math.max(36, free.h * 0.2));
+    const padBottom = Math.min(48, Math.max(26, free.h * 0.16));
+    const usableW = Math.max(60, free.w - padX * 2);
+    const usableH = Math.max(60, free.h - padTop - padBottom);
+    const anchor = nodes[0];
+    let minX = 0;
+    let maxX = 0;
+    let minY = 0;
+    let maxY = 0;
+    for (const node of nodes) {
+      const dx = wrapDx(anchor.x, node.x);
+      const dy = node.y - anchor.y;
+      minX = Math.min(minX, dx);
+      maxX = Math.max(maxX, dx);
+      minY = Math.min(minY, dy);
+      maxY = Math.max(maxY, dy);
+    }
+    const spanX = Math.max(80, maxX - minX);
+    const spanY = Math.max(80, maxY - minY);
+    const fit = Math.min(usableW / spanX, usableH / spanY);
+    // 影響した場所が全部入ることを優先する（引きすぎは minZoom が止める）。
+    const zoom = cam.clampZoom(Math.max(cam.minZoom(), Math.min(fit, this.playZoom())));
+    const centerX = anchor.x + (minX + maxX) / 2;
+    const centerY = anchor.y + (minY + maxY) / 2;
+    const targetScreenX = free.x + free.w / 2;
+    const targetScreenY = free.y + padTop + usableH / 2;
+    const targetX = cam.x + wrapDx(cam.x, centerX) - (targetScreenX - cam.vw / 2) / zoom;
+    const targetY = cam.clampCenterY(centerY - (targetScreenY - cam.vh / 2) / zoom, zoom);
+    return cam.startTween(targetX, targetY, zoom, opts.ms ?? 420, this.tweenFloor(cam, zoom));
+  }
+
+  /** 結果表示の波紋。都市の縁から外へ広がる 2 本の輪と、上に小さな紙の札。 */
+  private drawCityFlashes(
+    ctx: CanvasRenderingContext2D,
+    visible: CityVis[],
+    radius: number,
+    now: number,
+  ): void {
+    if (this.cityFlashes.size === 0) return;
+    const byId = new Map(visible.map((entry) => [entry.entry.city.id, entry]));
+    const board = this.freeBoardBox();
+    for (const [cityId, flash] of this.cityFlashes) {
+      const v = byId.get(cityId);
+      if (!v) continue;
+      const progress = Math.max(0, Math.min(1, (now - flash.start) / flash.duration));
+      const ease = 1 - (1 - progress) ** 3;
+      ctx.save();
+      for (let i = 0; i < 2; i += 1) {
+        const ring = Math.max(0, ease - i * 0.2);
+        if (ring <= 0) continue;
+        ctx.globalAlpha = (1 - progress) * (i === 0 ? 0.9 : 0.5);
+        ctx.strokeStyle = flash.color;
+        ctx.lineWidth = Math.max(1.5, (i === 0 ? 5 : 2.5) * (1 - progress * 0.5));
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, radius + ring * radius * 2.6, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      if (flash.text) {
+        const fontSize = Math.max(11, Math.min(15, Math.round(10 + this.camera.zoom * 2)));
+        ctx.font = `800 ${fontSize}px ${LABEL_FONT}`;
+        const tw = Math.min(240, ctx.measureText(flash.text).width + 14);
+        const th = fontSize + 9;
+        const x = Math.max(board.x + 4, Math.min(board.x + board.w - tw - 4, v.x - tw / 2));
+        const y = Math.max(board.y + 4, Math.min(board.y + board.h - th - 4, v.y - radius * 2.1 - th));
+        ctx.fillStyle = 'rgba(247,239,221,0.97)';
+        ctx.strokeStyle = flash.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(x, y, tw, th, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#2b2118';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(flash.text, x + tw / 2, y + th / 2 + 0.5, tw - 12);
+      }
+      ctx.restore();
+    }
   }
 
   /** Disable ambient motion (and the 30fps loop); functional animations still run. */
@@ -2797,6 +2947,10 @@ export class MapView {
 
     for (const [playerId, bubble] of this.bubbles) {
       if (now >= bubble.until + 20) this.bubbles.delete(playerId);
+    }
+    for (const [cityId, flash] of this.cityFlashes) {
+      if (now - flash.start >= flash.duration) this.cityFlashes.delete(cityId);
+      else animating = true;
     }
 
     this.celebrations = this.celebrations.filter((c) => now - c.start < c.duration);
@@ -4258,7 +4412,10 @@ export class MapView {
     }
 
     // Labels are placed statically; sprites over them only fade the name out.
-    if (!this.hiddenLayers.cityMods) this.drawCityMods(ctx, visible, radius, now);
+    if (!this.hiddenLayers.cityMods) {
+      this.drawCityMods(ctx, visible, radius, now);
+      this.drawCityFlashes(ctx, visible, radius, now);
+    }
     this.drawCityLabels(ctx, visible, detail);
   }
 
@@ -7521,8 +7678,8 @@ export class MapView {
       const node = this.nodeById.get(f.nodeId);
       if (!node) continue;
       const p = Math.min(1, (now - f.start) / 1500);
-      const x = this.camera.screenX(node.x);
-      const y = this.camera.screenY(node.y) - 18 - p * 42;
+      const x = this.camera.screenX(node.x) + (f.offsetX ?? 0);
+      const y = this.camera.screenY(node.y) - 18 - p * 42 + (f.offsetY ?? 0);
       if (x < -100 || x > this.camera.vw + 100 || y < -60 || y > this.camera.vh + 60) continue;
       ctx.save();
       ctx.globalAlpha = 1 - Math.max(0, (p - 0.65) / 0.35);

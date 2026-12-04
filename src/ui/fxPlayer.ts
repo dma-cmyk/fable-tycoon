@@ -24,6 +24,8 @@ export interface FxUpdate {
   state: PublicState;
   deadline: number | null;
   gen?: number;
+  /** true when this update is replayed from a late-join snapshot (already applied). */
+  fromSnapshot?: boolean;
 }
 
 /** 一歩ずつ: one held group, passed to the host so it can show the 次へ slip. */
@@ -111,6 +113,13 @@ export interface FxPlayerHost {
   tempoLevel?(): FxPacingLevel;
   handleFx(fx: Fx, state: PublicState, control: PlaybackControl): Promise<void> | void;
   applyState(state: PublicState, deadline: number | null, seq: number, gen?: number): void;
+  /** The state currently painted, i.e. the state before the update being played. */
+  currentState?(): PublicState | null;
+  /**
+   * Presentation-only result beat after an update's state is adopted (skills / event choices).
+   * The queue waits for it, so the next update cannot cut the result; a tap resolves it early.
+   */
+  showOutcome?(update: FxUpdate, before: PublicState | null, control: PlaybackControl): Promise<void> | void;
   setBusy(busy: boolean): void;
   setSkippable(skippable: boolean): void;
   onQueueChange(pending: number): void;
@@ -723,6 +732,7 @@ export class FxPlayer {
     try {
       while (this.queue.length > 0 && !this.destroyed && this.epoch === epoch) {
         const update = this.queue[0];
+        const beforeState = update.fromSnapshot ? null : this.host.currentState?.() ?? null;
         const level = this.tempo();
         const stepGated = this.stepApplies(update);
         const estimatedMs = update.fx.reduce((sum, fx) => sum + estimateFxDurationMs(fx), 0);
@@ -813,6 +823,13 @@ export class FxPlayer {
             // A state paint failure must never leave FxPlayer permanently wedged in busy=true.
           }
           this.recordStat(update, estimatedMs, playbackSpeed, steps);
+          if (this.host.showOutcome) {
+            try {
+              await this.host.showOutcome(update, beforeState, this.controlFor(epoch));
+            } catch {
+              // A presentation-only result must never wedge the queue.
+            }
+          }
         }
       }
     } finally {
