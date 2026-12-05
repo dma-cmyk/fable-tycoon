@@ -883,6 +883,27 @@
   font-size: 10.5px;
 }
 
+/* テンポ: 選択中の説明は必ず行の下へ全幅で置く。説明の列が数 px まで潰れて
+   1 文字ずつ縦に折れる症状（設定画面で起きたもの）の再発を防ぐ。 */
+.setup-pacing-seg {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+/* 4 つを 1 行に均等に並べる。360px でも 1 行に収まり、選択中の説明まで
+   画面内に収まる。狭すぎる幅では 64px を下限に折り返す。 */
+.setup-pacing-seg .seg-btn {
+  flex: 1 1 64px;
+  padding: 5px 4px;
+  white-space: nowrap;
+}
+
+.setup-pacing-row .setup-pacing-note {
+  flex: 1 1 100%;
+  min-width: 0;
+  line-height: 1.45;
+}
+
 .setup-seat-tools {
   display: flex;
   align-items: center;

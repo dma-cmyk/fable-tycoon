@@ -1,6 +1,7 @@
 import { Audio, type VolumeKind } from '../../audio/audio';
 import { h, type ModalHost } from '../dom';
-import { saveUiSettings, uiSettings, type FxSpeed } from '../settings';
+import { effectiveTempoLevel, saveUiSettings, uiSettings, type FxSpeed } from '../settings';
+import { PACING_CHOICES, pacingNote } from '../pacingChoices';
 import { tapWord } from '../pointer';
 import { applyMotionPreference } from '../motion';
 import { notifyFxIntensityChanged } from '../fx/fxIntensity';
@@ -119,12 +120,14 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
   // keep their old speed. An online room caps じっくり/一歩ずつ at the room's own tempo and never
   // pauses for one device (see `playbackTempoLevel`).
   const online = session?.mode === 'online';
-  const PACING_CHOICES = [
-    { value: 'calm', label: 'じっくり', note: 'CPU の手番もゆっくり・自動 2 倍速なし' },
-    { value: 'step', label: '一歩ずつ', note: '他の人の行動ごとに止め、「次へ」で確認（一人・みんな）' },
-    { value: 'standard', label: '標準', note: '今までどおり' },
-    { value: 'brisk', label: 'さくさく', note: 'CPU だけの演出をさらに短く' },
-  ] as const;
+  const currentPacing = effectiveTempoLevel();
+  const pacingDesc = h('span', {
+    class: 'settings-row-desc',
+    text: online
+      ? '一歩ずつは一人・みんなの対局で使えます。オンラインは部屋のテンポで進み、代わりに「直前の手番」の要約で確認できます。'
+      : pacingNote(currentPacing),
+    attrs: { 'aria-live': 'polite' },
+  });
   const pacingSeg = h('div', { class: 'seg', attrs: { role: 'group', 'aria-label': 'テンポ' } });
   for (const choice of PACING_CHOICES) {
     pacingSeg.append(
@@ -133,7 +136,7 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         text: choice.label,
         attrs: {
           type: 'button',
-          'aria-pressed': String(uiSettings().pacing === choice.value),
+          'aria-pressed': String(currentPacing === choice.value),
           title: choice.note,
         },
         on: {
@@ -142,6 +145,9 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
             pacingSeg.querySelectorAll('button').forEach((btn) => {
               btn.setAttribute('aria-pressed', String(btn.textContent === choice.label));
             });
+            // オフラインは準備画面と同じく、選んだテンポの短い説明に切り替える。
+            // オンラインは部屋のテンポで進むため、固定の案内のままにする。
+            if (!online) pacingDesc.textContent = choice.note;
           },
         },
       }),
@@ -257,12 +263,7 @@ export function openSettingsDialog(modal: ModalHost, session?: Session | null): 
         'div',
         { class: 'settings-row-text' },
         h('span', { class: 'settings-row-title', text: 'テンポ' }),
-        h('span', {
-          class: 'settings-row-desc',
-          text: online
-            ? '一歩ずつは一人・みんなの対局で使えます。オンラインは部屋のテンポで進み、代わりに「直前の手番」の要約で確認できます。'
-            : '他の人の手番をまとまりごとに止め、「次へ」で確認しながら進めます。じっくり・標準・さくさくは今までどおり。',
-        }),
+        pacingDesc,
       ),
       pacingSeg,
     ),

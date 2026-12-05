@@ -7,7 +7,8 @@ import { GAME_DATA } from '../../data/index';
 import { clear, h, iconButton, type ModalHost } from '../dom';
 import { characterSprite, charsById } from '../format';
 import { perkInfo } from '../perks';
-import { readSavedName, saveName } from '../settings';
+import { effectiveTempoLevel, readSavedName, saveName, saveUiSettings } from '../settings';
+import { PACING_CHOICES, pacingNote } from '../pacingChoices';
 import { openCharacterPicker } from '../components/charPicker';
 import { assignDistinctChangedIds, assignDistinctIds, pickRandom } from '../randomPick';
 import { readSetupPrefs, saveSetupPrefs, type StartRandomMode } from '../setupPrefs';
@@ -48,6 +49,8 @@ export class SetupScreen implements ScreenHandle {
   private readonly seats: SeatDraft[] = [];
   private years = 3;
   private startRandom: StartRandomMode = 'none';
+  /** テンポ: 設定画面と同じ保存先（settings.pacing）。最初は保存済みの値を出す。 */
+  private pacing = effectiveTempoLevel();
   /** 今号の取材。'' = 指定なし。ブラウザ内の起動オプションで、セーブには入れない。 */
   private themeId = '';
   private readonly seatsHost: HTMLElement;
@@ -173,6 +176,41 @@ export class SetupScreen implements ScreenHandle {
       startRandomSeg.append(button);
     }
 
+    const pacingNoteEl = h('span', {
+      class: 'muted setup-option-note setup-pacing-note',
+      text: pacingNote(this.pacing),
+      attrs: { 'aria-live': 'polite' },
+    });
+    const pacingSeg = h('div', {
+      class: 'seg setup-pacing-seg',
+      attrs: { role: 'group', 'aria-label': 'テンポ' },
+    });
+    const pacingButtons: HTMLButtonElement[] = [];
+    for (const choice of PACING_CHOICES) {
+      const button = h('button', {
+        class: 'seg-btn',
+        text: choice.label,
+        title: choice.note,
+        attrs: {
+          type: 'button',
+          'aria-pressed': String(this.pacing === choice.value),
+          'data-pacing': choice.value,
+        },
+        on: {
+          click: () => {
+            this.pacing = choice.value;
+            saveUiSettings({ pacing: choice.value });
+            pacingButtons.forEach((node) =>
+              node.setAttribute('aria-pressed', String(node.dataset.pacing === choice.value)),
+            );
+            pacingNoteEl.textContent = choice.note;
+          },
+        },
+      });
+      pacingButtons.push(button);
+      pacingSeg.append(button);
+    }
+
     // CPU戦だけの任意のお題。初期値は「指定なし」。
     const themeNote = h('p', {
       class: 'muted setup-option-note setup-theme-note',
@@ -254,6 +292,13 @@ export class SetupScreen implements ScreenHandle {
             h('span', { class: 'setup-option-label', text: '開始時' }),
             startRandomSeg,
             h('span', { class: 'muted setup-option-note', text: 'ゲーム開始時に引き直す（全員なら人間も）' }),
+          ),
+          h(
+            'div',
+            { class: 'setup-option-row setup-pacing-row' },
+            h('span', { class: 'setup-option-label', text: 'テンポ' }),
+            pacingSeg,
+            pacingNoteEl,
           ),
           h(
             'div',
