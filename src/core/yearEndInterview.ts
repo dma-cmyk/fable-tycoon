@@ -2,7 +2,8 @@
 //
 // 入力は `YearReport`（確定した総資産・配当後の現金・年度内の事実）と公開 state だけ。
 // 乱数も端末の時計も使わないので、同じ決算ならローカル・オンラインの全端末が同じ台詞と
-// 同じ並びを得る。音声を何本自動で読むか（テンポ）だけが端末側の違い。
+// 同じ並びを得る。各状況の質問・回答は3本持つが、選ぶ添字は年と席番号だけで決まる
+// （`interviewVariantIndex`）。音声を何本自動で読むか（テンポ）だけが端末側の違い。
 //
 // 優先順位（企画 §6）: debt > piper > fall > rise > monopoly > returned > lead > last > steady。
 // 最終年は紙面の先頭1席を final に予約する（総資産が最大の席、同額は席番号の小さい方）。
@@ -65,8 +66,10 @@ export interface InterviewEntry {
 
 export interface YearInterviewData {
   version: number;
-  questions: Record<InterviewSituation, string>;
-  characters: Record<string, Record<InterviewSituation, string>>;
+  /** 各状況の記者の質問。ちょうど3本（[0] が既定、[1][2] は言い換え）。 */
+  questions: Record<InterviewSituation, string[]>;
+  /** 各キャラ・各状況の回答。ちょうど3本（[0] が既定、[1][2] は言い換え）。 */
+  characters: Record<string, Record<InterviewSituation, string[]>>;
 }
 
 export const YEAR_END_INTERVIEW = interviewJson as YearInterviewData;
@@ -111,6 +114,26 @@ export function situationForSeat(
   if (uniqueExtreme(totals, 'max') === playerId) return 'lead';
   if (uniqueExtreme(totals, 'min') === playerId) return 'last';
   return 'steady';
+}
+
+/**
+ * 同じ席・同じ状況でも年ごとに台詞を変えるための、決定的な選び方。
+ *
+ * `variants[(year - 1 + playerId) % variants.length]`。年は1始まり、席番号は0始まり。
+ * 乱数も端末の時計も公開 state 以外も使わないので、同じ決算なら全端末で同じ1本になる。
+ * 同じ席が同じ状況に続けて当たっても、年が1つ進むと次の本へ移る（3本なら3年で一巡）。
+ *
+ * 古いセーブや旧版のオンライン端末は台詞の本数が違うことがあるが、取材は紙面の表示だけで
+ * ゲームの進行（資産・順位・次の年）には影響しない。台詞が違っても進行は同じ。
+ */
+export function interviewVariantIndex(year: number, playerId: number, count: number): number {
+  // 有効な年・席は非負だが、将来の呼び出しでも負の添字にならないよう剰余を正に寄せる。
+  return (((year - 1 + playerId) % count) + count) % count;
+}
+
+/** 質問にも回答にも同じ式を使う。`count` はその状況の台詞の本数。 */
+export function pickInterviewVariant<T>(variants: readonly T[], year: number, playerId: number): T {
+  return variants[interviewVariantIndex(year, playerId, variants.length)];
 }
 
 /**
@@ -167,14 +190,17 @@ export function buildYearEndInterviews(state: StateView, report: YearReport): In
     if (!player) continue;
     const situation = situations.get(id) ?? 'steady';
     const answers = YEAR_END_INTERVIEW.characters[player.characterId];
-    const answer = answers?.[situation];
-    if (!answer) continue;
+    const answerVariants = answers?.[situation];
+    const questionVariants = questions[situation];
+    if (!answerVariants || answerVariants.length === 0 || !questionVariants || questionVariants.length === 0) {
+      continue;
+    }
     entries.push({
       playerId: id,
       characterId: player.characterId,
       situation,
-      question: questions[situation],
-      answer,
+      question: pickInterviewVariant(questionVariants, report.year, id),
+      answer: pickInterviewVariant(answerVariants, report.year, id),
       questionVoiceKey: 'narrator',
       answerVoiceKey: `char:${player.characterId}`,
     });
@@ -249,17 +275,21 @@ export class InterviewVoiceRun {
   }
 }
 
-/** 声の生成・網羅検査の出典。質問は narrator、回答は char:<id>。 */
+/** 声の生成・網羅検査の出典。質問は narrator、回答は char:<id>。3本すべてを列挙する。 */
 export function allYearEndInterviewLines(): { voiceKey: string; text: string; from: string }[] {
   const out: { voiceKey: string; text: string; from: string }[] = [];
   for (const situation of INTERVIEW_SITUATIONS) {
-    const text = YEAR_END_INTERVIEW.questions[situation];
-    if (text) out.push({ voiceKey: 'narrator', text, from: `interview.question.${situation}` });
+    YEAR_END_INTERVIEW.questions[situation]?.forEach((text, index) => {
+      if (text) out.push({ voiceKey: 'narrator', text, from: `interview.question.${situation}.${index}` });
+    });
   }
   for (const [characterId, answers] of Object.entries(YEAR_END_INTERVIEW.characters)) {
     for (const situation of INTERVIEW_SITUATIONS) {
-      const text = answers[situation];
-      if (text) out.push({ voiceKey: `char:${characterId}`, text, from: `interview.${characterId}.${situation}` });
+      answers[situation]?.forEach((text, index) => {
+        if (text) {
+          out.push({ voiceKey: `char:${characterId}`, text, from: `interview.${characterId}.${situation}.${index}` });
+        }
+      });
     }
   }
   return out;

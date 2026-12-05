@@ -321,12 +321,14 @@ if (isObjLike(sellAdvice) && isObjLike(sellAdvice.lines)) {
   }
 }
 
-// yearEndInterview.json（2026-12-02）: 年末決算の取材。記者の共通質問は narrator、
-// 各キャラの回答は char:<id>。画面の出典と同じ JSON を読むので字幕と音声がずれない。
+// yearEndInterview.json（2026-12-02、v2 で各状況3本）: 年末決算の取材。記者の共通質問は
+// narrator、各キャラの回答は char:<id>。画面の出典と同じ JSON を読むので字幕と音声がずれない。
 const yearEndInterview = await readJson('yearEndInterview.json', null);
 if (isObjLike(yearEndInterview)) {
-  for (const text of Object.values(isObjLike(yearEndInterview.questions) ? yearEndInterview.questions : {})) {
-    addItem(['narration'], 'narrator', text, narratorVoice);
+  for (const texts of Object.values(isObjLike(yearEndInterview.questions) ? yearEndInterview.questions : {})) {
+    for (const text of Array.isArray(texts) ? texts : []) {
+      if (typeof text === 'string' && text.length > 0) addItem(['narration'], 'narrator', text, narratorVoice);
+    }
   }
   for (const [id, answers] of Object.entries(isObjLike(yearEndInterview.characters) ? yearEndInterview.characters : {})) {
     const character = characterById.get(id);
@@ -334,8 +336,10 @@ if (isObjLike(yearEndInterview)) {
       collectionErrors.push({ voiceKey: `char:${id}`, text: '', error: `unknown interview character "${id}"` });
       continue;
     }
-    for (const text of Object.values(isObjLike(answers) ? answers : {})) {
-      addItem(['char'], `char:${id}`, text, character.voice);
+    for (const texts of Object.values(isObjLike(answers) ? answers : {})) {
+      for (const text of Array.isArray(texts) ? texts : []) {
+        if (typeof text === 'string' && text.length > 0) addItem(['char'], `char:${id}`, text, character.voice);
+      }
     }
   }
 }

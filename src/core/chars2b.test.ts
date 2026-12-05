@@ -137,18 +137,20 @@ describe('後半11人: 定義と台詞の契約', () => {
     }
   });
 
-  it('取材の回答は11人×10状況で重複しない', () => {
+  it('取材の回答は11人×10状況×3本で重複しない', () => {
     const seen = new Set<string>();
     for (const id of IDS) {
       for (const situation of INTERVIEW_SITUATIONS) {
-        const answer = YEAR_END_INTERVIEW.characters[id]?.[situation];
-        expect(answer, `${id}.${situation}`).toBeTruthy();
-        if (!answer) continue;
-        expect(seen.has(answer), answer).toBe(false);
-        seen.add(answer);
+        const answers = YEAR_END_INTERVIEW.characters[id]?.[situation];
+        expect(answers, `${id}.${situation}`).toHaveLength(3);
+        for (const answer of answers ?? []) {
+          expect(answer, `${id}.${situation}`).toBeTruthy();
+          expect(seen.has(answer), answer).toBe(false);
+          seen.add(answer);
+        }
       }
     }
-    expect(seen.size).toBe(IDS.length * INTERVIEW_SITUATIONS.length);
+    expect(seen.size).toBe(IDS.length * INTERVIEW_SITUATIONS.length * 3);
   });
 });
 

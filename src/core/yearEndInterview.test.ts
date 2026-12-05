@@ -11,7 +11,9 @@ import {
   buildYearEndInterviews,
   featuredInterviewCount,
   InterviewVoiceRun,
+  interviewVariantIndex,
   interviewVoiceCues,
+  pickInterviewVariant,
   situationForSeat,
   type InterviewSituation,
 } from './yearEndInterview';
@@ -171,6 +173,36 @@ describe('year-end interview situations', () => {
     ]);
     const clone = JSON.parse(JSON.stringify(state)) as PublicState;
     expect(buildYearEndInterviews(clone, report)).toEqual(entries);
+  });
+
+  it('gives the same seat a different question and answer in three consecutive years', () => {
+    const state = withFacts(baseState(10), [{ cash: -1 }, { cash: 10 }, { cash: 10 }, { cash: 10 }]);
+    const baseReport = reportOf(state, [500, 400, 300, 200], [{ cash: -1 }, {}, {}, {}]);
+    const seat0 = [1, 2, 3].map((year) => {
+      const entries = buildYearEndInterviews(state, { ...baseReport, year });
+      const entry = entries.find((candidate) => candidate.playerId === 0);
+      expect(entry, `year ${year}`).toBeTruthy();
+      return entry as (typeof entries)[number];
+    });
+    expect(seat0.map((entry) => entry.situation)).toEqual(['debt', 'debt', 'debt']);
+    expect(new Set(seat0.map((entry) => entry.answer)).size).toBe(3);
+    expect(new Set(seat0.map((entry) => entry.question)).size).toBe(3);
+  });
+
+  it('picks a variant from the year and seat only, deterministically', () => {
+    const variants = ['first', 'second', 'third'] as const;
+    expect([1, 2, 3].map((year) => pickInterviewVariant(variants, year, 0))).toEqual([
+      'first',
+      'second',
+      'third',
+    ]);
+    expect([0, 1, 2].map((playerId) => pickInterviewVariant(variants, 1, playerId))).toEqual([
+      'first',
+      'second',
+      'third',
+    ]);
+    expect(interviewVariantIndex(4, 2, 3)).toBe(2); // (4 - 1 + 2) % 3
+    expect(pickInterviewVariant(variants, 3, 2)).toBe(pickInterviewVariant(variants, 3, 2));
   });
 
   it('changes only the number of auto-read interviews by tempo', () => {
@@ -386,16 +418,19 @@ describe('year-end interview from a real engine settlement', () => {
 });
 
 describe('year-end interview data', () => {
-  it('has all ten answers for every character and all ten reporter questions', () => {
+  it('has three answers for every character and situation and three reporter questions', () => {
     const lines = allYearEndInterviewLines();
-    expect(lines).toHaveLength(GAME_DATA.characters.length * 10 + 10);
+    expect(lines).toHaveLength(GAME_DATA.characters.length * 10 * 3 + 10 * 3);
     for (const situation of SITUATIONS) {
-      expect(YEAR_END_INTERVIEW.questions[situation]?.length).toBeGreaterThan(0);
+      const questions = YEAR_END_INTERVIEW.questions[situation];
+      expect(questions, situation).toHaveLength(3);
+      for (const text of questions) expect(text.length, situation).toBeGreaterThan(0);
     }
     for (const character of GAME_DATA.characters) {
       for (const situation of SITUATIONS) {
-        const answer = YEAR_END_INTERVIEW.characters[character.id]?.[situation];
-        expect(answer, `${character.id}.${situation}`).toBeTruthy();
+        const answers = YEAR_END_INTERVIEW.characters[character.id]?.[situation];
+        expect(answers, `${character.id}.${situation}`).toHaveLength(3);
+        for (const text of answers) expect(text, `${character.id}.${situation}`).toBeTruthy();
       }
     }
   });

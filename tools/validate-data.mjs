@@ -967,10 +967,12 @@ if (data['endingTalk.json'] !== undefined) {
 }
 
 // ---------------------------------------------------------------- yearEndInterview
-// 年末決算の取材（2026-12-02）: 全キャラ × 10 状況の回答 + 記者の共通質問 10 本。
-// すべて固定文で音声化されるため、英数字禁止・42 文字以内・既存の声付き台詞との同文禁止。
+// 年末決算の取材（2026-12-02、v2 で各状況3本）: 全キャラ × 10 状況 × 3 本の回答 +
+// 記者の共通質問 10 状況 × 3 本。すべて固定文で音声化されるため、
+// 英数字禁止・42 文字以内・既存の声付き台詞との同文禁止。
 const INTERVIEW_KEYS = ['final', 'debt', 'piper', 'fall', 'rise', 'monopoly', 'returned', 'lead', 'last', 'steady'];
 const INTERVIEW_MAX_CHARS = 42;
+const INTERVIEW_VARIANTS = 3;
 if (data['yearEndInterview.json'] !== undefined) {
   const table = data['yearEndInterview.json'];
   if (!isObj(table)) {
@@ -981,13 +983,27 @@ if (data['yearEndInterview.json'] !== undefined) {
       err('yearEndInterview.questions', 'must be an object');
     } else {
       for (const key of INTERVIEW_KEYS) {
-        const text = table.questions[key];
-        if (!isStr(text)) err(`yearEndInterview.questions.${key}`, 'must be a non-empty string');
-        else validateEndingLine(text, `yearEndInterview.questions.${key}`);
+        const variants = table.questions[key];
+        const p = `yearEndInterview.questions.${key}`;
+        if (!Array.isArray(variants) || variants.length !== INTERVIEW_VARIANTS) {
+          err(p, `must be an array of exactly ${INTERVIEW_VARIANTS} strings`);
+          continue;
+        }
+        const local = new Set();
+        variants.forEach((text, n) => {
+          const vp = `${p}.${n}`;
+          if (!isStr(text)) {
+            err(vp, 'must be a non-empty string');
+            return;
+          }
+          validateEndingLine(text, vp);
+          if (local.has(text)) err(vp, `duplicate question in ${key}`);
+          local.add(text);
+        });
       }
     }
     if (!isObj(table.characters)) {
-      err('yearEndInterview.characters', 'must be an object of characterId → 10 answers');
+      err('yearEndInterview.characters', 'must be an object of characterId → 10 situations × 3 answers');
     } else {
       // 既存の声付き台詞（キャラ固定台詞・手番・終幕）と同じ文は、書き分けの漏れとして扱う。
       const existing = new Set();
@@ -1019,26 +1035,36 @@ if (data['yearEndInterview.json'] !== undefined) {
         const p = `yearEndInterview.characters.${id}`;
         const answers = table.characters[id];
         if (!isObj(answers)) {
-          err(p, 'missing (every character needs all 10 interview answers)');
+          err(p, 'missing (every character needs all 10 situations × 3 answers)');
           continue;
         }
         for (const key of Object.keys(answers)) {
           if (!INTERVIEW_KEYS.includes(key)) err(`${p}.${key}`, 'unknown interview situation');
         }
         for (const key of INTERVIEW_KEYS) {
-          const text = answers[key];
+          const variants = answers[key];
           const ip = `${p}.${key}`;
-          if (!isStr(text)) {
-            err(ip, 'missing');
+          if (!Array.isArray(variants) || variants.length !== INTERVIEW_VARIANTS) {
+            err(ip, `must be an array of exactly ${INTERVIEW_VARIANTS} strings`);
             continue;
           }
-          validateEndingLine(text, ip);
-          const length = [...text].length;
-          if (length > INTERVIEW_MAX_CHARS) err(ip, `must be at most ${INTERVIEW_MAX_CHARS} characters, got ${length}`);
-          if (existing.has(text)) err(ip, `duplicates an existing voiced line: ${JSON.stringify(text)}`);
-          const previous = seen.get(text);
-          if (previous) err(ip, `duplicate line (also at ${previous})`);
-          else seen.set(text, ip);
+          const local = new Set();
+          variants.forEach((text, n) => {
+            const vp = `${ip}.${n}`;
+            if (!isStr(text)) {
+              err(vp, 'must be a non-empty string');
+              return;
+            }
+            validateEndingLine(text, vp);
+            const length = [...text].length;
+            if (length > INTERVIEW_MAX_CHARS) err(vp, `must be at most ${INTERVIEW_MAX_CHARS} characters, got ${length}`);
+            if (existing.has(text)) err(vp, `duplicates an existing voiced line: ${JSON.stringify(text)}`);
+            if (local.has(text)) err(vp, `duplicate line in ${id}.${key}`);
+            local.add(text);
+            const previous = seen.get(text);
+            if (previous) err(vp, `duplicate line (also at ${previous})`);
+            else seen.set(text, vp);
+          });
         }
       }
     }
