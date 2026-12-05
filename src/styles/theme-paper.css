@@ -1523,6 +1523,27 @@
   box-shadow: 0 0 0 2px var(--paper-1), 0 0 0 3px var(--ink-0);
 }
 
+.paper .move-chip.has-look {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.paper .move-chip-look {
+  border: 1.5px solid var(--rule-soft);
+  border-left: 0;
+  border-radius: 0 2px 2px 0;
+  background: var(--paper-2);
+  color: var(--ink-3);
+  box-shadow: 0 1px 0 var(--rule-faint);
+}
+
+.paper .move-chip-look:hover,
+.paper .move-chip-look:focus-visible {
+  border-color: var(--ink-0);
+  background: var(--paper-0);
+  color: var(--ink-0);
+}
+
 .paper .move-chip-num {
   border-radius: 50%;
   background: var(--kind-color, var(--verm));

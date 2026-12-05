@@ -365,6 +365,52 @@
   box-shadow: 0 0 0 2px rgba(255, 210, 63, 0.25);
 }
 
+/* 行き先カードの隣に置く「中身を見る」ボタン。トレイの高さは変えず、幅だけ足す。 */
+.move-chip-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  flex: 0 0 auto;
+}
+
+.move-chip.has-look {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.move-chip-look {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 42px;
+  min-height: 44px;
+  padding: 2px;
+  border-radius: 0 10px 10px 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  border-left: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.move-chip-look:hover,
+.move-chip-look:focus-visible {
+  border-color: var(--gold);
+  background: rgba(255, 210, 63, 0.18);
+  color: #fff;
+}
+
+.move-chip-look-label {
+  display: block;
+  white-space: nowrap;
+}
+
 .move-chip-num {
   display: grid;
   place-items: center;
@@ -3517,9 +3563,27 @@
   display: grid;
   grid-template-rows: repeat(2, auto);
   grid-auto-flow: column;
-  grid-auto-columns: minmax(276px, max-content);
+  grid-auto-columns: 332px;
   gap: 6px;
   align-items: stretch;
+}
+
+.move-chip-scroll.is-two-row .move-chip-meta {
+  flex: 0 0 auto;
+}
+
+/* 2段グリッドになるのは PC（縦に余裕がある）だけ。スマホ・横向きは 1 段の flex なので、
+   カード幅を 100% にして候補を 1 枚だけにしない。 */
+@media (min-width: 900px) and (min-height: 521px) {
+  .move-chip-scroll.is-two-row .move-chip-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .move-chip-scroll.is-two-row .move-chip-wrap .move-chip {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
 
 .move-chip {
@@ -3599,7 +3663,7 @@
   }
 
   .move-chip-scroll.is-two-row {
-    grid-auto-columns: minmax(206px, max-content);
+    grid-auto-columns: 248px;
     gap: 5px;
   }
 

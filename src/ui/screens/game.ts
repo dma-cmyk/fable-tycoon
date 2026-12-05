@@ -91,7 +91,7 @@ import { StepGate, type StepGateAmount, type StepGateInfo, type StepGateLine } f
 import { ChronicleLog } from '../chronicleLog';
 import { openSquareLegendDialog } from '../components/squareLegend';
 import { openYearEndDialog, type YearEndHandle } from '../components/yearEndDialog';
-import { openShopDialog, type ShopHandle } from '../components/shopDialog';
+import { openShopDialog, openShopPreview, type ShopHandle } from '../components/shopDialog';
 import { FINAL_YEAR_BANNER_MS, showFinalYearBanner, type FinalYearBannerHandle } from '../components/finalYearBanner';
 import { showErrandCutin, type ErrandCutinHandle } from '../components/errandCutin';
 import { MapScreen } from '../components/mapScreen';
@@ -290,6 +290,9 @@ export class GameScreen implements ScreenHandle {
   private citySheet: CitySheetHandle | null = null;
   private citySheetCityId: string | null = null;
   private citySheetBuyMode = false;
+  /** 行き先えらびから開いた読み取り専用シートの候補ノード（手番が変わったら閉じる）。 */
+  private destPreviewNodeId: string | null = null;
+  private shopPreview: ModalHandle | null = null;
   private transient: TransientModal | null = null;
   private sellQueue: SellQueue | null = null;
   private yearEnd: YearEndHandle | null = null;
@@ -1419,6 +1422,9 @@ export class GameScreen implements ScreenHandle {
     this.resultScreen?.destroy();
     this.yearEnd?.close();
     this.shop?.close();
+    this.shopPreview?.close();
+    this.shopPreview = null;
+    this.destPreviewNodeId = null;
     this.transient?.handle.close();
     this.citySheet?.close();
     this.hideCityPickMarkers();
@@ -1811,6 +1817,9 @@ export class GameScreen implements ScreenHandle {
     this.citySheet = null;
     this.citySheetCityId = null;
     this.citySheetBuyMode = false;
+    this.destPreviewNodeId = null;
+    this.shopPreview?.close();
+    this.shopPreview = null;
     this.transient?.handle.close();
     this.transient = null;
     this.yearEnd?.close();
@@ -2733,7 +2742,7 @@ export class GameScreen implements ScreenHandle {
       const chip = h(
         'button',
         {
-          class: `move-chip ${selected ? 'is-selected' : ''} ${recommended ? 'is-recommended' : ''} ${topNear ? 'is-top-near' : ''} ${remainTarget === 'exit' ? 'is-realm-dest' : ''} ${isRealmExit ? 'is-realm-exit' : ''}`.trim(),
+          class: `move-chip ${selected ? 'is-selected' : ''} ${recommended ? 'is-recommended' : ''} ${topNear ? 'is-top-near' : ''} ${remainTarget === 'exit' ? 'is-realm-dest' : ''} ${isRealmExit ? 'is-realm-exit' : ''} ${city || nodeKind === 'shop' ? 'has-look' : ''}`.trim(),
           dataset: { nodeId: option.nodeId, kind: nodeKind },
           title: priceLabel ? `${fullAriaName}・${priceLabel}` : fullAriaName,
           attrs: {
@@ -2807,7 +2816,35 @@ export class GameScreen implements ScreenHandle {
           h('span', { class: 'move-chip-steps', text: `${option.path.length}歩` }),
         ),
       );
-      scroller.append(chip);
+      scroller.append(
+        city || nodeKind === 'shop'
+          ? h(
+              'div',
+              { class: 'move-chip-wrap' },
+              chip,
+              h(
+                'button',
+                {
+                  class: 'move-chip-look',
+                  dataset: { lookNodeId: option.nodeId },
+                  title: `${fullAriaName}の${city ? '物件' : 'カード'}を見る（V）`,
+                  attrs: {
+                    type: 'button',
+                    'aria-label': `${fullAriaName}の${city ? '物件' : 'カード'}を見る`,
+                  },
+                  on: {
+                    click: (event) => {
+                      event.stopPropagation();
+                      this.openCandidatePreview(option.nodeId);
+                    },
+                  },
+                },
+                h('span', { class: 'move-chip-look-label', text: city ? '物件' : 'カード' }),
+                h('span', { class: 'move-chip-look-label', text: 'を見る' }),
+              ),
+            )
+          : chip,
+      );
     });
     const page = (direction: number): void => {
       scroller.scrollBy({ left: direction * Math.max(240, scroller.clientWidth * 0.88), behavior: 'smooth' });
@@ -2930,13 +2967,16 @@ export class GameScreen implements ScreenHandle {
     // 移動先パネル表示中は数字キーがチップ選択になる（コマンドバーの 2〜6 はこの間オフ）。
     // 何が効くかをパネル内に明記し、コマンドバーの数字バッジは syncMoveKeyHints で隠す。
     const keyHintMax = Math.min(8, this.moveOptionsCache.length);
+    const hasPreviewable = visibleEntries.some(
+      ({ option }) => cityOfNode(option.nodeId) !== undefined || nodesById.get(option.nodeId)?.kind === 'shop',
+    );
     const keyHint =
       this.isPcLayout() && keyHintMax > 1
         ? h('span', {
             class: 'move-options-label move-key-hint',
-            text: `1〜${keyHintMax} / 地図の番号: 行き先 ・ Space: 決定`,
+            text: `1〜${keyHintMax} / 地図の番号: 行き先${hasPreviewable ? ' ・ V: 中身' : ''} ・ Space: 決定`,
             attrs: {
-              title: '移動先パネル表示中は数字キーが行き先の選択になります（コマンドバーの 2〜6 はこの間オフ）',
+              title: '移動先パネル表示中は数字キーが行き先の選択になります（コマンドバーの 2〜6 はこの間オフ）。V は選んだ駅の物件／カード売り場の中身を見ます',
             },
           })
         : null;
@@ -3004,6 +3044,76 @@ export class GameScreen implements ScreenHandle {
     }
   }
 
+  /** 行き先えらび中に、候補の駅／カード売り場の中身を読み取り専用で開く。 */
+  private openCandidatePreview(nodeId: string): void {
+    const state = this.state;
+    if (!state || state.phase.t !== 'choose_dest' || !this.interactiveNow()) return;
+    if (!this.moveOptionsCache.some((option) => option.nodeId === nodeId)) return;
+    if (this.destPreviewNodeId !== null) return;
+    const city = cityOfNode(nodeId);
+    if (city) {
+      this.citySheet?.close();
+      this.citySheetCityId = city.id;
+      this.citySheetBuyMode = false;
+      this.destPreviewNodeId = nodeId;
+      this.citySheet = openCitySheet({
+        modal: this.app.modal,
+        cityId: city.id,
+        state,
+        buyMode: false,
+        canAct: true,
+        onBuy: () => undefined,
+        onEndBuy: () => undefined,
+        onClose: () => {
+          this.citySheet = null;
+          this.citySheetCityId = null;
+          this.citySheetBuyMode = false;
+          this.destPreviewNodeId = null;
+        },
+      });
+      return;
+    }
+    if (nodesById.get(nodeId)?.kind !== 'shop') return;
+    this.shopPreview?.close();
+    this.destPreviewNodeId = nodeId;
+    this.shopPreview = openShopPreview({
+      modal: this.app.modal,
+      state,
+      onClose: () => {
+        this.shopPreview = null;
+        this.destPreviewNodeId = null;
+      },
+    });
+  }
+
+  /** キーボード V: 選択中の候補の中身を見る。 */
+  private openSelectedCandidatePreview(): void {
+    const nodeId = this.moveSelection;
+    if (!nodeId) return;
+    if (cityOfNode(nodeId) === undefined && nodesById.get(nodeId)?.kind !== 'shop') {
+      this.app.toasts.show('駅かカード売り場を選ぶと中身を見られます', 'info', 2200);
+      return;
+    }
+    this.openCandidatePreview(nodeId);
+  }
+
+  /** シートを閉じるだけで、選択・絞り込み・カメラには触らない。 */
+  private closeDestPreview(): void {
+    if (this.destPreviewNodeId === null) return;
+    this.destPreviewNodeId = null;
+    if (this.shopPreview) {
+      this.shopPreview.close();
+      this.shopPreview = null;
+      return;
+    }
+    if (this.citySheet) {
+      this.citySheet.close();
+      this.citySheet = null;
+      this.citySheetCityId = null;
+      this.citySheetBuyMode = false;
+    }
+  }
+
   private selectMoveOption(nodeId: string | null, fromMap = false): void {
     if (nodeId === null) {
       this.moveSelection = null;
@@ -3021,6 +3131,7 @@ export class GameScreen implements ScreenHandle {
   private confirmMoveOption(nodeId?: string): void {
     const target = nodeId ?? this.moveSelection;
     if (!target || !this.moveOptionsCache.some((option) => option.nodeId === target)) return;
+    this.closeDestPreview();
     this.moveSelection = null;
     this.moveOptionsCache = [];
     this.moveOptionsKey = '';
@@ -3195,6 +3306,13 @@ export class GameScreen implements ScreenHandle {
     const actor = actorOf(state);
     const actorIsMine = actor !== null && this.myPlayerIds().includes(actor);
     const terminal = phase.t === 'year_end' || phase.t === 'game_over' || this.resultScreen !== null;
+
+    if (this.destPreviewNodeId !== null) {
+      // 時間切れ・おまかせ・ホスト交代で手番や候補が変わったら、見ていたシートを閉じる。
+      const stillOffered =
+        phase.t === 'choose_dest' && phase.options.some((option) => option.nodeId === this.destPreviewNodeId);
+      if (terminal || !actorIsMine || !stillOffered) this.closeDestPreview();
+    }
 
     if (this.citySheet) {
       if (terminal || (this.citySheetBuyMode && (phase.t !== 'buy' || phase.cityId !== this.citySheetCityId || !actorIsMine))) {
@@ -6066,6 +6184,9 @@ export class GameScreen implements ScreenHandle {
     this.citySheet?.close();
     this.citySheet = null;
     this.citySheetCityId = null;
+    this.destPreviewNodeId = null;
+    this.shopPreview?.close();
+    this.shopPreview = null;
     this.transient?.handle.close();
     this.transient = null;
     this.yearEnd?.close();
@@ -7729,6 +7850,11 @@ export class GameScreen implements ScreenHandle {
           this.selectMoveOption(nodeId);
           chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
+        return;
+      }
+      if (moveKeysActive && (event.key === 'v' || event.key === 'V') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        this.openSelectedCandidatePreview();
         return;
       }
       const active = document.activeElement;

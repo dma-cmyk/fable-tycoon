@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { City, GameData, GameState, MoveOption } from '../core/types';
 import type { StateView } from '../core/engine';
-import { biasedMoveRecommendation, cityMoveInfo, moveChipPriceLabel, safeMoveRecommendation } from './moveChipInfo';
+import { isDrawableCard } from '../core/cards';
+import { GAME_DATA } from '../data/index';
+import { biasedMoveRecommendation, cityMoveInfo, moveChipPriceLabel, safeMoveRecommendation, shopCardPreviewRows } from './moveChipInfo';
 
 const city: City = {
   id: 'testville',
@@ -81,6 +83,51 @@ describe('moveChipPriceLabel', () => {
     expect(moveChipPriceLabel({ ...base, cheapest: 25, affordable: true })).toBe('25億 買える');
     expect(moveChipPriceLabel({ ...base, cheapest: 220, affordable: false })).toBe('220億 予算外');
     expect(moveChipPriceLabel({ ...base, cheapest: null, affordable: false })).toBe('空きなし');
+  });
+});
+
+describe('shopCardPreviewRows', () => {
+  const cardData = {
+    cities: [],
+    characters: [],
+    cards: [
+      { id: 'rocket', name: '高いカード', desc: '', kind: 'attack', weight: 1, price: 100 },
+      { id: 'express2', name: '安いカード', desc: '', kind: 'move', weight: 1, price: 10 },
+      { id: 'tariff', name: '最低価格カード', desc: '', kind: 'money', weight: 1, price: 0 },
+    ],
+  } as unknown as GameData;
+  const stateAt = (year: number, cash: number) =>
+    ({
+      year,
+      players: [{ id: 0, characterId: 'me', cash }],
+    }) as unknown as StateView;
+
+  it("prices every card at this year's scale, cheapest first", () => {
+    const rows = shopCardPreviewRows(cardData, stateAt(3, 100), 0);
+    // year 3 → ×1.7; price 0 falls back to the shop's 30億 base.
+    expect(rows.map((row) => [row.card.id, row.price])).toEqual([
+      ['express2', 17],
+      ['tariff', 51],
+      ['rocket', 170],
+    ]);
+  });
+
+  it('marks affordability against the exact price while showing the rounded one', () => {
+    const rows = shopCardPreviewRows(cardData, stateAt(1, 9), 0);
+    expect(rows.find((row) => row.card.id === 'express2')?.affordable).toBe(false);
+    expect(rows.find((row) => row.card.id === 'tariff')?.affordable).toBe(false);
+    expect(rows.find((row) => row.card.id === 'rocket')?.affordable).toBe(false);
+    const rich = shopCardPreviewRows(cardData, stateAt(1, 30), 0);
+    expect(rich.find((row) => row.card.id === 'express2')?.affordable).toBe(true);
+    expect(rich.find((row) => row.card.id === 'tariff')?.affordable).toBe(true);
+    expect(rich.find((row) => row.card.id === 'rocket')?.affordable).toBe(false);
+  });
+
+  it('lists only cards the deck can actually draw (underdog is year-end only)', () => {
+    const rows = shopCardPreviewRows(GAME_DATA, stateAt(1, 9999), 0);
+    expect(rows.some((row) => row.card.id === 'underdog')).toBe(false);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => isDrawableCard(row.card))).toBe(true);
   });
 });
 

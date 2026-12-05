@@ -1,6 +1,6 @@
 // Card definitions the engine implements (DESIGN §2.5), hand limits and shield handling.
 
-import type { Fx, GameData, GameState, PerkId } from './types';
+import type { CardDef, Fx, GameData, GameState, PerkId } from './types';
 import { randInt, weightedPick } from './rng';
 import { CARD_SHARK_BONUS, HAND_LIMIT } from './economy';
 
@@ -68,16 +68,24 @@ export function isCardId(id: string): id is CardId {
   return CARD_ID_SET.has(id);
 }
 
+/**
+ * 下剋上の豆は年末に最下位へ直接配る専用カード。山札からは引かない。
+ * 売り場の「並ぶかもしれないカード」表示もこの同じ規則を使う。
+ */
+export const UNDRAWABLE_CARD_IDS: Readonly<Record<string, true>> = { underdog: true };
+
+/** Whether `drawCard` may pick this card. Shared with the shop preview list. */
+export function isDrawableCard(card: Pick<CardDef, 'id' | 'weight'>): boolean {
+  return isCardId(card.id) && card.weight > 0 && UNDRAWABLE_CARD_IDS[card.id] !== true;
+}
+
 export function handLimitFor(perk: PerkId): number {
   return HAND_LIMIT + (perk === 'card_shark' ? CARD_SHARK_BONUS : 0);
 }
 
 /** Draws one weighted card from the deck (unknown ids are ignored). */
 export function drawCard(data: GameData, state: GameState): string | null {
-  const candidates = data.cards.filter(
-    // 下剋上の豆は年末に最下位へ直接配る専用カード。山扎からは引かない。
-    (c) => isCardId(c.id) && c.weight > 0 && c.id !== 'underdog',
-  );
+  const candidates = data.cards.filter(isDrawableCard);
   const picked = weightedPick(state, candidates, (c) => c.weight);
   return picked?.id ?? null;
 }

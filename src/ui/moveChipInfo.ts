@@ -6,10 +6,12 @@
 // the recommended move prefers a stop where the human can actually buy something — but only
 // when that costs (nearly) no distance, so it can never sabotage a live race.
 
-import type { GameData, City, MoveOption, SquareKind } from '../core/types';
+import type { CardDef, GameData, City, MoveOption, SquareKind } from '../core/types';
 import type { StateView } from '../core/engine';
 import { purchasePrice, yearScale } from '../core/economy';
+import { isDrawableCard } from '../core/cards';
 import { formatOkuShort } from './format';
+import { priceQuote } from './priceQuote';
 
 export interface CityMoveInfo {
   /** Cheapest property nobody owns yet, at the price this player would pay. */
@@ -173,14 +175,16 @@ export function shopCardPriceInfo(
   playerId: number,
 ): ShopPriceInfo {
   const scale = yearScale(state);
-  let cheapest: number | null = null;
+  let cheapestExact: number | null = null;
   for (const card of data.cards) {
-    const price = Math.round((card.price || 30) * scale);
-    if (cheapest === null || price < cheapest) cheapest = price;
+    if (!isDrawableCard(card)) continue;
+    const exact = (card.price || 30) * scale;
+    if (cheapestExact === null || exact < cheapestExact) cheapestExact = exact;
   }
+  const quote = cheapestExact === null ? null : priceQuote(cheapestExact, state.players[playerId]?.cash ?? 0);
   return {
-    cheapest,
-    affordable: cheapest !== null && (state.players[playerId]?.cash ?? 0) >= cheapest,
+    cheapest: quote?.price ?? null,
+    affordable: quote?.affordable ?? false,
   };
 }
 
@@ -188,4 +192,33 @@ export function shopCardPriceInfo(
 export function shopCardPriceLabel(info: ShopPriceInfo): string {
   if (info.cheapest === null) return 'カードなし';
   return `最安 ${formatOkuShort(info.cheapest)}${info.affordable ? ' 買える' : ' 予算外'}`;
+}
+
+export interface ShopCardPreviewRow {
+  card: CardDef;
+  /** 今年の値段（表示用に丸めた額）。 */
+  price: number;
+  /** 所持金が実際の請求額（丸める前）に届くか。 */
+  affordable: boolean;
+}
+
+/**
+ * The shelf is only drawn on landing, so the destination picker can show what *may* be
+ * stocked: every card at this year's price, cheapest first, split by what the actor can
+ * afford right now. No stock prediction — the caller labels it 「並ぶかもしれない」.
+ */
+export function shopCardPreviewRows(
+  data: GameData,
+  state: StateView,
+  playerId: number,
+): ShopCardPreviewRow[] {
+  const scale = yearScale(state);
+  const cash = state.players[playerId]?.cash ?? 0;
+  return data.cards
+    .filter(isDrawableCard)
+    .map((card) => {
+      const quote = priceQuote((card.price || 30) * scale, cash);
+      return { card, price: quote.price, affordable: quote.affordable };
+    })
+    .sort((a, b) => a.price - b.price || a.card.name.localeCompare(b.card.name, 'ja'));
 }

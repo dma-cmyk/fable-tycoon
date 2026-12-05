@@ -714,6 +714,88 @@ body.reduced-motion *::after {
 .shop-hand-name { font-size: 11px; font-weight: 800; line-height: 1.3; }
 .shop-hand-desc { font-size: 9.5px; line-height: 1.45; color: var(--ink-3, #57442f); }
 .shop-hand-meta { font-size: 9px; }
+
+/* 行き先えらびから開く「並ぶかもしれないカード」一覧。既存の手札行を縦に並べる。
+   `.shop-dialog` の flex を借り、スクロールが下端まで使い、下に「とじる」を固定する。 */
+.shop-preview { min-height: 0; }
+.shop-preview-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 12px 16px 14px;
+}
+.shop-preview-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid #c51b2c;
+  background: #fff6e0;
+  color: #57442f;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.shop-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.shop-preview-cash { white-space: nowrap; }
+.shop-preview-counts {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.shop-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.shop-preview-list .shop-hand-card {
+  width: 100%;
+  align-items: center;
+  min-height: 52px;
+  padding: 7px 8px;
+}
+.shop-preview-row .shop-hand-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (max-width: 899px) {
+  .shop-preview-scroll { padding: 10px 12px; }
+}
+.shop-preview-row.is-unaffordable { opacity: 0.74; }
+.shop-preview-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.shop-preview-state {
+  padding: 1px 8px;
+  border-radius: 99px;
+  border: 1px solid #8fbf7a;
+  background: #e4f4df;
+  color: #2d6b2a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.shop-preview-state.is-over {
+  border-color: #d89a92;
+  background: #fbe3e0;
+  color: #a32a20;
+}
 .shop-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; border-top: 2px solid #ded3b8; }
 /* スクロール枠の下に続き（手札）があることの案内。続きが無い/最後まで見たら hidden。 */
 .shop-more {

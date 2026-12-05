@@ -2187,6 +2187,32 @@
   font-size: 10px;
 }
 
+/* 見るだけのシート: 空き物件が買えるか／予算外か、持ち主がいるかを一目で分ける。 */
+.property-vacant.is-ok {
+  color: #2d6b2a;
+  font-weight: 800;
+}
+
+.property-vacant.is-over {
+  color: #a32a20;
+  font-weight: 800;
+}
+
+.property-owner-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 118px;
+}
+
+.property-owner-tag {
+  color: #6b5d42;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .city-node-note {
   padding: 4px 12px 6px;
   margin: 0;

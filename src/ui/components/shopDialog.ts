@@ -11,6 +11,8 @@ import {
   formatOku,
   npcsById,
 } from '../format';
+import { GAME_DATA } from '../../data/index';
+import { shopCardPreviewRows } from '../moveChipInfo';
 import { prefetchCardArt } from '../assetPreload';
 
 export interface ShopDialogOptions {
@@ -277,5 +279,94 @@ function cardArtThumb(card: CardDef, className: string): HTMLElement {
     { class: className },
     h('img', { attrs: { src: cardArtUrl(card.id), alt: '', draggable: 'false', decoding: 'async' } }),
   );
+}
+
+export interface ShopPreviewOptions {
+  modal: ModalHost;
+  state: PublicState;
+  onClose?: () => void;
+}
+
+/**
+ * Read-only "what may be on the shelf" list for the destination picker. The real shelf is
+ * drawn on landing (`shopCardPriceInfo`), so this shows every card at this year's price with
+ * the actor's current cash and says plainly that the stock is not decided yet.
+ */
+export function openShopPreview(options: ShopPreviewOptions): ModalHandle {
+  const player = options.state.players[options.state.current];
+  const rows = shopCardPreviewRows(GAME_DATA, options.state, options.state.current);
+  const affordableCount = rows.filter((row) => row.affordable).length;
+  const overCount = rows.length - affordableCount;
+  for (const row of rows) prefetchCardArt(row.card.id);
+  const list = h('div', { class: 'shop-preview-list' });
+  for (const row of rows) {
+    list.append(
+      h(
+        'div',
+        { class: `shop-hand-card shop-preview-row ${row.affordable ? '' : 'is-unaffordable'}`.trim() },
+        cardArtThumb(row.card, 'shop-hand-art'),
+        h(
+          'span',
+          { class: 'shop-hand-main' },
+          h('span', { class: 'shop-hand-name', text: row.card.name }),
+          h('span', { class: 'shop-hand-desc', text: row.card.desc }),
+        ),
+        h(
+          'span',
+          { class: 'shop-preview-side' },
+          h('span', { class: 'shop-price-tag', text: formatOku(row.price) }),
+          h('span', {
+            class: `shop-preview-state ${row.affordable ? 'is-ok' : 'is-over'}`,
+            text: row.affordable ? '買える' : '予算外',
+          }),
+        ),
+      ),
+    );
+  }
+  let modalHandle: ModalHandle | null = null;
+  const scroll = h(
+    'div',
+    { class: 'shop-preview-scroll' },
+    h('p', {
+      class: 'shop-preview-note',
+      text: '棚に並ぶカードは着いてから決まります。ここでは、今年の値段と、いまの所持金で買えるかを見られます。',
+    }),
+    h(
+      'div',
+      { class: 'shop-preview-head' },
+      h(
+        'span',
+        { class: 'shop-preview-cash' },
+        h('span', { class: 'muted', text: '所持金 ' }),
+        h('strong', { class: (player?.cash ?? 0) < 0 ? 'money-negative' : '', text: formatOku(player?.cash ?? 0) }),
+      ),
+      h(
+        'span',
+        { class: 'shop-preview-counts' },
+        h('span', { class: 'shop-preview-state is-ok', text: `買える ${affordableCount}枚` }),
+        h('span', { class: 'shop-preview-state is-over', text: `予算外 ${overCount}枚` }),
+      ),
+    ),
+    list,
+  );
+  const footer = h(
+    'footer',
+    { class: 'shop-footer' },
+    h('span', { class: 'muted shop-footer-note', text: '見るだけ。買うのは着いてから。' }),
+    h('button', {
+      class: 'btn btn-gold shop-leave',
+      text: 'とじる',
+      attrs: { type: 'button' },
+      on: { click: () => modalHandle?.close() },
+    }),
+  );
+  const body = h('div', { class: 'shop-dialog shop-preview' }, scroll, footer);
+  modalHandle = options.modal.open(body, {
+    title: 'カード売り場',
+    subtitle: '並ぶかもしれないカード・棚は着いてから決まる',
+    className: 'modal-wide shop-modal shop-preview-modal',
+    onClose: options.onClose,
+  });
+  return modalHandle;
 }
 

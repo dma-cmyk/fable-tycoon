@@ -22,6 +22,7 @@ import {
   playerColor,
 } from '../format';
 import { requestMapCityFocus } from './mapScreen';
+import { priceQuote } from '../priceQuote';
 
 export interface CitySheetOptions {
   modal: ModalHost;
@@ -325,11 +326,14 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
     if (savedScrollTop > 0) scrollArea.scrollTop = savedScrollTop;
 
     function propertyRow(property: Property): HTMLElement {
-      const price = Math.round(purchasePrice(GAME_DATA, state, state.current, property.id));
+      const exactPrice = purchasePrice(GAME_DATA, state, state.current, property.id);
+      const quote = priceQuote(exactPrice, actorCash);
+      const price = quote.price;
       const owner = state.owner[property.id];
       const ownerPlayer = owner !== undefined ? state.players[owner] : undefined;
       const baseIncome = Math.round((property.price * property.yieldPct) / 100);
-      const canAfford = actorCash >= price;
+      // エンジンは丸める前の purchasePrice で買えるかを決める。表示は丸めた price のまま。
+      const canAfford = quote.affordable;
       const previousOwner = previousOwners.get(property.id);
       const justBought = options.buyMode && owner !== undefined && previousOwner === undefined;
       const buyingRow = purchase?.kind === 'single' && purchase.propertyId === property.id;
@@ -342,15 +346,29 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
         !(state.phase.t === 'sell' || state.phase.t === 'game_over');
       let action: HTMLElement;
       if (owner !== undefined) {
-        action = h(
+        const ownerPill = h(
           'span',
           {
             class: 'property-owner',
-            attrs: { style: `--owner-color:${playerColor(ownerPlayer)}` },
+            attrs: {
+              style: `--owner-color:${playerColor(ownerPlayer)}`,
+              title: `${ownerPlayer ? displayPlayerName(ownerPlayer) : '誰か'}の所有（持ち主あり）`,
+            },
           },
           avatar(characterSprite(ownerPlayer ? charsById.get(ownerPlayer.characterId) : undefined), playerColor(ownerPlayer), 26),
           h('span', { text: ownerPlayer ? displayPlayerName(ownerPlayer) : '所有' }),
         );
+        action = options.buyMode
+          ? ownerPill
+          : h(
+              'span',
+              { class: 'property-owner-stack' },
+              ownerPill,
+              h('span', {
+                class: 'property-owner-tag',
+                text: owner === state.current ? '自分の物件' : '持ち主あり',
+              }),
+            );
       } else if (options.buyMode) {
         const buyButton = h('button', {
           class: 'btn btn-gold property-buy',
@@ -368,7 +386,17 @@ export function openCitySheet(options: CitySheetOptions): CitySheetHandle {
         });
         action = buyButton;
       } else {
-        action = h('span', { class: 'property-vacant muted', text: '空き物件' });
+        // 見るだけのシートでも「空いている・いま買えるか」が分かるようにする。
+        // 買う画面の行（ボタン・無効条件）は従来どおりで、ここだけの表示差。
+        action = h('span', {
+          class: `property-vacant ${canAfford ? 'is-ok' : 'is-over'}`.trim(),
+          text: canAfford ? '空き・買える' : '空き・予算外',
+          attrs: {
+            title: canAfford
+              ? `空き物件。所持金 ${formatOku(actorCash)} で買えます`
+              : `空き物件。価格 ${formatOku(price)} に対して所持金 ${formatOku(actorCash)}`,
+          },
+        });
       }
 
       return h(
