@@ -450,6 +450,8 @@ export class GameScreen implements ScreenHandle {
   private moveChipInfoCache = new Map<string, CityMoveInfo>();
   /** 100件超の候補を絞るクイックフィルタ（「買える駅」「青・カード」「依頼」）。 */
   private moveQuickFilter: MoveQuickFilter = 'all';
+  /** スマホでは絞り込みボタン群を畳んでおき、地図を広く見せる（報告182a）。 */
+  private moveFiltersOpen = false;
   /** 目的地までの近さ順位（ピン留めした依頼駅でも「近い #N」が正しく出るように）。 */
   private moveNearRank = new Map<string, number>();
   private recommendedMoveNodeId: string | null = null;
@@ -2523,14 +2525,16 @@ export class GameScreen implements ScreenHandle {
       this.moveOptionsKey = '';
       this.moveOnlyCities = false;
       this.moveQuickFilter = 'all';
+      this.moveFiltersOpen = false;
       this.moveNearRank.clear();
       this.moveRemain.clear();
       this.moveRemainTarget = 'destination';
       this.recommendedMoveNodeId = null;
       this.moveOptionsHost.hidden = true;
-      this.moveOptionsHost.classList.remove('is-many', 'is-very-many');
+      this.moveOptionsHost.classList.remove('is-many', 'is-very-many', 'is-filters-open');
       this.moveOptionsHost.replaceChildren();
       this.map?.setMoveOptions(null, () => undefined);
+      this.map?.setListedMoveOptions(null);
       return;
     }
     const options = state.phase.options;
@@ -2543,6 +2547,7 @@ export class GameScreen implements ScreenHandle {
       this.moveOptionsKey = key;
       this.moveOnlyCities = false;
       this.moveQuickFilter = 'all';
+      this.moveFiltersOpen = false;
       this.moveRemain.clear();
       this.moveRemainTarget = 'destination';
       this.moveChipInfoCache.clear();
@@ -2624,6 +2629,7 @@ export class GameScreen implements ScreenHandle {
       }
     }
     this.moveOptionsHost.hidden = false;
+    this.moveOptionsHost.classList.toggle('is-filters-open', this.moveFiltersOpen);
     this.syncMoveKeyHints(true);
     const many = this.moveOptionsCache.length >= 7;
     const veryMany = this.moveOptionsCache.length >= 12;
@@ -2663,6 +2669,10 @@ export class GameScreen implements ScreenHandle {
       this.moveQuickFilter = 'all';
       visibleEntries = pickEntries('all');
     }
+    // Filtering only narrows which candidates the map numbers; the number itself is always
+    // the unfiltered list index + 1, so the tray cards and map pins never disagree (182b).
+    const filterActive = this.moveQuickFilter !== 'all' || this.moveOnlyCities;
+    this.map?.setListedMoveOptions(filterActive ? visibleEntries.map(({ option }) => option.nodeId) : null);
     // Exactly one recommendation is visible whenever the tray is open. Filters (駅のみ /
     // 買える駅 / 青・カード / 依頼) are allowed to narrow the list, but never to make the
     // recommendation disappear: when the pick is filtered out the tag moves to the first
@@ -2737,6 +2747,7 @@ export class GameScreen implements ScreenHandle {
         h(
           'span',
           { class: `move-chip-num ${LIGHT_KIND_COLORS.has(kind.color.toLowerCase()) ? 'is-light' : ''}`.trim() },
+          // 番号は絞り込み前の並び（moveOptionsCache の index）で固定。地図のピンも同じ番号。
           String(index + 1),
         ),
         h(
@@ -2879,7 +2890,43 @@ export class GameScreen implements ScreenHandle {
         : ` ・ ${MOVE_QUICK_FILTERS.find((filter) => filter.id === this.moveQuickFilter)?.label ?? ''}のみ`;
     const promptText = many
       ? `${targetName}に近い順（${visibleEntries.length}${this.moveOnlyCities ? `駅 / 全${options.length}` : 'か所'}${filterNote}）`
-      : `光っているマスから行き先をえらぼう（${options.length}か所）`;
+      : `光るマスをタップで選択（${options.length}か所）`;
+    // スマホでは絞り込みを既定で畳み、候補トレイを1段ぶん低くする（報告182a）。
+    const filterCluster =
+      jumpTopBtn || cityFilterBtn || quickFilterBtns.length > 0
+        ? h(
+            'div',
+            { class: 'move-filter-cluster' },
+            jumpTopBtn,
+            cityFilterBtn,
+            quickFilterBtns.length > 0
+              ? h(
+                  'div',
+                  { class: 'move-quick-filters', attrs: { role: 'group', 'aria-label': '候補の絞り込み' } },
+                  ...quickFilterBtns,
+                )
+              : null,
+          )
+        : null;
+    const activeFilterLabel =
+      this.moveQuickFilter === 'all'
+        ? null
+        : MOVE_QUICK_FILTERS.find((filter) => filter.id === this.moveQuickFilter)?.label ?? null;
+    const filterToggle = many
+      ? h('button', {
+          class: `move-filter-btn move-filter-toggle ${this.moveFiltersOpen || activeFilterLabel ? 'is-active' : ''}`.trim(),
+          text: this.moveFiltersOpen ? '絞り込み ▴' : activeFilterLabel ? `${activeFilterLabel} ▾` : '絞り込み ▾',
+          attrs: { type: 'button', 'aria-pressed': String(this.moveFiltersOpen), title: '候補の絞り込みを開閉' },
+          on: {
+            click: (event) => {
+              event.stopPropagation();
+              this.moveFiltersOpen = !this.moveFiltersOpen;
+              if (this.state) this.renderMoveOptions(this.state, actorOf(this.state));
+              window.requestAnimationFrame(() => this.updateMapSafeArea());
+            },
+          },
+        })
+      : null;
     // 移動先パネル表示中は数字キーがチップ選択になる（コマンドバーの 2〜6 はこの間オフ）。
     // 何が効くかをパネル内に明記し、コマンドバーの数字バッジは syncMoveKeyHints で隠す。
     const keyHintMax = Math.min(8, this.moveOptionsCache.length);
@@ -2887,7 +2934,7 @@ export class GameScreen implements ScreenHandle {
       this.isPcLayout() && keyHintMax > 1
         ? h('span', {
             class: 'move-options-label move-key-hint',
-            text: `1〜${keyHintMax}: 行き先 ・ Space: 決定`,
+            text: `1〜${keyHintMax} / 地図の番号: 行き先 ・ Space: 決定`,
             attrs: {
               title: '移動先パネル表示中は数字キーが行き先の選択になります（コマンドバーの 2〜6 はこの間オフ）',
             },
@@ -2903,15 +2950,8 @@ export class GameScreen implements ScreenHandle {
           text: promptText,
         }),
         keyHint,
-        jumpTopBtn,
-        cityFilterBtn,
-        quickFilterBtns.length > 0
-          ? h(
-              'div',
-              { class: 'move-quick-filters', attrs: { role: 'group', 'aria-label': '候補の絞り込み' } },
-              ...quickFilterBtns,
-            )
-          : null,
+        filterToggle,
+        filterCluster,
         prev,
         next,
       ),
@@ -2945,6 +2985,16 @@ export class GameScreen implements ScreenHandle {
           scroller.scrollLeft += chipBox.right - trayBox.right + 4;
         }
       }
+      // A card clipped on its left loses its number and name (the first thing the eye
+      // looks for), so snap back to the left edge of the leftmost visible card. A card
+      // clipped on the right keeps its number/name and is fine (report 182a follow-up).
+      const left = scroller.getBoundingClientRect().left;
+      for (const chip of scroller.querySelectorAll<HTMLElement>('.move-chip')) {
+        const rect = chip.getBoundingClientRect();
+        if (rect.right <= left + 8) continue;
+        if (rect.left < left - 1) scroller.scrollLeft = Math.max(0, scroller.scrollLeft + rect.left - left);
+        break;
+      }
     }
     if (freshOptions) {
       // Measure the newly visible move-options tray immediately and re-frame so candidates
@@ -2976,8 +3026,11 @@ export class GameScreen implements ScreenHandle {
     this.moveOptionsKey = '';
     this.moveOptionsHost.hidden = true;
     this.moveOptionsHost.replaceChildren();
+    this.moveOptionsHost.classList.remove('is-filters-open');
+    this.moveFiltersOpen = false;
     this.syncMoveKeyHints(false);
     this.map?.setMoveOptions(null, () => undefined);
+    this.map?.setListedMoveOptions(null);
     this.sendAction({ t: 'move', nodeId: target });
   }
 
@@ -4521,6 +4574,12 @@ export class GameScreen implements ScreenHandle {
 
   private syncRecenterUi(): void {
     if (this.destroyed) return;
+    // 行き先を選んでいる間はカメラが自分のコマも候補も収めている。中央に出る
+    // 「自分のコマへ」は地図を隠すだけなので出さない（報告182a）。
+    if (this.el.classList.contains('choosing-dest')) {
+      this.hideRecenterUi();
+      return;
+    }
     // 結果をマップで見せている間、およびスキップ案内が出ている演出中は、
     // 「自分のコマへ」を出さない（カメラを寄せた結果とスキップ案内が重なるため）。
     if (this.outcomeShowing || (this.fxBusy && !this.skipHint.hidden)) {

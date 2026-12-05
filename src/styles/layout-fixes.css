@@ -6175,3 +6175,135 @@
     width: max-content !important;
   }
 }
+
+/* ============================================================================
+   182a — サイコロの後、行き先を選ぶ間は地図を広く見せる。
+   地図に関係のない帯（直前の手番・自分のコマへ・依頼の札・スマホの順位）を畳み、
+   候補トレイは1段＋折りたたみ式の絞り込みにして、盤面の高さを返す。
+   ========================================================================== */
+.game-screen.choosing-dest .turn-digest,
+.game-screen.choosing-dest .map-home-dock,
+.game-screen.choosing-dest .map-edge-hint {
+  display: none !important;
+}
+
+/* 絞り込みの開閉はスマホだけ。PC は今までどおり全部見せる。 */
+.move-filter-toggle {
+  display: none;
+}
+
+.move-filter-cluster {
+  display: contents;
+}
+
+@media (max-width: 899px) {
+  .game-screen.choosing-dest .ranking-panel,
+  .game-screen.choosing-dest .errand-chip {
+    display: none !important;
+  }
+
+  .move-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 2px 8px;
+  }
+
+  .move-filter-cluster {
+    display: none;
+  }
+
+  /* 開いたときはクラスタを解いて、既存のスマホ用フィルタ配置（クイック絞り込みは
+     1行スクロール）に戻す。ヘッドは折り返して ‹ › を画面外へ押し出さない。 */
+  .game-screen.choosing-dest .move-options.is-filters-open .move-options-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .move-options.is-filters-open .move-filter-cluster {
+    display: contents;
+  }
+
+  /* 多候補でも2段グリッドにしない。1段の横スクロールにして盤面の高さを守る。 */
+  .game-screen.choosing-dest .move-chip-scroll.is-two-row {
+    display: flex;
+    row-gap: 0;
+  }
+
+  .game-screen.choosing-dest .move-chip-scroll.is-two-row .move-chip {
+    min-width: 176px;
+  }
+
+  .game-screen.choosing-dest .move-options {
+    max-height: none;
+    padding: 4px 6px 5px;
+  }
+
+  .game-screen.choosing-dest .move-options-head {
+    flex-wrap: nowrap;
+    row-gap: 0;
+  }
+
+  .game-screen.choosing-dest .move-options-prompt {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+    font-size: 9.5px;
+  }
+}
+
+/* PC の行き先選びも少しだけ背を低くする（2段は保ち、地図の高さを返す）。 */
+@media (min-width: 900px) {
+  .game-screen.choosing-dest .game-bottom-bar .move-options {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .game-screen.choosing-dest .game-bottom-bar .move-options-head {
+    padding: 0 4px;
+  }
+
+  .game-screen.choosing-dest .game-bottom-bar .move-chip {
+    min-height: 0;
+    padding: 4px 9px;
+  }
+
+  .game-screen.choosing-dest .game-bottom-bar .move-chip-kind.is-tile {
+    width: 24px;
+    height: 24px;
+  }
+
+  .game-screen.choosing-dest .game-bottom-bar .move-chip-name {
+    font-size: 14px;
+  }
+
+  .game-screen.choosing-dest .game-bottom-bar .move-chip-vehicle {
+    font-size: 10px;
+  }
+
+  .game-screen.choosing-dest .game-bottom-bar .move-chip-meta {
+    font-size: 10.5px;
+  }
+}
+
+/* 行き先チップは左端で切ると番号とマス名が消える。スクロールをカードの頭に吸着させ、
+   どのカードも「番号 → 名前」から読めるようにする（182a 追記）。 */
+@media (max-width: 899px) {
+  .game-screen.choosing-dest .move-chip-scroll {
+    scroll-snap-type: x proximity;
+  }
+
+  .game-screen.choosing-dest .move-chip-scroll .move-chip {
+    scroll-snap-align: start;
+  }
+}
+
+/* 行き先えらび中は、取り立て屋の知らせなどのメッセージ窓が地図の中央を覆わない。
+   over-modal で .game-screen の外（app root）へ出ている場合も body 基準で隠す。
+   窓の論理状態は残すので、えらびが終われば必要なら再び読める（182a 追記2）。 */
+body:has(.game-screen.choosing-dest) .msgwin {
+  display: none !important;
+}

@@ -79,6 +79,7 @@ import {
   resolveCancelledToken,
   shouldCancelForSnapshot,
 } from './mapState';
+import { planCandidateFrame, selectMoveFocusIds, type MoveFramePoint } from './moveFrame';
 import {
   detectCanvasBudget,
   fitBackingStore,
@@ -544,6 +545,9 @@ export class MapView {
   private readonly bubbleTimers = new Map<number, number>();
 
   private moveOptions: MoveOption[] | null = null;
+  /** Candidate ids the filtered tray currently shows; null = no filter. */
+  private listedOptions: string[] | null = null;
+  private listedOptionsSignature = '';
   /**
    * The move list's pick, pushed by the UI so the list tag and the map flag always name the
    * same square. `null` means "no opinion" and the map falls back to the distance-first pick.
@@ -1456,16 +1460,31 @@ export class MapView {
     if (!options || !this.selectedOption || !options.some((o) => o.nodeId === this.selectedOption)) {
       this.selectedOption = null;
     }
-    if (this.moveOptions && this.moveOptions.length > 0) this.frameMoveOptions();
+    // The UI re-frames after it has (a) placed its recommendation and (b) measured the tray.
+    // Framing here would start a second tween from a half-built HUD (report 182a).
     this.requestRender();
   }
 
-  /** Re-frame current move options after HUD layout (e.g. move-options tray) updates safeArea. */
+  /**
+   * Re-frame current move options after HUD layout (e.g. move-options tray) updates safeArea.
+   * Coalesced into one animation frame: the tray build and the HUD measurement both ask for
+   * a re-frame, and two 300 ms tweens back to back read as camera jitter (report 182a).
+   */
   reframeMoveOptions(): void {
-    if (this.moveOptions && this.moveOptions.length > 0) {
-      this.frameMoveOptions();
+    if (!this.moveOptions || this.moveOptions.length === 0) return;
+    this.scheduleMoveFrame();
+  }
+
+  private moveFrameScheduled = false;
+
+  private scheduleMoveFrame(): void {
+    if (this.moveFrameScheduled) return;
+    this.moveFrameScheduled = true;
+    requestAnimationFrame(() => {
+      this.moveFrameScheduled = false;
+      if (this.moveOptions && this.moveOptions.length > 0) this.frameMoveOptions();
       this.requestRender();
-    }
+    });
   }
 
   /** List-driven selection: highlight and frame the same route a map pin tap would. */
@@ -1475,7 +1494,7 @@ export class MapView {
     this.hoveredOption = nodeId;
     this.overviewMode = false;
     // `frame: false` keeps the fitted candidate view (initial preselection).
-    if (opts?.frame !== false) this.frameSelectedPath(nodeId);
+    if (opts?.frame !== false) this.ensureOptionVisible(nodeId);
     this.moveHooks?.onSelect?.(nodeId);
     this.requestRender();
   }
@@ -2252,7 +2271,7 @@ export class MapView {
       void this.camera.fitWorld(0);
     } else if (Math.abs(cssW - prevW) > 1 || Math.abs(cssH - prevH) > 1) {
       // A resize changes the HUD-free area; keep the candidates framed.
-      if (this.moveOptions && this.moveOptions.length > 0) this.frameMoveOptions();
+      if (this.moveOptions && this.moveOptions.length > 0) this.scheduleMoveFrame();
     }
     this.landLayer.invalidate();
     this.requestRender();
@@ -2563,7 +2582,7 @@ export class MapView {
     this.labelObstacleSignature = signature;
     // HUD panels decide the free board area, so a real change re-frames the
     // candidates that are being chosen.
-    if (changed && this.moveOptions && this.moveOptions.length > 0) this.frameMoveOptions();
+    if (changed && this.moveOptions && this.moveOptions.length > 0) this.scheduleMoveFrame();
     this.requestRender();
   }
 
@@ -2603,125 +2622,120 @@ export class MapView {
     return this.camera.startTween(targetX, targetY, z, ms);
   }
 
+  /**
+   * How many candidates the map numbers at once. With a big reachable set the map keeps the
+   * first ten (the tray's 「近い順」) plus the pick/recommendation; the rest stay as tiny dots
+   * so the board is not a wall of numbers (report 182a).
+   */
+  private static readonly MAP_OPTION_FOCUS = 10;
+
+  /** Candidate ids the map draws with numbers/routes; null means every candidate. */
+  private moveFocusIds(): Set<string> | null {
+    if (!this.moveOptions) return null;
+    const focus = selectMoveFocusIds(
+      this.moveOptions,
+      this.listedOptions,
+      this.selectedOption ?? this.hoveredOption,
+      this.getRecommendedMoveOption(),
+      MapView.MAP_OPTION_FOCUS,
+    );
+    if (focus && this.hoveredOption) focus.add(this.hoveredOption);
+    return focus;
+  }
+
+  /**
+   * Tray filtering (駅のみ / 買える駅 / 青・カード / 依頼) narrows which candidates are on the
+   * map. Numbers stay the unfiltered index so the cards and pins agree (182b recommendation 1).
+   */
+  setListedMoveOptions(ids: readonly string[] | null): void {
+    const next = ids ? [...ids] : null;
+    const signature = next ? next.join('|') : '';
+    if (signature === this.listedOptionsSignature) return;
+    this.listedOptionsSignature = signature;
+    this.listedOptions = next;
+    if (this.moveOptions && this.moveOptions.length > 0) this.scheduleMoveFrame();
+    this.requestRender();
+  }
+
+  /**
+   * Fit the actor + the numbered candidates inside the HUD-free board box. The pure planner
+   * keeps every framed ring (and its pin) clear of the panels; candidates that cannot fit at
+   * a readable zoom stay off-frame and get a numbered edge badge instead.
+   */
   private frameMoveOptions(): void {
     const id = this.state?.players[this.state.current]?.nodeId;
     if (!id || !this.moveOptions || this.moveOptions.length === 0) return;
     const start = this.nodeById.get(id);
     if (!start) return;
-    const entries: Array<{ dx: number; dy: number; steps: number }> = [];
-    for (const option of this.moveOptions) {
+    const focus = this.moveFocusIds();
+    const points: MoveFramePoint[] = [];
+    this.moveOptions.forEach((option, index) => {
+      if (focus && !focus.has(option.nodeId)) return;
       const node = this.nodeById.get(option.nodeId);
-      if (!node) continue;
-      entries.push({ dx: wrapDx(start.x, node.x), dy: node.y - start.y, steps: option.path.length });
-    }
-    if (entries.length === 0) return;
-    const free = this.freeBoardBox();
-    const sideReserve = Math.min(54, Math.max(28, free.w * 0.08));
-    const topReserve = Math.min(64, Math.max(36, free.h * 0.2));
-    const bottomReserve = Math.min(42, Math.max(24, free.h * 0.14));
-    const usableW = Math.max(40, free.w - sideReserve * 2);
-    const usableH = Math.max(40, free.h - topReserve - bottomReserve);
-    // Phones cannot show 40 candidates at play zoom; allow the frame to pull
-    // back further (never below the world fit) so every lit square is visible.
-    const floor = Math.max(this.camera.minZoom(), this.playZoom() * 0.42);
-    const fitZoom = (list: ReadonlyArray<{ dx: number; dy: number }>): number => {
-      let minX = 0;
-      let maxX = 0;
-      let minY = 0;
-      let maxY = 0;
-      for (const entry of list) {
-        minX = Math.min(minX, entry.dx);
-        maxX = Math.max(maxX, entry.dx);
-        minY = Math.min(minY, entry.dy);
-        maxY = Math.max(maxY, entry.dy);
-      }
-      const spanX = Math.max(60, maxX - minX);
-      const spanY = Math.max(60, maxY - minY);
-      return Math.min(usableW / spanX, usableH / spanY);
-    };
-    let kept = entries;
-    if (fitZoom(entries) < floor * 0.98) {
-      // Too far apart to show every candidate: keep the actor and the nearest
-      // ones, and let the edge badges point at the rest.
-      kept = [];
-      for (const entry of [...entries].sort((a, b) => a.steps - b.steps)) {
-        const trial = [...kept, entry];
-        if (kept.length > 0 && fitZoom(trial) < floor) continue;
-        kept.push(entry);
-      }
-    }
-    let minX = 0;
-    let maxX = 0;
-    let minY = 0;
-    let maxY = 0;
-    for (const entry of kept) {
-      minX = Math.min(minX, entry.dx);
-      maxX = Math.max(maxX, entry.dx);
-      minY = Math.min(minY, entry.dy);
-      maxY = Math.max(maxY, entry.dy);
-    }
-    const spanX = Math.max(60, maxX - minX);
-    const spanY = Math.max(60, maxY - minY);
-    const computed = Math.min(usableW / spanX, usableH / spanY);
-    const cap = Math.max(this.playZoom(), Math.min(this.camera.zoom, this.playZoom() * 1.6));
-    const zoom = Math.max(floor, Math.min(computed, cap));
+      if (!node) return;
+      points.push({
+        id: option.nodeId,
+        dx: wrapDx(start.x, node.x),
+        dy: node.y - start.y,
+        steps: option.path.length,
+        rank: index,
+      });
+    });
+    if (points.length === 0) return;
     const cam = this.camera;
-    const centerX = start.x + (minX + maxX) / 2;
-    const centerY = start.y + (minY + maxY) / 2;
-    // Place the fitted bounding box inside the reserved sub-rect of `free` so top pins
-    // stay clear of the ranking strip and bottom rings stay clear of the move-option list.
-    const targetScreenX = free.x + free.w / 2;
-    const targetScreenY = free.y + topReserve + usableH / 2;
-    const offsetX = targetScreenX - cam.vw / 2;
-    const offsetY = targetScreenY - cam.vh / 2;
-    const targetX = cam.x + wrapDx(cam.x, centerX) - offsetX / zoom;
-    const targetY = cam.clampCenterY(centerY - offsetY / zoom, zoom);
+    const tile = this.tileRadius();
+    const primary: string[] = [];
+    if (this.selectedOption) primary.push(this.selectedOption);
+    const recommended = this.getRecommendedMoveOption();
+    if (recommended && !primary.includes(recommended)) primary.push(recommended);
+    const plan = planCandidateFrame({
+      points,
+      free: this.freeBoardBox(),
+      viewport: { w: cam.vw, h: cam.vh },
+      // Never pull back into the unreadable world view, never push in past the play view.
+      // 0.42× is the old floor that kept a 5-step move readable on a phone; with the
+      // de-cluttered markers it is no longer "too far" (report 182a).
+      floor: Math.max(cam.minZoom(), this.playZoom() * 0.42),
+      cap: this.playZoom() * 1.25,
+      // The pick / recommendation may pull the view one step wider so it never falls
+      // outside the map while its chip is the one the primary button will confirm.
+      primary,
+      // The selected (first primary) must always fit; only the camera floor stops the pull-back.
+      wideFloor: cam.minZoom(),
+      ring: tile + 14,
+      pinTop: 54,
+      padBottom: 26,
+    });
     this.overviewMode = false;
-    void cam.startTween(targetX, targetY, cam.clampZoom(zoom), 420, this.tweenFloor(cam, zoom));
+    // 420 → 300 ms: the tray is usable while the camera settles, and the long glide made
+    // the first seconds after the dice feel slow (report 182a).
+    void cam.startTween(
+      start.x + plan.centerDx,
+      start.y + plan.centerDy,
+      cam.clampZoom(plan.zoom),
+      300,
+      this.tweenFloor(cam, plan.zoom),
+    );
   }
 
-  /** Fit the selected option's whole path, including both endpoints, inside the HUD-free board box. */
-  private frameSelectedPath(nodeId: string): void {
-    const option = this.moveOptions?.find((o) => o.nodeId === nodeId);
-    const startId = this.state?.players[this.state.current]?.nodeId;
-    const start = startId ? this.nodeById.get(startId) : null;
-    if (!option || !start) return;
-    const ids = option.path[0] === start.id ? option.path : [start.id, ...option.path];
-    let minX = 0, maxX = 0, minY = 0, maxY = 0;
-    let cursorX = 0;
-    let cursorY = 0;
-    let prev = start;
-    for (let i = 1; i < ids.length; i++) {
-      const node = this.nodeById.get(ids[i]);
-      if (!node) continue;
-      cursorX += wrapDx(prev.x, node.x);
-      cursorY += node.y - prev.y;
-      minX = Math.min(minX, cursorX);
-      maxX = Math.max(maxX, cursorX);
-      minY = Math.min(minY, cursorY);
-      maxY = Math.max(maxY, cursorY);
-      prev = node;
-    }
+  /** Pan minimally so a picked candidate's square is not hidden behind a HUD panel. */
+  private ensureOptionVisible(nodeId: string): void {
+    const node = this.nodeById.get(nodeId);
+    if (!node) return;
     const cam = this.camera;
     const free = this.freeBoardBox();
-    const padX = Math.min(54, Math.max(30, free.w * 0.1));
-    const padTop = Math.min(64, Math.max(38, free.h * 0.22));
-    const padBottom = Math.min(44, Math.max(26, free.h * 0.16));
-    const usableW = Math.max(40, free.w - padX * 2);
-    const usableH = Math.max(40, free.h - padTop - padBottom);
-    const spanX = Math.max(1, maxX - minX);
-    const spanY = Math.max(1, maxY - minY);
-    const computed = Math.min(usableW / spanX, usableH / spanY);
-    const zoom = Math.max(0.02, Math.min(cam.maxZoom(), this.playZoom() * 1.8, Math.max(computed, 0.02)));
-    const centerX = start.x + (minX + maxX) / 2;
-    const centerY = start.y + (minY + maxY) / 2;
-    const targetScreenX = free.x + free.w / 2;
-    const targetScreenY = free.y + padTop + usableH / 2;
-    const offsetX = targetScreenX - cam.vw / 2;
-    const offsetY = targetScreenY - cam.vh / 2;
-    const targetX = cam.x + wrapDx(cam.x, centerX) - offsetX / zoom;
-    const targetY = cam.clampCenterY(centerY - offsetY / zoom, zoom);
-    void cam.startTween(targetX, targetY, zoom, 360, this.tweenFloor(cam, zoom));
+    const margin = this.tileRadius() + 16;
+    const sx = cam.screenX(node.x);
+    const sy = cam.screenY(node.y);
+    let dx = 0;
+    let dy = 0;
+    if (sx < free.x + margin) dx = sx - (free.x + margin);
+    else if (sx > free.x + free.w - margin) dx = sx - (free.x + free.w - margin);
+    if (sy < free.y + margin) dy = sy - (free.y + margin);
+    else if (sy > free.y + free.h - margin) dy = sy - (free.y + free.h - margin);
+    if (dx === 0 && dy === 0) return;
+    this.overviewMode = false;
+    void cam.startTween(cam.x + dx / cam.zoom, cam.y + dy / cam.zoom, cam.zoom, 240, this.tweenFloor(cam, cam.zoom));
   }
 
   private playZoom(): number {
@@ -3717,7 +3731,9 @@ export class MapView {
       }
     }
     const r = this.tileRadius();
+    const focus = this.moveFocusIds();
     for (const option of this.moveOptions ?? []) {
+      if (focus && !focus.has(option.nodeId)) continue;
       const node = this.nodeById.get(option.nodeId);
       if (!node) continue;
       out.push({
@@ -4374,7 +4390,9 @@ export class MapView {
     }
 
     if (destination && !this.hiddenLayers.destination) this.drawDestinationFlag(ctx, destination, radius, now);
-    if (errand && !this.hiddenLayers.errand) this.drawErrandMarker(ctx, errand, radius, now);
+    // While picking a destination the scroll badge competes with the candidate numbers; the
+    // teal errand pulse still marks the city and the tray carries the 「依頼」 tag (report 182a).
+    if (errand && !this.hiddenLayers.errand && !this.moveOptions?.length) this.drawErrandMarker(ctx, errand, radius, now);
     const hasCityTileArt = (this.assets.cityTiles?.size ?? 0) > 0 || (this.assets.cityTilesSmall?.size ?? 0) > 0;
     for (const v of visible) {
       if (!v.entry.city.landmark) continue;
@@ -5044,9 +5062,14 @@ export class MapView {
     const modCityIds = new Set(
       (this.state?.cityMods ?? []).filter((m) => m.yearsLeft > 0).map((m) => m.cityId),
     );
+    const focus = this.moveFocusIds();
     const optionCities = new Set(
-      (this.moveOptions ?? []).filter((o) => this.nodeById.get(o.nodeId)?.kind === 'city').map((o) => o.nodeId),
+      (this.moveOptions ?? [])
+        .filter((o) => (!focus || focus.has(o.nodeId)) && this.nodeById.get(o.nodeId)?.kind === 'city')
+        .map((o) => o.nodeId),
     );
+    // A huge reachable set must not turn every city name into a priority label.
+    const crowdedChoosing = !!this.moveOptions && this.moveOptions.length > MapView.MAP_OPTION_FOCUS;
     // Selected (or hovered) move route: keep every city label off the gold route line
     // and ensure intermediate pass-through city names stay readable beside the route.
     const activeRouteId = this.selectedOption ?? this.hoveredOption;
@@ -5129,6 +5152,7 @@ export class MapView {
     const staticLabelIds = new Set<string>();
     for (const v of visible) {
       if (priority(v)) continue;
+      if (crowdedChoosing) continue;
       const plan = this.cityLabelPlan.get(v.entry.city.id);
       if (!plan || plan.slot < 0) continue;
       if (detail === 0 && v.entry.city.tier !== 1) continue;
@@ -5145,6 +5169,7 @@ export class MapView {
       const plan = this.cityLabelPlan.get(city.id);
       if (!plan) continue;
       const isPriority = priority(v);
+      if (!isPriority && crowdedChoosing) continue;
       if (detail === 0 && !isPriority && city.tier !== 1) continue;
       // A crowded bucket hides the label; it is never pushed to another slot.
       if (plan.slot < 0 && !isPriority) continue;
@@ -5241,7 +5266,7 @@ export class MapView {
         alpha,
         isPriority,
       );
-      if (modCityIds.has(city.id)) {
+      if (modCityIds.has(city.id) && !this.moveOptions?.length) {
         const tagRect = this.drawCityModTag(
           ctx,
           rect,
@@ -5258,7 +5283,7 @@ export class MapView {
           this.cityLabelGrid.add(tagRect, { cityId: city.id, rect: tagRect });
         }
       }
-      if (errandCityId !== null && city.id === errandCityId) {
+      if (errandCityId !== null && city.id === errandCityId && !this.moveOptions?.length) {
         const tagRect = this.drawErrandTag(
           ctx,
           rect,
@@ -5637,8 +5662,10 @@ export class MapView {
     const current = currentId ? this.nodeById.get(currentId) : null;
     const board = this.freeBoardBox();
     const ringMargin = r + 11;
+    const focus = this.moveFocusIds();
     const candidatePoints: Array<{ x: number; y: number }> = [];
     for (const option of this.moveOptions) {
+      if (focus && !focus.has(option.nodeId)) continue;
       const node = this.nodeById.get(option.nodeId);
       if (!node) continue;
       const px = cam.screenX(node.x);
@@ -5657,6 +5684,21 @@ export class MapView {
       mctx.arc(hole.x, hole.y, hole.r, 0, TAU);
       mctx.fill();
     }
+    // Lit corridor along every numbered route: the candidate paths stay readable while the
+    // rest of the board keeps the veil (report 182a).
+    mctx.lineCap = 'round';
+    mctx.lineJoin = 'round';
+    mctx.lineWidth = r * 2 + 20;
+    mctx.strokeStyle = '#000';
+    for (const option of this.moveOptions) {
+      if (focus && !focus.has(option.nodeId)) continue;
+      const pts = this.optionScreenPath(option);
+      if (!pts || pts.length < 2) continue;
+      mctx.beginPath();
+      mctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) mctx.lineTo(pts[i][0], pts[i][1]);
+      mctx.stroke();
+    }
     mctx.globalCompositeOperation = 'source-over';
     ctx.save();
     ctx.drawImage(mask, 0, 0, w, h);
@@ -5669,8 +5711,10 @@ export class MapView {
     // The thick gold line means "this is the selection". Only draw it when the
     // map really has a selection, so the route and the UI list cannot disagree.
     const shown = this.selectedOption ?? this.hoveredOption;
+    const focus = this.moveFocusIds();
     for (const option of this.moveOptions) {
       if (option.nodeId === shown) continue;
+      if (focus && !focus.has(option.nodeId)) continue;
       this.strokeOptionRoute(ctx, option, false, now);
     }
     const picked = shown ? this.moveOptions.find((o) => o.nodeId === shown) : null;
@@ -5711,12 +5755,12 @@ export class MapView {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     trace();
-    ctx.strokeStyle = selected ? 'rgba(43, 33, 24, 0.9)' : 'rgba(43, 33, 24, 0.35)';
-    ctx.lineWidth = selected ? 11 : 3.2;
+    ctx.strokeStyle = selected ? 'rgba(43, 33, 24, 0.9)' : 'rgba(43, 33, 24, 0.55)';
+    ctx.lineWidth = selected ? 11 : 4.4;
     ctx.stroke();
     trace();
-    ctx.strokeStyle = selected ? 'rgba(217, 166, 46, 0.95)' : 'rgba(217, 166, 46, 0.35)';
-    ctx.lineWidth = selected ? 6.5 : 1.6;
+    ctx.strokeStyle = selected ? 'rgba(217, 166, 46, 0.95)' : 'rgba(217, 166, 46, 0.82)';
+    ctx.lineWidth = selected ? 6.5 : 2.6;
     ctx.stroke();
     if (!selected) {
       ctx.restore();
@@ -5791,15 +5835,19 @@ export class MapView {
     // Use the HUD-free board box (excluding top ranking and bottom move-options list).
     const board = this.freeBoardBox();
     const ringMargin = r + 11;
+    const focus = this.moveFocusIds();
     const recommended = this.getRecommendedMoveOption();
     // Exactly one gold 「おすすめ」 flag per frame: the first marker that draws it wins, and
     // the fallback at the end of this method guarantees it is never silently dropped.
     let recommendedTagDrawn = false;
-    const pinEveryCandidate = this.moveOptions.length <= 8;
+    // Only the numbered (focus) candidates reach this loop when the set is big; they all get
+    // a numbered pin so the map and the tray chips line up even when the camera is wide
+    // (report 182a). Collisions still fall back to the small ring chip.
+    const pinEveryCandidate = true;
     // With a big candidate set the glow would wash the board out; thin it so
     // the lit squares read as a field of lights instead of one bright blob.
-    const glowScale = this.moveOptions.length <= 8 ? 1 : this.moveOptions.length <= 20 ? 0.7 : 0.5;
-    const chipRadius = Math.min(12, Math.max(7, r * 0.72));
+    const glowScale = this.moveOptions.length <= 10 ? 1 : this.moveOptions.length <= 20 ? 0.7 : 0.5;
+    const chipRadius = Math.min(13, Math.max(10, r * 0.85));
     const pinBoxes: Rect[] = [];
     const chips: Array<{ x: number; y: number; r: number }> = [];
     this.moveOptions.forEach((option, index) => {
@@ -5810,6 +5858,21 @@ export class MapView {
       // Only draw an on-board ring when the entire ring fits clear of HUD panels;
       // anything hidden behind the move list or ranking HUD gets an edge badge below.
       if (!isCandidateRingVisible(x, y, board, ringMargin)) return;
+      if (focus && !focus.has(option.nodeId)) {
+        // Reachable but outside the numbered set: a quiet tappable dot keeps the board
+        // readable instead of a wall of numbers (report 182a).
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(4, r * 0.5), 0, TAU);
+        ctx.fillStyle = moveKindChip(node.kind).color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+        this.optionPinHits.push({ nodeId: option.nodeId, x, y, r: Math.max(14, r + 4) });
+        return;
+      }
       const selected = this.selectedOption === option.nodeId;
       const isRecommended = option.nodeId === recommended;
       const hovered = this.hoveredOption === option.nodeId;
@@ -5895,7 +5958,7 @@ export class MapView {
       ctx.stroke();
       const darkText = node.kind === 'yellow' || node.kind === 'shop' || node.kind === 'portal';
       ctx.fillStyle = darkText ? '#20315a' : '#ffffff';
-      ctx.font = `800 ${Math.max(8, chipRadius * 1.2).toFixed(0)}px ${LABEL_FONT}`;
+      ctx.font = `800 ${Math.max(10, chipRadius * 1.12).toFixed(0)}px ${LABEL_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(number), cx, cy + 0.5);
@@ -5926,7 +5989,10 @@ export class MapView {
       return (this.moveOptions?.[a.index]?.path.length ?? 0) - (this.moveOptions?.[b.index]?.path.length ?? 0);
     });
     const MAX_EDGE_BADGES = 6;
-    const hiddenOffBoard = Math.max(0, offBoard.length - MAX_EDGE_BADGES);
+    // Only the numbered candidates get edge badges; the rest are counted in the +N chip so
+    // the edge never turns into a wall of unrelated numbers.
+    const badgeable = focus ? offBoard.filter((entry) => focus.has(entry.node.id)) : offBoard;
+    const hiddenOffBoard = Math.max(0, offBoard.length - Math.min(MAX_EDGE_BADGES, badgeable.length));
     // Badges clamp to the board edge nearest their square, then spread
     // monotonically along that edge. The old ping-pong nudge could move two
     // badges onto the same point (review: 22 and 28 landed on top of 10).
@@ -5943,7 +6009,7 @@ export class MapView {
       along: number;
     }
     const plans: BadgePlan[] = [];
-    for (const entry of offBoard.slice(0, MAX_EDGE_BADGES)) {
+    for (const entry of badgeable.slice(0, MAX_EDGE_BADGES)) {
       const clampedX = Math.max(board.x + 26, Math.min(board.x + board.w - 26, entry.x));
       const clampedY = Math.max(board.y + 26, Math.min(board.y + board.h - 26, entry.y));
       const dl = Math.abs(clampedX - (board.x + 26));
@@ -6122,7 +6188,7 @@ export class MapView {
     const bob = this.reducedMotion ? 0 : Math.sin(now / 280 + index * 1.8) * 2;
     // Keep the badge (and its おすすめ flag) inside the HUD-free board. The recommended pin
     // needs 40px more headroom so the flag sits above it instead of on top of it.
-    const board = this.boardBox();
+    const board = this.freeBoardBox();
     const pinY = Math.max(board.y + (isRecommended ? 46 : 22), y - r - 26 - bob);
     const pinX = Math.max(board.x + 34, Math.min(board.x + board.w - 34, x));
     this.optionPinHits.push({ nodeId, x: pinX, y: pinY, r: 24 });
@@ -7696,6 +7762,9 @@ export class MapView {
   }
 
   private drawBubbles(ctx: CanvasRenderingContext2D, layouts: TokenLayout[], now: number): void {
+    // While the local player is choosing a destination the map must stay readable: speech
+    // bubbles are transient chatter and were covering candidate squares (report 182a).
+    if (this.moveOptions && this.moveOptions.length > 0) return;
     for (const [playerId, bubble] of this.bubbles) {
       if (now >= bubble.until) continue;
       const layout = layouts.find((l) => l.playerId === playerId);
@@ -8058,7 +8127,7 @@ export class MapView {
       this.selectedOption = option.nodeId;
       this.hoveredOption = option.nodeId;
       this.overviewMode = false;
-      this.frameSelectedPath(option.nodeId);
+      this.ensureOptionVisible(option.nodeId);
       this.moveHooks?.onSelect?.(option.nodeId);
       this.requestRender();
       this.lastTap = null;
