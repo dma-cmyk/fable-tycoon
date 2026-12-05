@@ -3321,8 +3321,11 @@
 .settings-row-text {
   display: flex;
   flex-direction: column;
+  /* 説明カラムの「望ましい」幅を持たせ、これとセグメントが同じ行に収まらないときは
+     .settings-row の flex-wrap にセグメントを次の行へ送らせる。flex: 1 だけだと
+     min-width: 0 と相まって数 px まで潰れ、説明が 1 文字ずつ縦に折れる（スマホ幅）。 */
+  flex: 1 1 280px;
   min-width: 0;
-  flex: 1;
 }
 
 .settings-row-title {
