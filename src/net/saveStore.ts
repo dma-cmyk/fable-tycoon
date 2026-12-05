@@ -406,12 +406,33 @@ function normalizeState(state: Record<string, unknown>): boolean {
     changed = true;
   }
   const history = state.assetHistory;
+  const cash = state.cashHistory;
+  if (Array.isArray(cash)) {
+    if (!Array.isArray(history)) {
+      // The breakdown is display-only; a half-written series must not make the whole save invalid.
+      delete state.cashHistory;
+      changed = true;
+    } else if (cash.length > history.length || cash.length < history.length) {
+      // cashHistory is a prefix of the months. An old host that took over appended assetHistory
+      // without cash rows, so keep the recorded prefix and pad the missing tail with null rows.
+      const playerCount = Array.isArray(state.players) ? state.players.length : 0;
+      const padded = cash.slice(0, history.length);
+      while (padded.length < history.length) padded.push(Array.from({ length: playerCount }, () => null));
+      state.cashHistory = padded;
+      changed = true;
+    }
+  }
   if (Array.isArray(history) && history.length > ASSET_HISTORY_CAP) {
     // Same thinning as pushAssetHistory: keep every other point until it fits, so the curve shape
-    // survives instead of truncating the early years.
+    // survives instead of truncating the early years. cashHistory keeps the same months.
     let rows = history;
-    while (rows.length > ASSET_HISTORY_CAP) rows = rows.filter((_, index) => index % 2 === 0);
+    let cashRows = Array.isArray(state.cashHistory) ? state.cashHistory : null;
+    while (rows.length > ASSET_HISTORY_CAP) {
+      rows = rows.filter((_, index) => index % 2 === 0);
+      if (cashRows) cashRows = cashRows.filter((_, index) => index % 2 === 0);
+    }
     state.assetHistory = rows;
+    if (cashRows) state.cashHistory = cashRows;
     changed = true;
   }
   return changed;
@@ -668,8 +689,21 @@ function isStateSnapshot(value: unknown): boolean {
   if ('recentEvents' in value && !isStringArray(value.recentEvents, RECENT_EVENT_HISTORY_CAP, 96)) return false;
   if (!(value.activeEventId === null || isBoundedString(value.activeEventId, 96, 1))) return false;
   const playerCount = value.players.length;
-  if (!isArrayOf(value.assetHistory, ASSET_HISTORY_CAP, (row) => isArrayOf(row, playerCount, isFiniteNumber))) {
+  const assetHistoryRows = value.assetHistory;
+  if (!isArrayOf(assetHistoryRows, ASSET_HISTORY_CAP, (row) => isArrayOf(row, playerCount, isFiniteNumber))) {
     return false;
+  }
+  if ('cashHistory' in value && value.cashHistory !== undefined) {
+    const cash = value.cashHistory;
+    if (
+      !Array.isArray(cash) ||
+      !isArrayOf(cash, ASSET_HISTORY_CAP, (row) =>
+        isArrayOf(row, playerCount, (entry) => entry === null || isFiniteNumber(entry)),
+      ) ||
+      cash.length !== (assetHistoryRows as unknown[]).length
+    ) {
+      return false;
+    }
   }
   if (!isArrayOf(value.cityMods, CITY_MODS_MAX, isCityModSnapshot)) return false;
   if ('errand' in value && value.errand !== null && !isErrandSnapshot(value.errand)) return false;

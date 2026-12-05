@@ -84,6 +84,11 @@ export const SKILL_RULES_REVISION = 1;
 
 export const BOARD_VERSION = `${BOARD_HASH}-c${CARD_RULES_REVISION}-y${YEAR_FACTS_REVISION}-r${CHARACTER_ROSTER_REVISION}-e${EVENT_POOL_REVISION}-s${SKILL_RULES_REVISION}`;
 
+// 181a: `cashHistory` (現金の推移) is display-only and deliberately has no suffix. An older build
+// ignores the extra state field and still plays the same game; a newer build shows totals only
+// when an old host/save has no field. Bumping would split rooms and saves for a chart breakdown,
+// not for a rule change.
+
 /**
  * Same-board keys whose rules we can explicitly upgrade on load, newest last. Only the revisions
  * of THIS board that were actually published: the bare hash is the 15-card build, `-c1` is the

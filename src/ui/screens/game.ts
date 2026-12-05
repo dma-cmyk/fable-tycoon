@@ -84,6 +84,7 @@ import { openOwnedDialog } from '../components/ownedDialog';
 import { openPropertyCatalog } from '../components/propertyCatalog';
 import { openInfoDialog, formatLogAmount, type NewsLogEntry } from '../components/infoDialog';
 import { openEventMetaDialog } from '../components/eventMeta';
+import { openAssetHistory } from '../components/assetHistory';
 import { GameLog, type GameLogEntry } from '../gameLog';
 import { TurnDigest } from '../components/turnDigest';
 import { StepGate, type StepGateAmount, type StepGateInfo, type StepGateLine } from '../components/stepGate';
@@ -281,6 +282,9 @@ export class GameScreen implements ScreenHandle {
   private digestCursorId = 0;
   /** 400行のログ上限に影響されない、年表用の大きな出来事だけの記録（表示専用）。 */
   private readonly chronicle = new ChronicleLog();
+  /** 対局中に開いた資産推移。手番の選択が必要になったら閉じる。 */
+  private assetChartModal: ModalHandle | null = null;
+  private assetChartOpenedOnOwnTurn = false;
   private readonly newsLog: NewsLogEntry[] = [];
   private readonly rankBubbles = new Map<number, { text: string; expires: number }>();
   private citySheet: CitySheetHandle | null = null;
@@ -1938,6 +1942,7 @@ export class GameScreen implements ScreenHandle {
     this.prefetchActiveEventArt(state);
     const previousYear = this.state?.year;
     this.state = state;
+    this.dismissAssetChartForTurn(state);
     this.turnDigest.setOwnTurn(state.phase.t !== 'game_over' && this.myPlayerIds().includes(state.current));
     if (state.phase.t === 'game_over') this.turnDigest.clear();
     const pendingTimer = this.pendingTurnTimer && this.pendingTurnTimer.seq === seq ? this.pendingTurnTimer : null;
@@ -4861,6 +4866,78 @@ export class GameScreen implements ScreenHandle {
     });
   }
 
+  /**
+   * 対局中の資産推移。開いている間も対局（CPU・オンライン）は止めない。自分の手番が始まった、
+   * または選択のダイアログが必要になったら閉じて、盤面の操作へ戻す。
+   */
+  private openAssetChart(): void {
+    const state = this.state;
+    if (!state || this.assetChartModal) return;
+    const actor = actorOf(state);
+    const mine = actor !== null && this.myPlayerIds().includes(actor);
+    this.assetChartOpenedOnOwnTurn = mine;
+    const actorName = actor !== null ? this.actorLabel(actor) : '';
+    this.assetChartModal = openAssetHistory({
+      state,
+      log: this.chronicle.snapshot(),
+      localSeats: this.myPlayerIds(),
+      modal: this.app.modal,
+      initialMode: 'breakdown',
+      title: '資産推移（対局中）',
+      subtitle: 'その時点までの総資産と、現金・物件の内訳。',
+      note: '開いた時点までの記録です。開いている間も対局は進みます。',
+      banner: (close) =>
+        h(
+          'div',
+          { class: 'asset-ingame-banner' },
+          h('span', {
+            class: 'asset-ingame-banner-text',
+            text: mine
+              ? 'あなたの手番です。読み終えたら閉じて、サイコロか選択へ続けてください。'
+              : actorName
+                ? `${actorName} の手番中。開いている間も対局は進みます。`
+                : '開いている間も対局は進みます。',
+          }),
+          h(
+            'button',
+            {
+              class: 'btn btn-ghost asset-ingame-close',
+              attrs: { type: 'button' },
+              on: { click: close },
+            },
+            '閉じる',
+          ),
+        ),
+      onClose: () => {
+        this.assetChartModal = null;
+        this.assetChartOpenedOnOwnTurn = false;
+      },
+    });
+  }
+
+  private dismissAssetChartForTurn(state: PublicState): void {
+    const handle = this.assetChartModal;
+    if (!handle) return;
+    if (state.phase.t === 'game_over') {
+      this.assetChartModal = null;
+      handle.close();
+      return;
+    }
+    const actor = actorOf(state);
+    if (actor === null || !this.myPlayerIds().includes(actor)) return;
+    // 開いたときから自分の番なら、ターン開始の表示だけでは閉じない（読み終えてから閉じる）。
+    if (state.phase.t === 'turn_start' && this.assetChartOpenedOnOwnTurn) return;
+    this.assetChartModal = null;
+    handle.close();
+    this.app.toasts.show(
+      state.phase.t === 'turn_start'
+        ? 'あなたの手番が始まりました。資産推移を閉じました。'
+        : '手番の選択が必要になったため、資産推移を閉じました。',
+      'info',
+      3400,
+    );
+  }
+
   private openOtherMenu(): void {
     let handle: ModalHandle | null = null;
     const item = (icon: string, label: string, desc: string, action: () => void): HTMLElement =>
@@ -4889,6 +4966,7 @@ export class GameScreen implements ScreenHandle {
       'div',
       { class: 'game-menu' },
       item('property', '持ち物', '所有している物件の一覧', () => this.openOwned()),
+      item('chartUp', '資産推移', '現金と物件の内訳・これまでの推移（キーボード 7）', () => this.openAssetChart()),
       item('skill', '固有技', 'キャラクター固有技（1 年 1 回）', () => this.openSkill()),
       item('chart', '情報', '業種の相場・ニュース・行動ログ', () => this.openInfo()),
       item('scroll', 'ログ', '何が起きたかを手番ごとに（絞り込み付き）', () => this.openInfo(true)),
@@ -4930,7 +5008,7 @@ export class GameScreen implements ScreenHandle {
       item('help', '遊び方', 'ルールと操作の説明', () => this.app.openHelp()),
       item('trophy', 'クレジット', 'キャラクターと素材の出典', () => this.app.openCredits()),
     );
-    handle = this.app.modal.open(body, { title: 'その他', subtitle: '持ち物・情報・マスの種類・設定' });
+    handle = this.app.modal.open(body, { title: 'その他', subtitle: '持ち物・資産推移・情報・マスの種類・設定' });
   }
 
   /** HUD・キーボード 6・その他メニューから開く固有技パネル。 */
@@ -5662,6 +5740,7 @@ export class GameScreen implements ScreenHandle {
             : `モード: オンライン ・ ルーム ${this.session.roomId}`,
       }),
       item('property', '持ち物', '所有している物件の一覧と収益見込み', () => this.openOwned()),
+      item('chartUp', '資産推移', '総資産と現金・物件の内訳（キーボード 7）', () => this.openAssetChart()),
       item('chart', '情報', '業種倍率・目的地・経済ニュース・行動ログ', () => this.openInfo()),
       item('scroll', 'ログ', '何が起きたかを手番ごとに（絞り込み付き）', () => this.openInfo(true)),
       item('flag', 'マスの種類', '全 8 種類のアイコンと効果・異世界倍率', () => this.openCityLegend()),
@@ -5703,7 +5782,7 @@ export class GameScreen implements ScreenHandle {
     if (state?.phase.t === 'game_over') {
       body.append(item('trophy', '結果画面を表示', '最終順位と決算サマリー', () => this.showResult(state)));
     }
-    handle = this.app.modal.open(body, { title: '☰ メニュー', subtitle: '持ち物・情報・マスの種類・設定' });
+    handle = this.app.modal.open(body, { title: '☰ メニュー', subtitle: '持ち物・資産推移・情報・マスの種類・設定' });
   }
 
   /** 無制限ゲームを終えられるのは、オンラインではホスト、ローカルではどの人間でもよい。 */
@@ -7617,7 +7696,7 @@ export class GameScreen implements ScreenHandle {
         }
         return;
       }
-      if (!this.eventPanel.isOpen && !this.fxBusy && !this.bottomBar.classList.contains('is-waiting-turn') && /^[1-6]$/.test(event.key)) {
+      if (!this.eventPanel.isOpen && !this.fxBusy && !this.bottomBar.classList.contains('is-waiting-turn') && /^[1-7]$/.test(event.key)) {
         event.preventDefault();
         switch (event.key) {
           case '1':
@@ -7637,6 +7716,9 @@ export class GameScreen implements ScreenHandle {
             break;
           case '6':
             this.openSkill();
+            break;
+          case '7':
+            this.openAssetChart();
             break;
         }
         return;

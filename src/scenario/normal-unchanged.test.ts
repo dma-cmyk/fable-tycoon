@@ -6,8 +6,8 @@
  * 抽選プールや手順そのものを変えるため、公開済みの基準は2026-12-03に同じ手順で取り直した。以後、記事を足したときも同じ理由で
  * 取り直す（記事の追加は通常対局の抽選結果を意図的に変える）。キャラクターだけを足した場合は
  * 下の2つ目の試験が、記事プールを共有したまま依頼主の表示以外が変わらないことを固定する。
- * 年末取材（175d）が足した記録だけの `yearFacts`・決算の `facts` は、比較から外す
- * （乱数・お金・順位・CPU の判断には使われない）。
+ * 年末取材（175d）が足した記録だけの `yearFacts`・決算の `facts`、資産推移の内訳（181a）の
+ * `cashHistory` は、比較から外す（乱数・お金・順位・CPU の判断には使われない）。
  *
  * 新キャラ8人（175m）と残り23人（176）は寄り道の依頼主を引く母集団を広げるため、既存の
  * 対局でも依頼主と題（表示だけ）が変わり得る。そこで、
@@ -41,7 +41,7 @@ const BASELINE_ROSTER_SIZE = 60;
 const PUBLISHED_ROSTER_SIZE = 68;
 
 const withoutYearFacts = (key: string, value: unknown): unknown =>
-  key === 'yearFacts' || key === 'facts' ? undefined : value;
+  key === 'yearFacts' || key === 'facts' || key === 'cashHistory' ? undefined : value;
 
 /** 依頼主と題だけは表示用。新キャラの追加で母集団が変わるので比較から外す。 */
 const withoutErrandIdentity = (key: string, value: unknown): unknown => {

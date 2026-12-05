@@ -124,6 +124,7 @@ export class ResultScreen {
       log: options.log ?? null,
       localSeats: options.localSeats ?? [],
       finalAssets,
+      initialMode: 'breakdown',
       modal: options.modal,
       className: 'result-chart-card',
       canvasClass: 'result-chart',

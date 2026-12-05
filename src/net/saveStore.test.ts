@@ -578,6 +578,85 @@ describe('year-end interview facts', () => {
 
 // ---------------------------------------------------------------- import validation
 
+describe('cash history saves', () => {
+  it('keeps a recorded breakdown and accepts an older save without it', () => {
+    installStorage();
+    const state = fakeState({
+      assetHistory: [
+        [500, 320],
+        [520, 310],
+      ],
+      cashHistory: [
+        [120, 90],
+        [null, null],
+      ],
+    });
+    const result = importSaves(saveFile(manualSummary(1), fakeRoom(state)));
+    expect(result.ok).toBe(true);
+    const read = readSave(manualSaveId(1));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const stored = JSON.parse(read.payload.room) as { state: { cashHistory?: unknown[] } };
+    expect(stored.state.cashHistory).toHaveLength(2);
+
+    // 旧版のセーブ（項目なし）もそのまま読める。
+    const old = fakeState({
+      assetHistory: [
+        [500, 320],
+        [520, 310],
+      ],
+    });
+    const oldResult = importSaves(saveFile(manualSummary(2), fakeRoom(old)));
+    expect(oldResult.ok).toBe(true);
+    const oldRead = readSave(manualSaveId(2));
+    expect(oldRead.ok).toBe(true);
+    if (!oldRead.ok) return;
+    const oldStored = JSON.parse(oldRead.payload.room) as { state: { cashHistory?: unknown[] } };
+    expect(oldStored.state.cashHistory).toBeUndefined();
+  });
+
+  it('thins assetHistory and cashHistory together above the cap', () => {
+    installStorage();
+    const state = fakeState();
+    state.assetHistory = Array.from({ length: 300 }, (_, index) => [index, index + 1]);
+    state.cashHistory = Array.from({ length: 300 }, (_, index) => [index - 100, null]);
+    const result = importSaves(saveFile(manualSummary(1), fakeRoom(state)));
+    expect(result.ok).toBe(true);
+    const read = readSave(manualSaveId(1));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const stored = JSON.parse(read.payload.room) as {
+      state: { assetHistory: number[][]; cashHistory: Array<Array<number | null>> };
+    };
+    expect(stored.state.assetHistory.length).toBeLessThanOrEqual(240);
+    expect(stored.state.cashHistory).toHaveLength(stored.state.assetHistory.length);
+    expect(stored.state.assetHistory[0]).toEqual([0, 1]);
+    expect(stored.state.cashHistory[0]).toEqual([-100, null]);
+  });
+
+  it('pads a half-written series with unrecorded months instead of rejecting the save', () => {
+    installStorage();
+    const state = fakeState({
+      assetHistory: [
+        [500, 320],
+        [520, 310],
+      ],
+      cashHistory: [[120, 90]],
+    });
+    const result = importSaves(saveFile(manualSummary(1), fakeRoom(state)));
+    expect(result.ok).toBe(true);
+    const read = readSave(manualSaveId(1));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const stored = JSON.parse(read.payload.room) as { state: { cashHistory?: Array<Array<number | null>> } };
+    expect(stored.state.cashHistory).toHaveLength(2);
+    expect(stored.state.cashHistory?.[0]).toEqual([120, 90]);
+    expect(stored.state.cashHistory?.[1]).toEqual([null, null]);
+  });
+});
+
+// ---------------------------------------------------------------- import validation
+
 describe('import validation', () => {
   it('rejects a summary whose player entry is not an object', () => {
     installStorage();

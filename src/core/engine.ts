@@ -240,6 +240,7 @@ function buildGame(data: GameData, config: GameConfig, setup: GameSetupOverrides
     usedOnceEvents: [],
     activeEventId: null,
     assetHistory: [],
+    cashHistory: [],
     cityMods: [],
   };
 
@@ -1528,12 +1529,42 @@ function settleDebtAutomatically(
  */
 export const ASSET_HISTORY_CAP = 240;
 
+/**
+ * `cashHistory` を `assetHistory` と同じ長さにそろえる。旧セーブ（項目なし）は、それまでの月を
+ * `null`（内訳なし）で埋め、再開後の月から現金を記録する。旧ホストから引き継いで現金の列だけが
+ * 短い場合は、先頭から対応する月として残し、足りない末尾を `null` で埋める（記録専用）。
+ */
+function alignCashHistory(state: GameState): (number | null)[][] {
+  const history = state.assetHistory;
+  const cash = state.cashHistory;
+  if (cash && cash.length === history.length) return cash;
+  const aligned: (number | null)[][] = history.map(() => state.players.map(() => null));
+  if (cash) {
+    const keep = Math.min(cash.length, history.length);
+    for (let i = 0; i < keep; i += 1) {
+      const row = cash[i];
+      aligned[i] = state.players.map((_, playerIndex) => row?.[playerIndex] ?? null);
+    }
+  }
+  return aligned;
+}
+
 function pushAssetHistory(state: GameState, totals: number[]): void {
+  const cash = alignCashHistory(state);
   state.assetHistory.push(totals);
-  if (state.assetHistory.length <= ASSET_HISTORY_CAP) return;
-  const thinned: number[][] = [];
-  for (let i = 0; i < state.assetHistory.length; i += 2) thinned.push(state.assetHistory[i]);
-  state.assetHistory = thinned;
+  cash.push(state.players.map((player) => player.cash));
+  if (state.assetHistory.length > ASSET_HISTORY_CAP) {
+    const thinned: number[][] = [];
+    const thinnedCash: (number | null)[][] = [];
+    for (let i = 0; i < state.assetHistory.length; i += 2) {
+      thinned.push(state.assetHistory[i]);
+      thinnedCash.push(cash[i]);
+    }
+    state.assetHistory = thinned;
+    state.cashHistory = thinnedCash;
+    return;
+  }
+  state.cashHistory = cash;
 }
 
 function endTurn(data: GameData, state: GameState, fx: Fx[]): void {

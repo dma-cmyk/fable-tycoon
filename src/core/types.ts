@@ -489,6 +489,12 @@ export interface GameState {
   recentEvents?: string[];
   activeEventId: string | null;
   assetHistory: number[][]; // per round: total assets per player
+  /**
+   * 記録専用の現金の推移（`assetHistory` と同じ月・同じ席の順）。物件（時価）は
+   * `assetHistory` の総資産からこの現金を引いて出す。乱数・お金・順位・CPU の判断には使わない。
+   * 旧版のセーブ・旧ホストの状態には無い。`null` はその月の内訳が記録されていないことを表す。
+   */
+  cashHistory?: (number | null)[][];
   /** Set while a month-start event must resume the current player's turn when it closes. */
   pendingTurnStart?: boolean;
   /** 都市単位の価格・収益倍率（バブル・災害など）。years で失効 */

@@ -8,7 +8,7 @@
  */
 
 import type { PublicState } from '../../core/engine';
-import { h, uiIcon, type ModalHost } from '../dom';
+import { h, uiIcon, type ModalHandle, type ModalHost } from '../dom';
 import {
   CHRONICLE_KIND_COLORS,
   CHRONICLE_KIND_GLYPHS,
@@ -24,9 +24,16 @@ import {
   type ChronicleKind,
 } from '../assetChronicle';
 import type { GameLogEntry } from '../gameLog';
-import { displayPlayerName, formatOku } from '../format';
+import { displayPlayerName, formatOku, formatOkuCompactShort } from '../format';
 import { resolvePlayerChartColors } from '../playerChartColors';
-import { assetLegend, createAssetChart, type AssetChartPoint } from './assetChart';
+import {
+  assetBreakdownLegend,
+  assetLegend,
+  createAssetChart,
+  hasAssetBreakdown,
+  type AssetChartHandle,
+  type AssetChartPoint,
+} from './assetChart';
 
 export interface AssetHistoryLog {
   entries: readonly GameLogEntry[];
@@ -44,6 +51,10 @@ export interface AssetHistoryPanelOptions {
   finalAssets?: number[];
   /** 決算用の簡易表示: チャートと「大きく開く」だけ。 */
   compact?: boolean;
+  /** 最初に出す表示。内訳が無い記録では総資産に戻す。 */
+  initialMode?: 'total' | 'breakdown';
+  /** 内訳表示の最初の席。省略時はローカルの席。 */
+  initialBreakdownPlayerId?: number;
   modal?: ModalHost;
   /** 全画面版の中では「全画面で開く」を出さない。 */
   openFullscreen?: boolean;
@@ -71,9 +82,17 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
   });
   const colors = resolvePlayerChartColors(state.players);
   const itemsById = new Map(chronicle.items.map((item) => [item.id, item]));
+  const breakdownAvailable = hasAssetBreakdown(state);
+  const defaultBreakdownPlayer =
+    state.players.find((player) => player.id === options.initialBreakdownPlayerId) ??
+    state.players.find((player) => localSeats.includes(player.id)) ??
+    state.players[0];
 
   let audience: 'all' | 'mine' = 'all';
   let kindFilter: ChronicleKind | 'all' = 'all';
+  let viewMode: 'total' | 'breakdown' =
+    !options.compact && options.initialMode === 'breakdown' && breakdownAvailable ? 'breakdown' : 'total';
+  let breakdownPlayerId = defaultBreakdownPlayer?.id ?? 0;
   let activeItem: ChronicleItem | null = null;
   let activePoint: AssetChartPoint | null = null;
   /** クリックで固定した選択だけ詳細を開く（ホバーで高さが跳ねないように）。 */
@@ -127,7 +146,9 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
       readout.replaceChildren(
         h('p', {
           class: 'asset-chart-hint muted',
-          text: '線をタップ（PC はマウスを乗せる）するとその月の順位、印をタップすると出来事が出ます。',
+          text: breakdownAvailable
+            ? '線をタップ（PC はマウスを乗せる）するとその月の順位と現金・物件の内訳、印をタップすると出来事が出ます。'
+            : '線をタップ（PC はマウスを乗せる）するとその月の順位、印をタップすると出来事が出ます。',
         }),
       );
       return;
@@ -143,6 +164,13 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
     const rows = point
       ? ranking.map((playerId, rank) => {
           const total = point.totals[playerId] ?? 0;
+          const cash = point.cash?.[playerId];
+          const split =
+            typeof cash === 'number'
+              ? cash >= 0
+                ? `現金 ${formatOkuCompactShort(cash)} ・ 物件 ${formatOkuCompactShort(total - cash)}`
+                : `借金 ${formatOkuCompactShort(-cash)} ・ 物件 ${formatOkuCompactShort(total - cash)}`
+              : null;
           return h(
             'li',
             { class: `asset-readout-row ${rank === 0 ? 'is-top' : ''}`.trim() },
@@ -150,6 +178,12 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
             h('span', { class: 'asset-readout-dot', attrs: { style: `background:${colors[playerId] ?? '#888'}` } }),
             h('span', { class: 'asset-readout-name', text: nameOf(playerId) }),
             h('strong', { class: 'asset-readout-total', text: formatOku(total) }),
+            split
+              ? h('span', {
+                  class: `asset-readout-split ${typeof cash === 'number' && cash < 0 ? 'is-debt' : ''}`.trim(),
+                  text: split,
+                })
+              : null,
           );
         })
       : [];
@@ -302,11 +336,74 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
     },
   );
 
+  const modeRow = chipRow(
+    [
+      { value: 'total', label: '総資産' },
+      { value: 'breakdown', label: '現金と物件' },
+    ],
+    viewMode,
+    (value) => {
+      viewMode = value === 'breakdown' && breakdownAvailable ? 'breakdown' : 'total';
+      applyView();
+    },
+  );
+  const playerRow = chipRow(
+    state.players.map((player) => ({ value: String(player.id), label: nameOf(player.id) })),
+    String(breakdownPlayerId),
+    (value) => {
+      breakdownPlayerId = Number(value);
+      chart?.setBreakdown(viewMode === 'breakdown' ? breakdownPlayerId : null);
+      renderReadout();
+    },
+  );
+  const playerRowWrap = h(
+    'div',
+    { class: 'asset-control-line' },
+    h('span', { class: 'asset-control-label', text: '内訳' }),
+    playerRow,
+  );
+  const breakdownLegend = assetBreakdownLegend();
+  const firstCashIndex =
+    state.cashHistory?.findIndex((row) => row.some((value) => typeof value === 'number')) ?? -1;
+  const partialBreakdown = breakdownAvailable && firstCashIndex > 0;
+  const breakdownNote = h('p', {
+    class: 'asset-history-note muted',
+    text: breakdownAvailable
+      ? '現金と物件の内訳は、再開後の月（記録がある月）から表示します。'
+      : 'この記録には現金と物件の内訳がありません（旧版のセーブ）。総資産だけを表示します。',
+  });
+
+  const applyView = (): void => {
+    const on = viewMode === 'breakdown';
+    playerRowWrap.hidden = !on;
+    breakdownLegend.hidden = !on;
+    canvas.setAttribute(
+      'aria-label',
+      on
+        ? '資産推移グラフ。選んだ人の現金と物件の積み上げと、全員の総資産。線をタップするか、左右キーで月を選べます。'
+        : '資産推移グラフ。線をタップするか、左右キーで月を選べます。',
+    );
+    chart?.setBreakdown(on ? breakdownPlayerId : null);
+    renderReadout();
+  };
+
+  const viewControls =
+    !options.compact && breakdownAvailable
+      ? h(
+          'div',
+          { class: 'asset-view-controls' },
+          h('div', { class: 'asset-control-line' }, h('span', { class: 'asset-control-label', text: '表示' }), modeRow),
+          playerRowWrap,
+        )
+      : null;
+
   const root = h(
     'div',
     { class: `asset-history ${options.compact ? 'is-compact' : ''} ${options.className ?? ''}`.trim() },
     h('div', { class: 'asset-history-head' }, h('h3', { class: 'asset-history-title', text: '資産推移' }), assetLegend(state)),
-    h('div', { class: 'asset-chart-wrap' }, canvas, readout),
+    viewControls,
+    h('div', { class: 'asset-chart-wrap' }, canvas, breakdownLegend, readout),
+    breakdownAvailable && !partialBreakdown ? null : breakdownNote,
     chronicle.coverage.note
       ? h('p', { class: 'asset-history-note muted', text: chronicle.coverage.note })
       : null,
@@ -320,6 +417,8 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
         log: options.log ?? null,
         localSeats,
         finalAssets: options.finalAssets,
+        initialMode: viewMode,
+        initialBreakdownPlayerId: breakdownPlayerId,
         modal,
       });
     };
@@ -359,10 +458,12 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
     );
   }
 
-  const chart = createAssetChart({
+  let chart: AssetChartHandle | null = null;
+  chart = createAssetChart({
     canvas,
     state,
     finalAssets: options.finalAssets,
+    breakdownPlayerId: viewMode === 'breakdown' ? breakdownPlayerId : null,
     recordedFromRound: chronicle.coverage.missingBefore ? chronicle.coverage.fromRound : null,
     onResize: () => rebuild(true),
     onSelect: (selection) => {
@@ -384,7 +485,7 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
   });
 
   rebuild();
-  renderReadout();
+  applyView();
   // The panel is appended after this returns; measure the scroll frame once it is in the DOM so
   // the continuation fade appears even when the first chart resize is a no-op.
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncTimelineFrame);
@@ -392,7 +493,7 @@ export function createAssetHistoryPanel(options: AssetHistoryPanelOptions): Asse
   return {
     el: root,
     destroy() {
-      chart.destroy();
+      chart?.destroy();
     },
   };
 }
@@ -402,35 +503,52 @@ export interface OpenAssetHistoryOptions {
   log?: AssetHistoryLog | null;
   localSeats?: readonly number[];
   finalAssets?: number[];
+  initialMode?: 'total' | 'breakdown';
+  initialBreakdownPlayerId?: number;
   modal: ModalHost;
+  title?: string;
+  subtitle?: string;
+  note?: string;
+  /** 対局中の「手番です」案内など、本文の前に置く帯。 */
+  banner?: (close: () => void) => HTMLElement | null;
+  onClose?: () => void;
 }
 
 /** 全画面（スマホではほぼ全画面）で資産推移と年表を開く。 */
-export function openAssetHistory(options: OpenAssetHistoryOptions): void {
+export function openAssetHistory(options: OpenAssetHistoryOptions): ModalHandle {
   const panel = createAssetHistoryPanel({
     state: options.state,
     log: options.log ?? null,
     localSeats: options.localSeats ?? [],
     finalAssets: options.finalAssets,
+    initialMode: options.initialMode,
+    initialBreakdownPlayerId: options.initialBreakdownPlayerId,
     className: 'asset-history-full',
     modal: options.modal,
     openFullscreen: false,
   });
-  options.modal.open(
+  let close = (): void => undefined;
+  const handle = options.modal.open(
     h(
       'div',
       { class: 'asset-fullscreen-body' },
+      options.banner?.(() => close()) ?? null,
       panel.el,
       h('p', {
         class: 'asset-fullscreen-note muted',
-        text: '印と年表は、この端末が受け取った記録から作っています。',
+        text: options.note ?? '印と年表は、この端末が受け取った記録から作っています。',
       }),
     ),
     {
-      title: '資産推移と年表',
-      subtitle: '線をタップすると、その月の順位と出来事が出ます。',
+      title: options.title ?? '資産推移と年表',
+      subtitle: options.subtitle ?? '線をタップすると、その月の順位と出来事が出ます。',
       className: 'asset-history-modal',
-      onClose: () => panel.destroy(),
+      onClose: () => {
+        panel.destroy();
+        options.onClose?.();
+      },
     },
   );
+  close = () => handle.close();
+  return handle;
 }

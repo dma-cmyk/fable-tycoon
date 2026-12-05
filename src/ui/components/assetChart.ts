@@ -15,7 +15,58 @@ export interface AssetChartPoint {
   index: number;
   round: number;
   totals: number[];
+  /** 同じ月の現金（席順）。旧セーブ・旧ホストの月は null。 */
+  cash?: Array<number | null>;
   final?: boolean;
+}
+
+/** 内訳の 1 帯。`from` から `to` までを塗る（負の現金は 0 の下へ）。 */
+export interface AssetBreakdownBand {
+  kind: 'property' | 'cash' | 'debt';
+  from: number;
+  to: number;
+}
+
+/** 総資産と現金から、物件（時価）・現金・借金の帯を決める。 */
+export function assetBreakdownBands(total: number, cash: number): AssetBreakdownBand[] {
+  const property = total - cash;
+  const bands: AssetBreakdownBand[] = [{ kind: 'property', from: 0, to: property }];
+  if (cash >= 0) bands.push({ kind: 'cash', from: property, to: total });
+  else bands.push({ kind: 'debt', from: cash, to: 0 });
+  return bands;
+}
+
+export interface AssetScale {
+  min: number;
+  max: number;
+  step: number;
+  tickCount: number;
+}
+
+/** Y 軸の目盛り。総資産と（内訳表示なら）現金の両方が入る範囲を返す。 */
+export function computeAssetScale(values: readonly number[], targetIntervals: number): AssetScale {
+  const finite = values.filter((value) => Number.isFinite(value));
+  let min = Math.min(0, ...finite);
+  let max = Math.max(1, ...finite);
+  if (max - min < 10) max = min + 10;
+  const step = niceStep((max - min) / Math.max(1, targetIntervals));
+  min = Math.floor(min / step) * step;
+  max = Math.ceil(max / step) * step;
+  if (max <= min) max = min + step;
+  return { min, max, step, tickCount: Math.max(1, Math.round((max - min) / step)) };
+}
+
+export function assetXAt(index: number, pointCount: number, padLeft: number, plotW: number): number {
+  return padLeft + (pointCount <= 1 ? plotW / 2 : (index / (pointCount - 1)) * plotW);
+}
+
+export function assetYAt(value: number, scale: AssetScale, padTop: number, plotH: number): number {
+  return padTop + plotH - ((value - scale.min) / (scale.max - scale.min)) * plotH;
+}
+
+/** この記録に内訳（現金）が 1 点でもあるか。 */
+export function hasAssetBreakdown(state: PublicState): boolean {
+  return (state.cashHistory ?? []).some((row) => row.some((value) => typeof value === 'number' && Number.isFinite(value)));
 }
 
 /** 線の上に置く印。`pointIndex` は `AssetChartPoint.index`。 */
@@ -43,6 +94,8 @@ export interface AssetChartOptions {
   markers?: readonly AssetChartMarker[];
   /** ログの記録が始まったラウンド（それ以前は印が無い）。 */
   recordedFromRound?: number | null;
+  /** この席の現金・物件を積み上げで塗る。null なら総資産の線だけ。 */
+  breakdownPlayerId?: number | null;
   onSelect?: (selection: AssetChartSelection | null) => void;
   /** 幅が変わったとき（印の数を選び直すため）。 */
   onResize?: () => void;
@@ -52,6 +105,7 @@ export interface AssetChartHandle {
   redraw(): void;
   setMarkers(markers: readonly AssetChartMarker[]): void;
   setSelection(pointIndex: number | null, markerId?: string | null): void;
+  setBreakdown(playerId: number | null): void;
   selection(): { pointIndex: number | null; markerId: string | null };
   markerPositions(): Array<{ id: string; x: number; y: number }>;
   destroy(): void;
@@ -102,24 +156,34 @@ function cssVar(el: HTMLElement, name: string, fallback: string): string {
   }
 }
 
-function buildPoints(state: PublicState, finalAssets?: number[]): AssetChartPoint[] {
+export function buildAssetChartPoints(state: PublicState, finalAssets?: number[]): AssetChartPoint[] {
   const history = state.assetHistory;
   const labels = historyRoundLabels(state.round, history.length);
+  const cashRow = (index: number): Array<number | null> | undefined => {
+    const row = state.cashHistory?.[index];
+    return row?.map((value) => (typeof value === 'number' && Number.isFinite(value) ? value : null));
+  };
   const points: AssetChartPoint[] = history.map((totals, index) => ({
     index,
     round: labels[index] ?? index,
     totals: totals.slice(),
+    cash: cashRow(index),
   }));
   if (finalAssets && finalAssets.length > 0) {
     const last = points[points.length - 1];
-    const changed =
+    const finalCash = state.cashHistory ? state.players.map((player) => player.cash) : undefined;
+    const totalsChanged =
+      !last || finalAssets.some((value, index) => Math.abs((last.totals[index] ?? 0) - value) > 0.5);
+    const cashChanged =
       !last ||
-      finalAssets.some((value, index) => Math.abs((last.totals[index] ?? 0) - value) > 0.5);
-    if (changed) {
+      (finalCash !== undefined &&
+        finalCash.some((value, index) => Math.abs((last.cash?.[index] ?? value) - value) > 0.5));
+    if (totalsChanged || cashChanged) {
       points.push({
         index: points.length,
         round: last?.round ?? 0,
         totals: finalAssets.slice(),
+        cash: finalCash,
         final: true,
       });
     }
@@ -132,9 +196,13 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
   const { canvas, state } = options;
   let markers = options.markers ? [...options.markers] : [];
   let recordedFromRound = options.recordedFromRound ?? null;
-  let points = buildPoints(state, options.finalAssets);
+  let breakdownPlayerId = options.breakdownPlayerId ?? null;
+  let points = buildAssetChartPoints(state, options.finalAssets);
   let valuesByPlayer: number[][] = state.players.map((_, playerIndex) =>
     points.map((point) => point.totals[playerIndex] ?? 0),
+  );
+  let cashByPlayer: Array<Array<number | null>> = state.players.map((_, playerIndex) =>
+    points.map((point) => point.cash?.[playerIndex] ?? null),
   );
   let colors = resolvePlayerChartColors(state.players);
   let pinnedPoint: number | null = null;
@@ -225,6 +293,15 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
     }
 
     const allValues = points.flatMap((point) => point.totals);
+    const breakdownIndex =
+      breakdownPlayerId === null ? null : state.players.findIndex((player) => player.id === breakdownPlayerId);
+    if (breakdownIndex !== null && breakdownIndex >= 0) {
+      points.forEach((point) => {
+        const cash = point.cash?.[breakdownIndex];
+        if (typeof cash !== 'number') return;
+        allValues.push(cash, (point.totals[breakdownIndex] ?? 0) - cash);
+      });
+    }
     let min = Math.min(0, ...allValues);
     let max = Math.max(1, ...allValues);
     if (max - min < 10) max = min + 10;
@@ -236,11 +313,11 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
     // Y tick intervals first: the label width decides the left gutter.
     const roughPlotH = Math.max(48, cssHeight - padTop - padBottom);
     const targetIntervals = Math.max(4, Math.min(9, Math.round(roughPlotH / 26)));
-    const step = niceStep((max - min) / targetIntervals);
-    min = Math.floor(min / step) * step;
-    max = Math.ceil(max / step) * step;
-    if (max <= min) max = min + step;
-    const tickCount = Math.max(1, Math.round((max - min) / step));
+    const scale = computeAssetScale(allValues, targetIntervals);
+    min = scale.min;
+    max = scale.max;
+    const step = scale.step;
+    const tickCount = scale.tickCount;
 
     ctx.font = `600 10px ${FONT}`;
     let labelWidth = 0;
@@ -251,9 +328,8 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
     const plotW = Math.max(60, cssWidth - padLeft - padRight);
     const plotH = Math.max(30, cssHeight - padTop - padBottom);
     const pointCount = points.length;
-    const xAt = (index: number): number =>
-      padLeft + (pointCount <= 1 ? plotW / 2 : (index / (pointCount - 1)) * plotW);
-    const yAt = (value: number): number => padTop + plotH - ((value - min) / (max - min)) * plotH;
+    const xAt = (index: number): number => assetXAt(index, pointCount, padLeft, plotW);
+    const yAt = (value: number): number => assetYAt(value, scale, padTop, plotH);
     layout = { padLeft, padTop, padBottom, plotW, plotH, cssWidth, cssHeight, pointCount, xAt, yAt };
 
     // Grid + Y labels
@@ -306,6 +382,76 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
       ctx.stroke();
     }
 
+    // Breakdown fills: property from 0 up, cash from property up, debt below 0.
+    if (breakdownIndex !== null && breakdownIndex >= 0) {
+      const cashValues = cashByPlayer[breakdownIndex] ?? [];
+      interface BandPoint { x: number; from: number; to: number }
+      const fillBand = (run: BandPoint[], color: string, alpha: number): void => {
+        if (run.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(run[0].x, yAt(run[0].from));
+        for (const point of run) ctx.lineTo(point.x, yAt(point.from));
+        for (let i = run.length - 1; i >= 0; i -= 1) ctx.lineTo(run[i].x, yAt(run[i].to));
+        ctx.closePath();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      };
+      const bandStyle = {
+        property: { color: cssVar(canvas, '--green-2', '#5c7a3a'), alpha: 0.2 },
+        cash: { color: cssVar(canvas, '--mustard-2', '#b07f17'), alpha: 0.32 },
+        debt: { color: cssVar(canvas, '--verm-2', '#9c2a1d'), alpha: 0.36 },
+      } as const;
+      (Object.keys(bandStyle) as Array<keyof typeof bandStyle>).forEach((kind) => {
+        let run: BandPoint[] = [];
+        const flush = (): void => {
+          fillBand(run, bandStyle[kind].color, bandStyle[kind].alpha);
+          run = [];
+        };
+        points.forEach((point, index) => {
+          const cash = cashValues[index];
+          if (typeof cash !== 'number') {
+            flush();
+            return;
+          }
+          const band = assetBreakdownBands(point.totals[breakdownIndex] ?? 0, cash).find((entry) => entry.kind === kind);
+          if (!band) {
+            flush();
+            return;
+          }
+          run.push({ x: xAt(index), from: band.from, to: band.to });
+        });
+        flush();
+      });
+      // The line between cash and property.
+      let boundary: BandPoint[] = [];
+      const flushBoundary = (): void => {
+        if (boundary.length > 1) {
+          ctx.strokeStyle = bandStyle.property.color;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          boundary.forEach((point, index) => {
+            if (index === 0) ctx.moveTo(point.x, yAt(point.to));
+            else ctx.lineTo(point.x, yAt(point.to));
+          });
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        boundary = [];
+      };
+      points.forEach((point, index) => {
+        const cash = cashValues[index];
+        if (typeof cash !== 'number') {
+          flushBoundary();
+          return;
+        }
+        boundary.push({ x: xAt(index), from: 0, to: (point.totals[breakdownIndex] ?? 0) - cash });
+      });
+      flushBoundary();
+    }
+
     // Zero line
     if (min < 0 && max > 0) {
       const y0 = yAt(0);
@@ -337,15 +483,22 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
       ctx.fillText(text, ctx.textAlign === 'left' ? x + 4 : x - 4, padTop + 2);
     }
 
-    // Lines
+    // Lines. In breakdown mode the other players stay as faint context and the selected
+    // player's total sits on top of their stack.
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    state.players.forEach((_player, playerIndex) => {
+    const lineOrder = state.players.map((_player, index) => index);
+    if (breakdownIndex !== null && breakdownIndex >= 0) {
+      lineOrder.sort((a, b) => (a === breakdownIndex ? 1 : 0) - (b === breakdownIndex ? 1 : 0));
+    }
+    lineOrder.forEach((playerIndex) => {
       const values = valuesByPlayer[playerIndex];
       if (!values || values.length === 0) return;
       const color = colors[playerIndex];
+      const contextLine = breakdownIndex !== null && breakdownIndex >= 0 && playerIndex !== breakdownIndex;
+      ctx.globalAlpha = contextLine ? 0.3 : 1;
       ctx.strokeStyle = color;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = contextLine ? 1.4 : 3.2;
       ctx.beginPath();
       values.forEach((value, index) => {
         const x = xAt(index);
@@ -355,25 +508,28 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
       });
       ctx.stroke();
 
-      // Small dots every point: makes the line tappable and the month readable.
-      ctx.fillStyle = color;
-      const radius = pointCount > 90 ? 1.2 : 1.9;
-      for (let index = 0; index < values.length; index += 1) {
-        ctx.beginPath();
-        ctx.arc(xAt(index), yAt(values[index]), radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      if (!contextLine) {
+        // Small dots every point: makes the line tappable and the month readable.
+        ctx.fillStyle = color;
+        const radius = pointCount > 90 ? 1.2 : 1.9;
+        for (let index = 0; index < values.length; index += 1) {
+          ctx.beginPath();
+          ctx.arc(xAt(index), yAt(values[index]), radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
-      const lastIndex = values.length - 1;
-      const lx = xAt(lastIndex);
-      const ly = yAt(values[lastIndex]);
-      ctx.beginPath();
-      ctx.fillStyle = paint.paper;
-      ctx.arc(lx, ly, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
+        const lastIndex = values.length - 1;
+        const lx = xAt(lastIndex);
+        const ly = yAt(values[lastIndex]);
+        ctx.beginPath();
+        ctx.fillStyle = paint.paper;
+        ctx.arc(lx, ly, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     });
 
     // Markers: small ink dots sitting just above the involved player's line.
@@ -597,8 +753,9 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
 
   function refreshSeries(): void {
     if (destroyed) return;
-    points = buildPoints(state, options.finalAssets);
+    points = buildAssetChartPoints(state, options.finalAssets);
     valuesByPlayer = state.players.map((_, playerIndex) => points.map((point) => point.totals[playerIndex] ?? 0));
+    cashByPlayer = state.players.map((_, playerIndex) => points.map((point) => point.cash?.[playerIndex] ?? null));
     colors = resolvePlayerChartColors(state.players);
   }
 
@@ -626,6 +783,10 @@ export function createAssetChart(options: AssetChartOptions): AssetChartHandle {
       hoverMarkerId = null;
       draw();
       notify('api');
+    },
+    setBreakdown(playerId) {
+      breakdownPlayerId = playerId;
+      draw();
     },
     selection() {
       return { pointIndex: pinnedPoint, markerId: pinnedMarker };
@@ -670,4 +831,22 @@ export function assetLegend(state: PublicState): HTMLElement {
     );
   });
   return legend;
+}
+
+/** 内訳表示の凡例（現金・物件・借金）。紙のテーマの色だけを使う。 */
+export function assetBreakdownLegend(): HTMLElement {
+  const item = (color: string, label: string): HTMLElement =>
+    h(
+      'span',
+      { class: 'asset-legend-item' },
+      h('span', { class: 'asset-legend-swatch', attrs: { style: `background:${color}` } }),
+      h('span', { text: label }),
+    );
+  return h(
+    'div',
+    { class: 'asset-breakdown-legend', attrs: { 'aria-label': '現金と物件の内訳の凡例' } },
+    item('var(--mustard-2)', '現金'),
+    item('var(--green-2)', '物件（時価）'),
+    item('var(--verm-2)', '借金'),
+  );
 }
