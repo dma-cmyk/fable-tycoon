@@ -18,7 +18,16 @@ import { ASSET_HISTORY_CAP, type PublicState } from '../core/engine';
 import { RECENT_EVENT_HISTORY_CAP } from '../core/events';
 import { ALLOWED_YEARS, isUnlimitedYears } from '../core/years';
 import { GAME_DATA } from '../data/index';
-import { BOARD_VERSION, isMigratableBoardVersion } from './board-version';
+import {
+  BOARD_VERSION,
+  CARD_RULES_REVISION,
+  CHARACTER_ROSTER_REVISION,
+  EVENT_POOL_REVISION,
+  SKILL_RULES_REVISION,
+  YEAR_FACTS_REVISION,
+  isMigratableBoardVersion,
+} from './board-version';
+import { EDITORIAL_BACKUP_FORMAT } from '../editorial/types';
 import { COMM, MAX_SEATS, PROTOCOL_VERSION, type RoomSettings } from './protocol';
 
 export const SAVE_FORMAT_VERSION = 2;
@@ -130,6 +139,34 @@ export interface SaveError {
   message: string;
 }
 
+/**
+ * Why one candidate in a save file was not imported. The code is a stable label; the UI maps it
+ * to a plain sentence with `importIssueText`/`importIssueReason`.
+ */
+export type ImportIssueCode =
+  | 'duplicate'
+  | 'not-save'
+  | 'unreadable'
+  | 'older-format'
+  | 'newer-format'
+  | 'older-board'
+  | 'newer-board'
+  | 'different-board'
+  | 'older-game'
+  | 'newer-game'
+  | 'too-large'
+  | 'corrupt'
+  | 'no-state'
+  | 'no-slot'
+  | 'quota';
+
+export interface ImportIssue {
+  code: ImportIssueCode;
+  label: string;
+  /** The precise internal message (kept for logs and detailed displays). */
+  reason: string;
+}
+
 export type ReadResult =
   | { ok: true; payload: SavePayload; migratedFrom?: string }
   | { ok: false; error: SaveError };
@@ -145,7 +182,9 @@ export interface WriteResult {
 export interface ImportResult {
   ok: boolean;
   imported: SaveSummary[];
-  skipped: { label: string; reason: string }[];
+  skipped: ImportIssue[];
+  /** Every candidate that was not imported (skipped + duplicate), for one reason-aware message. */
+  problems: ImportIssue[];
   /** Candidates in the file, before validation. */
   total?: number;
   /** Candidates skipped because this device already has the same game + save time. */
@@ -365,28 +404,211 @@ export function saveById(id: string): SaveSummary | null {
   return readIndex().saves.find((save) => save.id === id) ?? null;
 }
 
-/** A save from another build is listed, explained, and never handed to RoomController.restore. */
+/**
+ * A save from another build is listed, explained, and never handed to RoomController.restore.
+ * The classification is shared with file import (`saveCompatibilityIssue`), so a stored save and
+ * an exported copy of it are always accepted or refused for the same reason.
+ */
 export function compatibilityError(summary: SaveSummary): SaveError | null {
-  if (summary.formatVersion !== SAVE_FORMAT_VERSION) {
-    return {
-      code: 'format',
-      message: `このセーブは別の形式です（v${summary.formatVersion}）。アプリを最新にしてから読み込んでください。`,
-    };
+  const issue = saveCompatibilityIssue(summary);
+  if (issue === null) return null;
+  switch (issue) {
+    case 'older-format':
+    case 'newer-format':
+      return {
+        code: 'format',
+        message: `このセーブは別の形式です（v${summary.formatVersion}）。アプリを最新にしてから読み込んでください。`,
+      };
+    case 'older-board':
+    case 'newer-board':
+    case 'different-board':
+      return {
+        code: 'board',
+        message: 'ゲームの盤面またはカードルールが更新されました。このセーブは読み込めません。新しいゲームを始めてください。',
+      };
+    case 'older-game':
+    case 'newer-game':
+      // Check the wire version independently: a migratable board key must never bypass it.
+      return {
+        code: 'protocol',
+        message: `ゲームのバージョンが違うセーブです（保存時 v${summary.protocolVersion} / 現在 v${PROTOCOL_VERSION}）。アプリを最新にしてください。`,
+      };
+    default:
+      return null;
   }
-  if (summary.boardVersion !== BOARD_VERSION && !isMigratableBoardVersion(summary.boardVersion)) {
-    return {
-      code: 'board',
-      message: 'ゲームの盤面またはカードルールが更新されました。このセーブは読み込めません。新しいゲームを始めてください。',
-    };
+}
+
+/**
+ * How a saved compatibility key relates to this build, from the key alone (pure):
+ * `current`, an older published key we can upgrade (`migratable`), an older key we cannot
+ * upgrade (`older`), a key written by a newer build (`newer`), or a different board
+ * (`different`). Newer builds append revision segments; a key with an unknown segment is
+ * treated as newer because we cannot know what it added.
+ */
+export type BoardVersionClass = 'current' | 'migratable' | 'older' | 'newer' | 'different';
+
+const BOARD_REVISIONS: Record<'c' | 'y' | 'r' | 'e' | 's', number> = {
+  c: CARD_RULES_REVISION,
+  y: YEAR_FACTS_REVISION,
+  r: CHARACTER_ROSTER_REVISION,
+  e: EVENT_POOL_REVISION,
+  s: SKILL_RULES_REVISION,
+};
+const CURRENT_BOARD_HASH = BOARD_VERSION.slice(0, BOARD_VERSION.indexOf('-'));
+
+export function classifyBoardVersion(version: string): BoardVersionClass {
+  if (version === BOARD_VERSION) return 'current';
+  if (isMigratableBoardVersion(version)) return 'migratable';
+  const dash = version.indexOf('-');
+  const hash = dash < 0 ? version : version.slice(0, dash);
+  if (hash !== CURRENT_BOARD_HASH) return 'different';
+  if (dash < 0) return 'older';
+  const seen = new Set<string>();
+  let newer = false;
+  for (const part of version.slice(dash + 1).split('-')) {
+    const match = /^([cyres])(\d+)$/.exec(part);
+    if (!match) return 'newer';
+    const key = match[1] as 'c' | 'y' | 'r' | 'e' | 's';
+    if (seen.has(key)) return 'different';
+    seen.add(key);
+    if (Number(match[2]) > BOARD_REVISIONS[key]) newer = true;
   }
-  // Check the wire version independently: a migratable board key must never bypass it.
-  if (summary.protocolVersion !== PROTOCOL_VERSION) {
-    return {
-      code: 'protocol',
-      message: `ゲームのバージョンが違うセーブです（保存時 v${summary.protocolVersion} / 現在 v${PROTOCOL_VERSION}）。アプリを最新にしてください。`,
-    };
-  }
+  return newer ? 'newer' : 'older';
+}
+
+/**
+ * The first incompatibility of a save summary, in plain-reason form. `null` means it can be
+ * imported/read (a migratable key is upgraded, never rejected). Pure; used by import and tests.
+ */
+export function saveCompatibilityIssue(input: {
+  formatVersion: number;
+  boardVersion: string;
+  protocolVersion: number;
+}): ImportIssueCode | null {
+  if (input.formatVersion < SAVE_FORMAT_VERSION) return 'older-format';
+  if (input.formatVersion > SAVE_FORMAT_VERSION) return 'newer-format';
+  const board = classifyBoardVersion(input.boardVersion);
+  if (board === 'older') return 'older-board';
+  if (board === 'newer') return 'newer-board';
+  if (board === 'different') return 'different-board';
+  if (input.protocolVersion < PROTOCOL_VERSION) return 'older-game';
+  if (input.protocolVersion > PROTOCOL_VERSION) return 'newer-game';
   return null;
+}
+
+/**
+ * Wording for one reason. `text` is the full sentence used when nothing could be imported;
+ * `because` completes 「M 件は…読めませんでした」 when some saves were imported; `hint` is the
+ * extra action for a newer build, kept outside the sentence so both forms read naturally;
+ * `reason` is the short cause used by the pre-import dialog.
+ */
+const IMPORT_ISSUE_TEXT: Record<ImportIssueCode, { text: string; because: string; hint?: string; reason: string }> = {
+  duplicate: {
+    text: '同じセーブが既にあるため飛ばしました',
+    because: '同じセーブが既にあるため',
+    reason: '同じセーブが既にある',
+  },
+  'not-save': { text: 'セーブデータの形が違います', because: 'セーブデータの形が違うため', reason: 'セーブデータの形の違い' },
+  unreadable: { text: 'セーブの内容が読めません', because: 'セーブの内容が読めないため', reason: 'セーブの内容が読めない' },
+  'older-format': {
+    text: '古すぎて引きつげない形式のセーブです',
+    because: '古すぎて引きつげない形式のセーブのため',
+    reason: '古すぎて引きつげない形式',
+  },
+  'newer-format': {
+    text: 'このアプリより新しい形式のセーブです',
+    because: 'このアプリより新しい形式のセーブのため',
+    hint: '（ページを更新すると読めるかもしれません）',
+    reason: 'このアプリより新しい形式',
+  },
+  'older-board': {
+    text: '古すぎて引きつげない版の対局です',
+    because: '古すぎて引きつげない版の対局のため',
+    reason: '古すぎて引きつげない版の対局',
+  },
+  'newer-board': {
+    text: 'このアプリより新しい版で作られた対局です',
+    because: 'このアプリより新しい版で作られた対局のため',
+    hint: '（ページを更新すると読めるかもしれません）',
+    reason: 'このアプリより新しい版で作られた対局',
+  },
+  'different-board': {
+    text: 'このアプリとは盤面の違う版の対局です',
+    because: 'このアプリとは盤面の違う版の対局のため',
+    reason: '盤面の違う版の対局',
+  },
+  'older-game': {
+    text: '古すぎて引きつげないゲームの版の対局です',
+    because: '古すぎて引きつげないゲームの版の対局のため',
+    reason: '古すぎて引きつげないゲームの版の対局',
+  },
+  'newer-game': {
+    text: 'このアプリより新しいゲームの版で作られた対局です',
+    because: 'このアプリより新しいゲームの版で作られた対局のため',
+    hint: '（ページを更新すると読めるかもしれません）',
+    reason: 'このアプリより新しいゲームの版で作られた対局',
+  },
+  'too-large': { text: 'セーブデータが大きすぎます', because: 'セーブデータが大きすぎるため', reason: 'セーブデータのサイズ超過' },
+  corrupt: { text: 'セーブデータが壊れています', because: 'セーブデータが壊れているため', reason: 'セーブデータの破損' },
+  'no-state': { text: '対局の状態が入っていません', because: '対局の状態が入っていないため', reason: '対局の状態の欠落' },
+  'no-slot': {
+    text: '空いている手動スロットがありません',
+    because: '空いている手動スロットがないため',
+    reason: '手動スロットの空き不足',
+  },
+  quota: { text: 'この端末の保存領域に収まりません', because: 'この端末の保存領域が足りないため', reason: '保存領域の不足' },
+};
+
+export function importIssueText(code: ImportIssueCode): string {
+  return IMPORT_ISSUE_TEXT[code].text;
+}
+
+/** Cause fragment for 「M 件は（…）のため読めませんでした」. */
+export function importIssueReason(code: ImportIssueCode): string {
+  return IMPORT_ISSUE_TEXT[code].reason;
+}
+
+export interface ImportIssueGroup {
+  code: ImportIssueCode;
+  text: string;
+  count: number;
+}
+
+/** Group issues by reason in first-seen order, so mixed files read as one sentence per reason. */
+export function groupImportIssues(issues: readonly ImportIssue[]): ImportIssueGroup[] {
+  const counts = new Map<ImportIssueCode, number>();
+  for (const issue of issues) counts.set(issue.code, (counts.get(issue.code) ?? 0) + 1);
+  return [...counts.entries()].map(([code, count]) => ({ code, text: importIssueText(code), count }));
+}
+
+/**
+ * One outcome sentence for the save import: full success, partial success, or nothing imported.
+ * `note` is an optional parenthetical such as the legacy-migration notice.
+ */
+export function formatImportOutcome(imported: number, issues: readonly ImportIssue[], note = ''): string {
+  const duplicates = issues.filter((issue) => issue.code === 'duplicate').length;
+  // Duplicates are not a failure: the save is readable and this device already has it.
+  const duplicateText = duplicates > 0 ? `${duplicates} 件は同じセーブが既にあるため飛ばしました。` : '';
+  const failures = issues.filter((issue) => issue.code !== 'duplicate');
+  if (failures.length === 0) {
+    return imported === 0
+      ? duplicateText
+      : `${imported} 件のセーブを読み込みました${note}。${duplicateText}`;
+  }
+  const groups = groupImportIssues(failures);
+  if (imported === 0) {
+    const list = groups
+      .map((group) => `${group.count} 件は${group.text}${IMPORT_ISSUE_TEXT[group.code].hint ?? ''}`)
+      .join('。');
+    return `読み込めるセーブがありませんでした。${list}。${duplicateText}`;
+  }
+  const failuresText = groups
+    .map((group) => {
+      const wording = IMPORT_ISSUE_TEXT[group.code];
+      return `${group.count} 件は${wording.because}読めませんでした${wording.hint ?? ''}`;
+    })
+    .join('。');
+  return `${imported} 件を読み込みました${note}。${failuresText}。${duplicateText}`;
 }
 
 // ---------------------------------------------------------------- growth-field normalization
@@ -898,6 +1120,19 @@ function inspectRoom(room: string): RoomInspection {
 }
 
 /**
+ * The one handover from any stored or imported room to today's engine: trim the fields an old
+ * live build grew past today's caps, then validate against today's snapshot rules. `readSave`
+ * (the in-place update path), `migrateLegacySave` and file import all call this, so an old save
+ * cannot be accepted in one path and refused in another.
+ */
+function loadRoomSnapshot(room: string): { ok: true; room: string; info: RoomInfo } | { ok: false; error: SaveError } {
+  const normalized = normalizeRoom(room);
+  const inspected = inspectRoom(normalized);
+  if (!inspected.ok) return { ok: false, error: inspected.error };
+  return { ok: true, room: normalized, info: inspected.info };
+}
+
+/**
  * Upgrade a same-board save's compatibility key in place. The room is copied verbatim: a card
  * held in `phase.card_target` was already removed from the hand before the save, so migration
  * must not refill it (report 156 §3 note 5).
@@ -961,18 +1196,17 @@ export function readSave(id: string): ReadResult {
   if (incompatible) return { ok: false, error: incompatible };
   // A payload written by an older build may predate today's growth caps; resume from the trimmed
   // copy rather than refusing a save that is otherwise intact.
-  const normalizedRoom = normalizeRoom(room);
-  const roomCheck = inspectRoom(normalizedRoom);
-  if (!roomCheck.ok) return { ok: false, error: roomCheck.error };
+  const loaded = loadRoomSnapshot(room);
+  if (!loaded.ok) return { ok: false, error: loaded.error };
   if (summary.boardVersion !== BOARD_VERSION) {
-    const promoted = promoteSaveVersion(summary.id, summary, normalizedRoom);
+    const promoted = promoteSaveVersion(summary.id, summary, loaded.room);
     return {
       ok: true,
-      payload: { formatVersion: promoted.formatVersion, summary: promoted, room: normalizedRoom },
+      payload: { formatVersion: promoted.formatVersion, summary: promoted, room: loaded.room },
       migratedFrom: summary.boardVersion,
     };
   }
-  return { ok: true, payload: { formatVersion: summary.formatVersion, summary, room: normalizedRoom } };
+  return { ok: true, payload: { formatVersion: summary.formatVersion, summary, room: loaded.room } };
 }
 
 // ---------------------------------------------------------------- summaries
@@ -1431,10 +1665,10 @@ export function migrateLegacySave(): LegacyMigration {
   }
   // The live build grew recentEvents/assetHistory without bound; trim them the way the engine
   // does today before validating, so a normal old save is migrated instead of rejected.
-  const room = normalizeRoom(envelope.room);
-  const roomCheck = inspectRoom(room);
-  if (!roomCheck.ok) return { migrated: false, error: roomCheck.error };
-  const info = roomCheck.info;
+  const loaded = loadRoomSnapshot(envelope.room);
+  if (!loaded.ok) return { migrated: false, error: loaded.error };
+  const room = loaded.room;
+  const info = loaded.info;
   if (!info.hasState) {
     return {
       migrated: false,
@@ -1529,38 +1763,50 @@ function candidateLabel(candidate: unknown): string {
   return isBoundedString(label, SAVE_LABEL_MAX, 1) ? label : 'セーブ';
 }
 
-function importCandidate(
-  candidate: unknown,
-  freeSlots: number[],
-): { ok: true; summary: SaveSummary; room: string; migrated: boolean; from: string } | { ok: false; reason: string } {
-  if (!isJsonObject(candidate)) return { ok: false, reason: 'データの形が違います。' };
+type CandidateResult =
+  | { ok: true; summary: SaveSummary; room: string; migrated: boolean; from: string }
+  | { ok: false; code: ImportIssueCode; reason: string };
+
+function importCandidate(candidate: unknown, freeSlots: number[]): CandidateResult {
+  if (!isJsonObject(candidate)) {
+    return { ok: false, code: 'not-save', reason: 'データの形が違います。' };
+  }
   const room = candidate.room;
   const summaryRaw = candidate.summary;
   if (typeof room !== 'string' || !isSummary(summaryRaw)) {
-    return { ok: false, reason: 'セーブの内容が読めません。' };
+    return { ok: false, code: 'unreadable', reason: 'セーブの内容が読めません。' };
   }
-  if (summaryRaw.formatVersion !== SAVE_FORMAT_VERSION) {
-    return { ok: false, reason: `形式が違います（v${summaryRaw.formatVersion}）。` };
-  }
-  if (summaryRaw.boardVersion !== BOARD_VERSION && !isMigratableBoardVersion(summaryRaw.boardVersion)) {
-    return { ok: false, reason: '盤面またはカードルールのバージョンが違います。' };
+  const compatibility = saveCompatibilityIssue(summaryRaw);
+  if (compatibility) {
+    // Keep the store's existing precise reason for logs; the player sees importIssueText.
+    const reason =
+      compatibility === 'older-format' || compatibility === 'newer-format'
+        ? `形式が違います（v${summaryRaw.formatVersion}）。`
+        : compatibility === 'older-board' || compatibility === 'newer-board' || compatibility === 'different-board'
+          ? '盤面またはカードルールのバージョンが違います。'
+          : 'ゲームのバージョンが違います。';
+    return { ok: false, code: compatibility, reason };
   }
   const migrated = summaryRaw.boardVersion !== BOARD_VERSION;
-  if (summaryRaw.protocolVersion !== PROTOCOL_VERSION) {
-    return { ok: false, reason: 'ゲームのバージョンが違います。' };
-  }
   if (room.length > SAVE_ROOM_MAX_CHARS) {
-    return { ok: false, reason: 'セーブデータが大きすぎます。' };
+    return { ok: false, code: 'too-large', reason: 'セーブデータが大きすぎます。' };
   }
-  // Same as the legacy path: a live-build file may carry unbounded history arrays.
-  const normalizedRoom = normalizeRoom(room);
-  const parsedRoom = inspectRoom(normalizedRoom);
-  if (!parsedRoom.ok) return { ok: false, reason: parsedRoom.error.message };
-  if (!parsedRoom.info.hasState || !parsedRoom.info.state) {
-    return { ok: false, reason: 'ゲームの状態が入っていません。' };
+  // Same handover as the update path: trim old growth fields, then validate the snapshot.
+  const loaded = loadRoomSnapshot(room);
+  if (!loaded.ok) {
+    return {
+      ok: false,
+      code: loaded.error.code === 'format' ? 'unreadable' : 'corrupt',
+      reason: loaded.error.message,
+    };
+  }
+  if (!loaded.info.hasState || !loaded.info.state) {
+    return { ok: false, code: 'no-state', reason: 'ゲームの状態が入っていません。' };
   }
   const slot = freeSlots.shift();
-  if (slot === undefined) return { ok: false, reason: '空きスロットがありません。' };
+  if (slot === undefined) {
+    return { ok: false, code: 'no-slot', reason: '空きスロットがありません。' };
+  }
   // Display fields come from the validated room, never from the file's own summary.
   const summary = buildSummary({
     id: manualSaveId(slot),
@@ -1572,12 +1818,12 @@ function importCandidate(
     label: normalizeLabel(summaryRaw.label) || '読み込み',
     createdAt: summaryRaw.createdAt,
     savedAt: summaryRaw.savedAt,
-    state: parsedRoom.info.state,
-    mode: parsedRoom.info.mode,
-    years: parsedRoom.info.years,
+    state: loaded.info.state,
+    mode: loaded.info.mode,
+    years: loaded.info.years,
   });
-  summary.size = normalizedRoom.length;
-  return { ok: true, summary, room: normalizedRoom, migrated, from: summaryRaw.boardVersion };
+  summary.size = loaded.room.length;
+  return { ok: true, summary, room: loaded.room, migrated, from: summaryRaw.boardVersion };
 }
 
 /**
@@ -1594,10 +1840,19 @@ function importCandidate(
 export function importSaves(text: string): ImportResult {
   const plan = planImport(text);
   if (!plan.ok) {
-    return { ok: false, imported: [], skipped: [], duplicates: 0, total: 0, error: plan.error };
+    return {
+      ok: false,
+      imported: [],
+      skipped: [],
+      problems: [],
+      duplicates: 0,
+      total: 0,
+      error: plan.error,
+    };
   }
   const imported: SaveSummary[] = [];
   const skipped = plan.skipped;
+  const problems: ImportIssue[] = [...plan.duplicates, ...plan.skipped];
   let migratedCount = 0;
   const migratedFrom: string[] = [];
   let quotaFailure = false;
@@ -1606,7 +1861,13 @@ export function importSaves(text: string): ImportResult {
     // The index can change between the preview and the write; never overwrite a slot that
     // another save took in the meantime.
     if (result.summary.slot !== null && workingIndex.saves.some((save) => save.kind === 'manual' && save.slot === result.summary.slot)) {
-      skipped.push({ label: result.summary.label || 'セーブ', reason: '空きスロットがありません。' });
+      const issue: ImportIssue = {
+        code: 'no-slot',
+        label: result.summary.label || 'セーブ',
+        reason: '空きスロットがありません。',
+      };
+      skipped.push(issue);
+      problems.push(issue);
       continue;
     }
     const payload: SavePayload = { formatVersion: SAVE_FORMAT_VERSION, summary: result.summary, room: result.room };
@@ -1617,7 +1878,13 @@ export function importSaves(text: string): ImportResult {
     });
     if (!write.ok) {
       if (write.error?.code === 'quota') quotaFailure = true;
-      skipped.push({ label: result.summary.label || 'セーブ', reason: write.error?.message ?? '保存できませんでした。' });
+      const issue: ImportIssue = {
+        code: write.error?.code === 'quota' ? 'quota' : 'corrupt',
+        label: result.summary.label || 'セーブ',
+        reason: write.error?.message ?? '保存できませんでした。',
+      };
+      skipped.push(issue);
+      problems.push(issue);
       continue;
     }
     imported.push(result.summary);
@@ -1630,22 +1897,42 @@ export function importSaves(text: string): ImportResult {
   if (imported.length === 0) {
     // Every candidate was already on this device: that is a successful no-op, not a failure.
     if (plan.duplicates.length > 0 && skipped.length === 0) {
-      return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: 0, migratedFrom };
+      return {
+        ok: true,
+        imported,
+        skipped,
+        problems,
+        duplicates: plan.duplicates.length,
+        total: plan.total,
+        migrated: 0,
+        migratedFrom,
+      };
     }
-    const reason = skipped[0]?.reason
-      ?? (plan.duplicates.length > 0 ? '同じセーブが既に登録されています。' : '読み込めるセーブがありませんでした。');
     return {
       ok: false,
       imported,
       skipped,
+      problems,
       duplicates: plan.duplicates.length,
       total: plan.total,
       migrated: migratedCount,
       migratedFrom,
-      error: { code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing', message: reason },
+      error: {
+        code: quotaFailure ? 'quota' : skipped.length > 0 ? 'invalid' : 'missing',
+        message: formatImportOutcome(0, problems),
+      },
     };
   }
-  return { ok: true, imported, skipped, duplicates: plan.duplicates.length, total: plan.total, migrated: migratedCount, migratedFrom };
+  return {
+    ok: true,
+    imported,
+    skipped,
+    problems,
+    duplicates: plan.duplicates.length,
+    total: plan.total,
+    migrated: migratedCount,
+    migratedFrom,
+  };
 }
 
 /** What the file picker can tell the player before anything is written. */
@@ -1655,6 +1942,8 @@ export interface ImportPreview {
   importable: number;
   duplicates: number;
   invalid: number;
+  /** Duplicates and rejected candidates, each with a reason code for the UI. */
+  issues: ImportIssue[];
   error?: SaveError;
 }
 
@@ -1665,7 +1954,7 @@ export interface ImportPreview {
 export function previewImport(text: string): ImportPreview {
   const plan = planImport(text);
   if (!plan.ok) {
-    return { ok: false, total: 0, importable: 0, duplicates: 0, invalid: 0, error: plan.error };
+    return { ok: false, total: 0, importable: 0, duplicates: 0, invalid: 0, issues: [], error: plan.error };
   }
   return {
     ok: true,
@@ -1673,6 +1962,7 @@ export function previewImport(text: string): ImportPreview {
     importable: plan.candidates.length,
     duplicates: plan.duplicates.length,
     invalid: plan.skipped.length,
+    issues: [...plan.duplicates, ...plan.skipped],
   };
 }
 
@@ -1685,8 +1975,8 @@ interface ImportPlan {
   ok: boolean;
   total: number;
   candidates: Array<{ summary: SaveSummary; room: string; migrated: boolean; from: string }>;
-  skipped: { label: string; reason: string }[];
-  duplicates: { label: string; reason: string }[];
+  skipped: ImportIssue[];
+  duplicates: ImportIssue[];
   error?: SaveError;
 }
 
@@ -1707,22 +1997,46 @@ function planImport(text: string): ImportPlan {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return fail('ファイルが JSON として読めません。');
+    return fail('JSON として読めませんでした。');
   }
   if (!isJsonObject(parsed)) return fail('セーブファイルではありません。');
+  if (parsed.format === EDITORIAL_BACKUP_FORMAT) {
+    return fail('寓話経済新聞の記録ファイルです。セーブデータではありません。編集部の「記録のバックアップ」から取り込んでください。');
+  }
   let candidates: unknown[];
   if ('saves' in parsed || 'app' in parsed || 'kind' in parsed) {
-    if (parsed.app !== 'fable-tycoon' || parsed.kind !== 'saves' || parsed.v !== SAVE_FORMAT_VERSION) {
+    if (parsed.app !== 'fable-tycoon' || parsed.kind !== 'saves') {
+      const version = parsed.v;
+      if (typeof version === 'number' && version > SAVE_FORMAT_VERSION) {
+        return fail('このアプリより新しい形式のセーブファイルです。ページを更新すると読めるかもしれません。', 'format');
+      }
+      if (typeof version === 'number' && version < SAVE_FORMAT_VERSION) {
+        return fail('このアプリより古い形式のセーブファイルです。', 'format');
+      }
       return fail('セーブファイルの形式が違います。');
     }
-    if (!Array.isArray(parsed.saves)) return fail('セーブファイルの形式が違います。');
+    if (typeof parsed.v === 'number' && parsed.v > SAVE_FORMAT_VERSION) {
+      return fail('このアプリより新しい形式のセーブファイルです。ページを更新すると読めるかもしれません。', 'format');
+    }
+    if (typeof parsed.v === 'number' && parsed.v < SAVE_FORMAT_VERSION) {
+      return fail('このアプリより古い形式のセーブファイルです。', 'format');
+    }
+    if (parsed.v !== SAVE_FORMAT_VERSION) return fail('セーブファイルの形式が違います。');
+    if (!Array.isArray(parsed.saves)) return fail('セーブファイルの形式が違います（セーブデータの一覧がありません）。');
     if (parsed.saves.length > SAVE_IMPORT_MAX_SAVES) {
       return fail(`セーブの件数が多すぎます（上限 ${SAVE_IMPORT_MAX_SAVES} 件）。`);
     }
     candidates = parsed.saves;
   } else if (typeof parsed.room === 'string') {
+    const version = parsed.formatVersion;
+    if (typeof version === 'number' && version > SAVE_FORMAT_VERSION) {
+      return fail('このアプリより新しい形式のセーブです。ページを更新すると読めるかもしれません。', 'format');
+    }
+    if (typeof version === 'number' && version < SAVE_FORMAT_VERSION) {
+      return fail('このアプリより古い形式のセーブです。', 'format');
+    }
     if ('formatVersion' in parsed && parsed.formatVersion !== SAVE_FORMAT_VERSION) {
-      return fail(`形式が違います（v${String(parsed.formatVersion)}）。`);
+      return fail(`形式が違います（v${String(parsed.formatVersion)}）。`, 'format');
     }
     candidates = [parsed];
   } else {
@@ -1746,7 +2060,7 @@ function planImport(text: string): ImportPlan {
   for (const candidate of candidates) {
     const result = importCandidate(candidate, freeSlots);
     if (!result.ok) {
-      skipped.push({ label: candidateLabel(candidate), reason: result.reason });
+      skipped.push({ code: result.code, label: candidateLabel(candidate), reason: result.reason });
       continue;
     }
     const key = saveIdentity(result.summary.gameId, result.summary.savedAt);
@@ -1762,7 +2076,11 @@ function planImport(text: string): ImportPlan {
       // importCandidate took a slot while validating; give it back for the next candidate.
       if (result.summary.slot !== null) freeSlots.push(result.summary.slot);
       freeSlots.sort((a, b) => a - b);
-      duplicates.push({ label: candidateLabel(candidate), reason: '同じセーブが既に登録されています。' });
+      duplicates.push({
+        code: 'duplicate',
+        label: candidateLabel(candidate),
+        reason: '同じセーブが既に登録されています。',
+      });
       continue;
     }
     plannedRooms.set(key, result.room);

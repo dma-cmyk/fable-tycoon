@@ -15,7 +15,10 @@ import {
   compatibilityError,
   deleteSave,
   exportSaves,
+  formatImportOutcome,
   formatSavedAt,
+  groupImportIssues,
+  importIssueReason,
   importSaves,
   listBrokenSaves,
   previewImport,
@@ -529,16 +532,12 @@ export function openSaveManager(options: SaveManagerOptions): void {
     const result = importSaves(text);
     fileInput.value = '';
     if (!result.ok) {
-      const why = result.error?.message ?? '読み込めませんでした。';
-      feedback.textContent = why;
+      const why = result.error?.message ?? formatImportOutcome(0, result.problems);
+      feedback.textContent = `${why}何も変更していません。`;
       toasts.show(why, 'bad', 6000);
       return;
     }
     markChanged();
-    const skipped = result.skipped.length > 0 ? `（${result.skipped.length} 件は読み込めませんでした）` : '';
-    const duplicates = (result.duplicates ?? 0) > 0
-      ? `（${result.duplicates} 件は同じセーブがあるため飛ばしました）`
-      : '';
     const cardOnly =
       (result.migratedFrom?.length ?? 0) > 0 && (result.migratedFrom ?? []).every((key) => !key.includes('-c'));
     const migrated = result.migrated
@@ -546,24 +545,27 @@ export function openSaveManager(options: SaveManagerOptions): void {
         ? `（${result.migrated} 件は旧カードルールから移行。以後は23枚の新ルールで進みます）`
         : `（${result.migrated} 件は以前の版から引きつぎました）`
       : '';
-    feedback.textContent = `${result.imported.length} 件のセーブを読み込みました${migrated}${skipped}${duplicates}。`;
+    const outcome = formatImportOutcome(result.imported.length, result.problems, migrated);
+    feedback.textContent = result.imported.length === 0 ? `${outcome}何も変更していません。` : outcome;
     if (result.imported.length === 0) {
+      const duplicatesOnly = result.problems.length > 0 && result.problems.every((issue) => issue.code === 'duplicate');
       toasts.show(
-        `${result.duplicates ?? 0} 件は同じセーブが既にあるため、取り込みませんでした`,
+        duplicatesOnly ? '同じセーブが既にあるため、取り込みませんでした' : '読み込めるセーブがありませんでした',
         'info',
         4500,
       );
-    } else {
-      toasts.show(
-        result.migrated
-          ? cardOnly
-            ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
-            : `${result.imported.length} 件を読み込み、${result.migrated} 件を以前の版から引きつぎました`
-          : `${result.imported.length} 件のセーブを読み込みました`,
-        'good',
-        4000,
-      );
+      render();
+      return;
     }
+    toasts.show(
+      result.migrated
+        ? cardOnly
+          ? `${result.imported.length} 件を読み込み、${result.migrated} 件を新しいカードルールへ移行しました`
+          : `${result.imported.length} 件を読み込み、${result.migrated} 件を以前の版から引きつぎました`
+        : `${result.imported.length} 件のセーブを読み込みました`,
+      'good',
+      4000,
+    );
     render();
   };
 
@@ -573,18 +575,20 @@ export function openSaveManager(options: SaveManagerOptions): void {
     fileInput.value = '';
     if (!preview.ok) {
       const why = preview.error?.message ?? '読み込めませんでした。';
-      feedback.textContent = why;
+      feedback.textContent = `${why}何も変更していません。`;
       toasts.show(why, 'bad', 6000);
       return;
     }
     if (preview.importable === 0) {
-      const why = preview.duplicates > 0
-        ? `同じセーブが既に ${preview.duplicates} 件あるため、取り込みませんでした。`
-        : '読み込めるセーブがありませんでした。';
-      feedback.textContent = why;
+      const why = formatImportOutcome(0, preview.issues);
+      feedback.textContent = `${why}何も変更していません。`;
       toasts.show(why, 'info', 5000);
       return;
     }
+    const invalidIssues = preview.issues.filter((issue) => issue.code !== 'duplicate');
+    const invalidNote = groupImportIssues(invalidIssues)
+      .map((group) => `${group.count} 件は${importIssueReason(group.code)}`)
+      .join('、');
     let dialog: ModalHandle | null = null;
     dialog = modal.open(
       h(
@@ -593,10 +597,10 @@ export function openSaveManager(options: SaveManagerOptions): void {
         h('p', { text: `ファイル内の ${preview.total} 件のセーブを確認しました。` }),
         h('p', { text: `${preview.importable} 件を取り込みます。` }),
         preview.duplicates > 0
-          ? h('p', { class: 'save-import-note', text: `${preview.duplicates} 件は同じゲームID・保存時刻のセーブが既にあるため飛ばします。` })
+          ? h('p', { class: 'save-import-note', text: `${preview.duplicates} 件は同じセーブが既にあるため飛ばします。` })
           : null,
         preview.invalid > 0
-          ? h('p', { class: 'save-import-note', text: `${preview.invalid} 件は読み込めないため飛ばします。` })
+          ? h('p', { class: 'save-import-note', text: `${invalidNote}のため読み込まずに飛ばします。` })
           : null,
         h(
           'div',
@@ -628,7 +632,7 @@ export function openSaveManager(options: SaveManagerOptions): void {
         if (!file) return;
         if (file.size > SAVE_IMPORT_MAX_BYTES) {
           fileInput.value = '';
-          const why = `ファイルが大きすぎます（上限 ${Math.round(SAVE_IMPORT_MAX_BYTES / 1024 / 1024)}MB）。`;
+          const why = `ファイルが大きすぎます（上限 ${Math.round(SAVE_IMPORT_MAX_BYTES / 1024 / 1024)}MB）。何も変更していません。`;
           feedback.textContent = why;
           toasts.show(why, 'bad', 6000);
           return;
@@ -636,7 +640,7 @@ export function openSaveManager(options: SaveManagerOptions): void {
         void file.text().then((text) => {
           confirmImport(text);
         }).catch(() => {
-          feedback.textContent = 'ファイルを読めませんでした。';
+          feedback.textContent = 'ファイルを読めませんでした。何も変更していません。';
         });
       },
     },

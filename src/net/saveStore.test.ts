@@ -15,8 +15,11 @@ import {
   SAVE_KEY_PREFIX,
   SAVE_ROOM_MAX_CHARS,
   buildSummary,
+  classifyBoardVersion,
   deleteSave,
   exportSaves,
+  formatImportOutcome,
+  importIssueText,
   importSaves,
   listBrokenSaves,
   listSaves,
@@ -27,8 +30,11 @@ import {
   readSave,
   renameSave,
   reportSaveIssue,
+  saveCompatibilityIssue,
   writeAutoSave,
   writeManualSave,
+  type ImportIssue,
+  type ImportIssueCode,
   type SaveSummary,
   type WriteResult,
 } from './saveStore';
@@ -1392,5 +1398,145 @@ describe('character roster revision saves', () => {
     const imported = importSaves(file);
     expect(imported.ok).toBe(false);
     expect(imported.imported).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------- import reason wording
+
+describe('import reason classification', () => {
+  const CURRENT_BOARD = BOARD_VERSION;
+  const HASH = CURRENT_BOARD.slice(0, CURRENT_BOARD.indexOf('-'));
+  const issue = (code: ImportIssue['code']): ImportIssue => ({ code, label: 'セーブ', reason: '' });
+
+  it('separates a current key, a migratable old key, an unsupported old key, a newer key and another board', () => {
+    expect(classifyBoardVersion(CURRENT_BOARD)).toBe('current');
+    expect(classifyBoardVersion(CURRENT_BOARD.replace(/-s\d+$/, ''))).toBe('migratable');
+    expect(classifyBoardVersion(`${HASH}-c0`)).toBe('older');
+    expect(classifyBoardVersion(`${HASH}-c1-y1-r2-e2-s2`)).toBe('newer');
+    // A segment this build does not know can only have been appended by a later build.
+    expect(classifyBoardVersion(`${HASH}-c1-y1-r2-e2-s1-z1`)).toBe('newer');
+    expect(classifyBoardVersion('bdeadbeef-c1-y1-r2')).toBe('different');
+  });
+
+  it('turns the version triple into one plain reason, keeping migratable keys importable', () => {
+    const base = {
+      formatVersion: SAVE_FORMAT_VERSION,
+      boardVersion: CURRENT_BOARD,
+      protocolVersion: PROTOCOL_VERSION,
+    };
+    expect(saveCompatibilityIssue(base)).toBeNull();
+    expect(
+      saveCompatibilityIssue({ ...base, boardVersion: CURRENT_BOARD.replace(/-s\d+$/, '') }),
+    ).toBeNull();
+    expect(saveCompatibilityIssue({ ...base, boardVersion: `${HASH}-c0` })).toBe('older-board');
+    expect(saveCompatibilityIssue({ ...base, boardVersion: `${HASH}-c1-y1-r2-e2-s2` })).toBe('newer-board');
+    expect(saveCompatibilityIssue({ ...base, boardVersion: 'bdeadbeef-c1-y1-r2' })).toBe('different-board');
+    expect(saveCompatibilityIssue({ ...base, formatVersion: SAVE_FORMAT_VERSION + 1 })).toBe('newer-format');
+    expect(saveCompatibilityIssue({ ...base, formatVersion: SAVE_FORMAT_VERSION - 1 })).toBe('older-format');
+    expect(saveCompatibilityIssue({ ...base, protocolVersion: PROTOCOL_VERSION + 1 })).toBe('newer-game');
+    expect(saveCompatibilityIssue({ ...base, protocolVersion: PROTOCOL_VERSION - 1 })).toBe('older-game');
+  });
+
+  it('writes full, partial and zero-import outcomes as one sentence per reason', () => {
+    expect(formatImportOutcome(2, [])).toBe('2 件のセーブを読み込みました。');
+    expect(
+      formatImportOutcome(3, [issue('older-board'), issue('older-board'), issue('corrupt')]),
+    ).toBe(
+      '3 件を読み込みました。2 件は古すぎて引きつげない版の対局のため読めませんでした。1 件はセーブデータが壊れているため読めませんでした。',
+    );
+    expect(formatImportOutcome(0, [issue('older-board'), issue('newer-board')])).toBe(
+      '読み込めるセーブがありませんでした。1 件は古すぎて引きつげない版の対局です。1 件はこのアプリより新しい版で作られた対局です（ページを更新すると読めるかもしれません）。',
+    );
+    expect(formatImportOutcome(1, [], '（1 件は以前の版から引きつぎました）')).toBe(
+      '1 件のセーブを読み込みました（1 件は以前の版から引きつぎました）。',
+    );
+    expect(importIssueText('duplicate')).toBe('同じセーブが既にあるため飛ばしました');
+    expect(formatImportOutcome(0, [issue('duplicate'), issue('duplicate')])).toBe(
+      '2 件は同じセーブが既にあるため飛ばしました。',
+    );
+    // A duplicate is not a failure: it is reported after the real reason, in its own sentence.
+    expect(formatImportOutcome(1, [issue('newer-board'), issue('duplicate')])).toBe(
+      '1 件を読み込みました。1 件はこのアプリより新しい版で作られた対局のため読めませんでした（ページを更新すると読めるかもしれません）。1 件は同じセーブが既にあるため飛ばしました。',
+    );
+    expect(formatImportOutcome(0, [issue('older-board'), issue('duplicate')])).toBe(
+      '読み込めるセーブがありませんでした。1 件は古すぎて引きつげない版の対局です。1 件は同じセーブが既にあるため飛ばしました。',
+    );
+  });
+
+  it('reads naturally for every reason when some saves were imported', () => {
+    const sentences: Record<ImportIssueCode, string> = {
+      duplicate: '1 件のセーブを読み込みました。1 件は同じセーブが既にあるため飛ばしました。',
+      'not-save': '1 件を読み込みました。1 件はセーブデータの形が違うため読めませんでした。',
+      unreadable: '1 件を読み込みました。1 件はセーブの内容が読めないため読めませんでした。',
+      'older-format': '1 件を読み込みました。1 件は古すぎて引きつげない形式のセーブのため読めませんでした。',
+      'newer-format':
+        '1 件を読み込みました。1 件はこのアプリより新しい形式のセーブのため読めませんでした（ページを更新すると読めるかもしれません）。',
+      'older-board': '1 件を読み込みました。1 件は古すぎて引きつげない版の対局のため読めませんでした。',
+      'newer-board':
+        '1 件を読み込みました。1 件はこのアプリより新しい版で作られた対局のため読めませんでした（ページを更新すると読めるかもしれません）。',
+      'different-board': '1 件を読み込みました。1 件はこのアプリとは盤面の違う版の対局のため読めませんでした。',
+      'older-game': '1 件を読み込みました。1 件は古すぎて引きつげないゲームの版の対局のため読めませんでした。',
+      'newer-game':
+        '1 件を読み込みました。1 件はこのアプリより新しいゲームの版で作られた対局のため読めませんでした（ページを更新すると読めるかもしれません）。',
+      'too-large': '1 件を読み込みました。1 件はセーブデータが大きすぎるため読めませんでした。',
+      corrupt: '1 件を読み込みました。1 件はセーブデータが壊れているため読めませんでした。',
+      'no-state': '1 件を読み込みました。1 件は対局の状態が入っていないため読めませんでした。',
+      'no-slot': '1 件を読み込みました。1 件は空いている手動スロットがないため読めませんでした。',
+      quota: '1 件を読み込みました。1 件はこの端末の保存領域が足りないため読めませんでした。',
+    };
+    for (const [code, expected] of Object.entries(sentences)) {
+      expect(formatImportOutcome(1, [issue(code as ImportIssueCode)]), code).toBe(expected);
+    }
+    // Multiple reasons stay separate sentences, without a nested parenthetical.
+    expect(formatImportOutcome(1, [issue('older-board'), issue('no-slot'), issue('newer-board')])).toBe(
+      '1 件を読み込みました。1 件は古すぎて引きつげない版の対局のため読めませんでした。1 件は空いている手動スロットがないため読めませんでした。1 件はこのアプリより新しい版で作られた対局のため読めませんでした（ページを更新すると読めるかもしれません）。',
+    );
+  });
+
+  it('explains an editorial backup and a broken file instead of one generic sentence', () => {
+    installStorage();
+    const editorial = previewImport(
+      JSON.stringify({ format: 'fable-tycoon.editorial', version: 2, clippings: [], cities: [], editions: [] }),
+    );
+    expect(editorial.ok).toBe(false);
+    expect(editorial.error?.message).toContain('寓話経済新聞の記録ファイル');
+    expect(editorial.error?.message).toContain('記録のバックアップ');
+
+    expect(previewImport('{ not json').error?.message).toBe('JSON として読めませんでした。');
+
+    const futureEnvelope = previewImport(
+      JSON.stringify({ app: 'fable-tycoon', kind: 'saves', v: SAVE_FORMAT_VERSION + 1, saves: [] }),
+    );
+    expect(futureEnvelope.error?.message).toContain('新しい形式');
+  });
+
+  it('keeps per-candidate reasons and reports a future board key as newer, not as a generic board error', () => {
+    installStorage();
+    const summary = manualSummary(1);
+    const future = JSON.stringify({
+      app: 'fable-tycoon',
+      v: SAVE_FORMAT_VERSION,
+      kind: 'saves',
+      exportedAt: Date.now(),
+      saves: [
+        {
+          formatVersion: SAVE_FORMAT_VERSION,
+          summary: {
+            ...summary,
+            boardVersion: `${HASH}-c1-y1-r2-e2-s2`,
+            savedAt: Date.now(),
+          },
+          room: fakeRoom(),
+        },
+      ],
+    });
+    const preview = previewImport(future);
+    expect(preview.ok).toBe(true);
+    expect(preview.importable).toBe(0);
+    expect(preview.issues[0]?.code).toBe('newer-board');
+    const result = importSaves(future);
+    expect(result.ok).toBe(false);
+    expect(result.problems[0]?.code).toBe('newer-board');
+    expect(result.error?.message).toContain('ページを更新');
   });
 });
